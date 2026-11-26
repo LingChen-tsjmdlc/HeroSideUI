@@ -346,11 +346,12 @@ class Image(QWidget):
             return
         mt, mr, mb, ml = self._content_margins()
         mh, mv = ml + mr, mt + mb
-        nw, nh = pm.width(), pm.height()
+        natural = pm.deviceIndependentSize()
+        nw, nh = natural.width(), natural.height()
         if nw <= 0 or nh <= 0:
             return
         if self._width is None and self._height is None:
-            self.setFixedSize(nw + mh, nh + mv)
+            self.setFixedSize(max(1, round(nw)) + mh, max(1, round(nh)) + mv)
         elif self._width is None:
             self.setFixedWidth(int(self._height * nw / nh) + mh)
         elif self._height is None:

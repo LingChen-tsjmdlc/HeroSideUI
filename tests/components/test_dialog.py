@@ -404,13 +404,35 @@ class TestPlacementOnScreen:
         assert d.geometry().topLeft() == parent.geometry().topLeft()
         d.reject()
 
-    def test_set_placement_moves_open_dialog(self, qtbot):
+    def test_set_placement_moves_open_dialog(self, qtbot, monkeypatch):
         parent = _parent(qtbot)
         d = _dialog(qtbot, parent, message="x")
+        # 明确父窗口完全处于屏幕内，避免离屏平台默认 800px 宽造成越界夹回。
+        monkeypatch.setattr(
+            d,
+            "_ref_and_avail",
+            lambda: (QRect(parent.mapToGlobal(QPoint()), parent.size()), QRect(0, 0, 1600, 1000)),
+        )
         d.open()
         d.set_placement("bottom-right")
         g, p = d.geometry(), parent.geometry()
         assert g.right() == p.right() and g.bottom() == p.bottom()
+        d.reject()
+
+    def test_set_placement_clamps_dialog_when_parent_extends_beyond_screen(
+        self, qtbot, monkeypatch
+    ):
+        parent = _parent(qtbot)
+        d = _dialog(qtbot, parent, message="x")
+        monkeypatch.setattr(
+            d,
+            "_ref_and_avail",
+            lambda: (QRect(parent.mapToGlobal(QPoint()), parent.size()), QRect(0, 0, 800, 600)),
+        )
+        d.open()
+        d.set_placement("bottom-right")
+        assert d.geometry().right() == 799
+        assert d.geometry().bottom() == 599
         d.reject()
 
     def test_height_change_keeps_top_anchor(self, qtbot):

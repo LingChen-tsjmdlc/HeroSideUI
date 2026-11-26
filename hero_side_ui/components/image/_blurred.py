@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QColor, QImage, QPainter, QPixmap
 from PySide6.QtWidgets import QGraphicsBlurEffect, QLabel, QWidget
 
@@ -51,6 +51,7 @@ def _apply_alpha(pixmap: QPixmap, alpha: float) -> QPixmap:
     if pixmap.isNull():
         return pixmap
     out = QPixmap(pixmap.size())
+    out.setDevicePixelRatio(pixmap.devicePixelRatioF())
     out.fill(Qt.GlobalColor.transparent)
     painter = QPainter(out)
     painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
@@ -102,7 +103,8 @@ class BlurredImage(QLabel):
 
         # 默认 10px，blur_amount 为倍率调节
         self._blur = QGraphicsBlurEffect(self)
-        self._blur.setBlurRadius(_DEFAULT_BLUR_RADIUS * max(0.0, blur_amount))
+        self._blur_amount = max(0.0, float(blur_amount))
+        self._sync_blur_radius()
         self._blur.setBlurHints(QGraphicsBlurEffect.BlurHint.QualityHint)
         self.setGraphicsEffect(self._blur)
 
@@ -114,7 +116,21 @@ class BlurredImage(QLabel):
         Args:
             amount: 新倍率；负值按 0 处理。
         """
-        self._blur.setBlurRadius(_DEFAULT_BLUR_RADIUS * max(0.0, float(amount)))
+        self._blur_amount = max(0.0, float(amount))
+        self._sync_blur_radius()
+
+    def _sync_blur_radius(self):
+        """将逻辑模糊半径换算为 Qt 效果要求的设备像素。"""
+        self._blur.setBlurRadius(
+            _DEFAULT_BLUR_RADIUS * self._blur_amount * self.devicePixelRatioF()
+        )
+
+    def event(self, event: QEvent) -> bool:
+        """跨屏切换 DPI 后同步模糊强度。"""
+        result = super().event(event)
+        if event.type() == QEvent.Type.DevicePixelRatioChange and hasattr(self, "_blur"):
+            self._sync_blur_radius()
+        return result
 
     def set_source(self, pixmap: QPixmap):
         """设置图源并做 shrink → saturate(1.5) → alpha=0.3 预处理。

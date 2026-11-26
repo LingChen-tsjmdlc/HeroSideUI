@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..._shared.pixmaps import transparent_pixmap
 from ...animation import tween_property
 from ...core import ThemeProvider
 from ...core.shadow_paint import layers_for, paint_inset, paint_shadow, tier_margin
@@ -718,8 +719,7 @@ class Toast(QWidget):
             return
         if self.width() <= 0 or self.height() <= 0:
             return
-        pm = QPixmap(self.size())
-        pm.fill(Qt.GlobalColor.transparent)
+        pm = transparent_pixmap(self.size(), self.devicePixelRatioF())
         # 禁用默认的 DrawWindowBackground：它会把窗口底色（palette window，
         # 亮色=白/暗色=黑）整矩形不透明地画进快照，四周阴影留白区变成一圈
         # 实色底，半透明绘制时就是用户看到的「主题色矩形块（像边距一样）」

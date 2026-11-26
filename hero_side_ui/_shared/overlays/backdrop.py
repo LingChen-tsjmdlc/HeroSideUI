@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from typing import ClassVar
 
-from PySide6.QtCore import QEvent, QRect, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QRect, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QGraphicsBlurEffect,
@@ -208,7 +208,9 @@ class Backdrop(QWidget):
         keep = Qt.AspectRatioMode.IgnoreAspectRatio
 
         downs = [pm]
-        cw, ch = w, h
+        # 降采样终点按逻辑尺寸确定，避免同一档模糊在高 DPI 下逐渐变锐。
+        dpr = pm.devicePixelRatioF()
+        cw, ch = max(1, round(w / dpr)), max(1, round(h / dpr))
         for _ in range(levels):
             cw, ch = max(1, cw // 2), max(1, ch // 2)
             downs.append(downs[-1].scaled(cw, ch, keep, smooth))
@@ -231,17 +233,23 @@ class Backdrop(QWidget):
         scene = QGraphicsScene()
         item = QGraphicsPixmapItem(pm)
         effect = QGraphicsBlurEffect()
-        effect.setBlurRadius(16)
+        dpr = pm.devicePixelRatioF()
+        # Qt 模糊半径采用设备坐标，按 DPR 换算以保持各显示器上的视觉强度。
+        effect.setBlurRadius(16 * dpr)
         effect.setBlurHints(QGraphicsBlurEffect.BlurHint.QualityHint)
         item.setGraphicsEffect(effect)
         scene.addItem(item)
 
         blurred = QPixmap(pm.size())
+        blurred.setDevicePixelRatio(dpr)
         blurred.fill(Qt.GlobalColor.transparent)
         painter = QPainter(blurred)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
-        scene.render(painter)
+        logical = QRectF(
+            0, 0, pm.deviceIndependentSize().width(), pm.deviceIndependentSize().height()
+        )
+        scene.render(painter, logical, logical)
         painter.end()
         return blurred
 

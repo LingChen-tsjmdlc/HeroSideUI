@@ -4,8 +4,9 @@ from PySide6.QtCore import (
     Property,
     QEasingCurve,
     QObject,
+    QPoint,
     QPropertyAnimation,
-    QRectF,
+    Qt,
 )
 from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import QGraphicsEffect, QWidget
@@ -38,23 +39,21 @@ class _ScaleEffect(QGraphicsEffect):
             self.drawSource(painter)
             return
 
-        pixmap = self.sourcePixmap()
+        offset = QPoint()
+        pixmap = self.sourcePixmap(Qt.CoordinateSystem.LogicalCoordinates, offset)
         if pixmap.isNull():
             return
 
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
 
-        w = pixmap.width()
-        h = pixmap.height()
-        s = self._scale
-
-        sw = w * s
-        sh = h * s
-        dx = (w - sw) / 2.0
-        dy = (h - sh) / 2.0
-
-        painter.drawPixmap(QRectF(dx, dy, sw, sh), pixmap, QRectF(0, 0, w, h))
+        # 截图宽高是物理像素；围绕逻辑边界缩放画布，由 Qt 处理截图的 DPR。
+        center = self.sourceBoundingRect(Qt.CoordinateSystem.LogicalCoordinates).center()
+        painter.translate(center)
+        painter.scale(self._scale, self._scale)
+        painter.translate(-center)
+        # sourcePixmap 的偏移包含截图留白，必须保留，避免内容在按下时跳位。
+        painter.drawPixmap(offset, pixmap)
         painter.restore()
 
 

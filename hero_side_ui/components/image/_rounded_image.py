@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Property, QRectF, QSize, Qt
+from PySide6.QtCore import Property, QRectF, QSize, QSizeF, Qt
 from PySide6.QtGui import QPainter, QPainterPath, QPixmap
 from PySide6.QtWidgets import QLabel, QWidget
 
@@ -128,18 +128,20 @@ class _RoundedImage(QLabel):
         pm = self._pixmap
         scaled_w = int(w * self._zoom)
         scaled_h = int(h * self._zoom)
-        target = self._fit_size(pm.size(), QSize(scaled_w, scaled_h), self._object_fit)
+        # none / scale-down 依赖原图的逻辑尺寸，不能把 @2x 图片当成双倍大小。
+        natural = pm.deviceIndependentSize()
+        target = self._fit_size(natural, QSize(scaled_w, scaled_h), self._object_fit)
         offset_x = (w - target.width()) // 2
         offset_y = (h - target.height()) // 2
         painter.drawPixmap(offset_x, offset_y, target.width(), target.height(), pm)
         painter.end()
 
     @staticmethod
-    def _fit_size(src: QSize, dst: QSize, fit: str) -> QSize:
+    def _fit_size(src: QSize | QSizeF, dst: QSize, fit: str) -> QSize:
         """按 CSS object-fit 语义计算目标绘制尺寸。
 
         Args:
-            src: 源图像尺寸。
+            src: 源图像逻辑尺寸；比例计算保留小数。
             dst: 目标区域尺寸（已含 zoom）。
             fit: cover / contain / fill / none / scale-down。
 
@@ -157,13 +159,15 @@ class _RoundedImage(QLabel):
         if fit == "fill":
             return dst
         if fit == "none":
-            return src
+            return QSize(max(1, round(src.width())), max(1, round(src.height())))
         if fit == "contain":
             s = min(sx, sy)
             return QSize(int(src.width() * s), int(src.height() * s))
         if fit == "scale-down":
             # 取 none 与 contain 中较小者
             s = min(sx, sy, 1.0)
+            if s == 1.0:
+                return QSize(max(1, round(src.width())), max(1, round(src.height())))
             return QSize(int(src.width() * s), int(src.height() * s))
         # 默认 cover：按长边比例放大铺满
         s = max(sx, sy)

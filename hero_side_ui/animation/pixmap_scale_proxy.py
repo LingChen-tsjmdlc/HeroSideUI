@@ -2,9 +2,11 @@
 
 from collections.abc import Callable
 
-from PySide6.QtCore import QRect, Qt
+from PySide6.QtCore import QRect
 from PySide6.QtGui import QPainter, QPixmap
 from PySide6.QtWidgets import QWidget
+
+from .._shared.pixmaps import transparent_pixmap
 
 
 class PixmapScaleProxy:
@@ -55,8 +57,7 @@ class PixmapScaleProxy:
         if w <= 0 or h <= 0:
             return
 
-        pm = QPixmap(w, h)
-        pm.fill(Qt.GlobalColor.transparent)
+        pm = transparent_pixmap(self._owner.size(), self._owner.devicePixelRatioF())
         # render 前确保 _pixmap=None，让 owner.paintEvent 走常规绘制
         self._pixmap = None
         effect = self._owner.graphicsEffect()

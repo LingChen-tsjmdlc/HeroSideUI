@@ -4,6 +4,10 @@
 
 内置水波纹点击动画和按压缩放效果。
 
+按压时按钮内容以逻辑坐标居中缩小，松开后恢复原样。高 DPI 显示器上的截图会包含更多物理像素，按压效果保留截图的 DPR 和偏移，由 Qt 完成像素换算，避免文字和图标在按下时放大或被裁切。按钮的布局尺寸和字体大小保持不变；使用同一 `PressScaleEffect` 的可点击 Card 和分页项也遵循此规则。
+
+对应回归测试为 `tests/animation/test_press_scale_dpi.py`，在独立离屏进程中检查 100%、125%、150%、175%、200%、250% 六档缩放的实际绘制边界及内部标记。
+
 ## 导入
 
 ```python
@@ -27,22 +31,22 @@ btn = Button("Dark", color="primary", variant="flat", theme="dark")
 
 ## 构造参数
 
-| 参数             | 类型                    | 默认值      | 说明                                                              |
-| ---------------- | ----------------------- | ----------- | ----------------------------------------------------------------- |
-| `text`           | `str`                   | `""`        | 按钮文字                                                          |
-| `color`          | `str`                   | `"primary"` | 颜色主题，见下方 [color 可选值](#color-可选值)                    |
-| `variant`        | `str`                   | `"solid"`   | 样式变体，见下方 [variant 可选值](#variant-可选值)                |
-| `size`           | `str`                   | `"md"`      | 尺寸，见下方 [size 可选值](#size-可选值)                          |
-| `radius`         | `str \| None`           | `None`      | 圆角，`None` 时跟随尺寸默认值。见 [radius 可选值](#radius-可选值) |
-| `is_disabled`    | `bool`                  | `False`     | 禁用状态，禁用后样式变灰且不响应交互                              |
-| `full_width`     | `bool`                  | `False`     | 是否撑满父容器宽度（`QSizePolicy.Expanding`）；默认宽度恰好等于内容，竖排布局里也不会被拉宽（`Maximum`）                     |
-| `icon_only`      | `bool`                  | `False`     | 纯图标模式：锁成正方形，详见 [icon_only 模式](#icon_only-模式)    |
-| `icon`           | `str \| None`           | `None`      | 内置图标名或 SVG 路径，颜色随变体/主题/hover 自动适配             |
-| `icon_size`      | `int \| None`           | `None`      | 显式指定 icon 渲染尺寸（px）                                      |
-| `icon_color`     | `str \| QColor \| None` | `None`      | 显式指定 icon 颜色（覆盖自动配色）                                |
-| `theme`          | `str`                   | `"auto"`    | 主题模式：`"auto"` 跟随 ThemeProvider / `"light"` / `"dark"`      |
-| `parent`         | `QObject \| None`       | `None`      | Qt 父对象                                                         |
-| `disable_ripple` | `bool`                  | `False`     | 设为 `True` 关闭水波纹效果                                        |
+| 参数             | 类型                    | 默认值      | 说明                                                                                                     |
+| ---------------- | ----------------------- | ----------- | -------------------------------------------------------------------------------------------------------- |
+| `text`           | `str`                   | `""`        | 按钮文字                                                                                                 |
+| `color`          | `str`                   | `"primary"` | 颜色主题，见下方 [color 可选值](#color-可选值)                                                           |
+| `variant`        | `str`                   | `"solid"`   | 样式变体，见下方 [variant 可选值](#variant-可选值)                                                       |
+| `size`           | `str`                   | `"md"`      | 尺寸，见下方 [size 可选值](#size-可选值)                                                                 |
+| `radius`         | `str \| None`           | `None`      | 圆角，`None` 时跟随尺寸默认值。见 [radius 可选值](#radius-可选值)                                        |
+| `is_disabled`    | `bool`                  | `False`     | 禁用状态，禁用后样式变灰且不响应交互                                                                     |
+| `full_width`     | `bool`                  | `False`     | 是否撑满父容器宽度（`QSizePolicy.Expanding`）；默认宽度恰好等于内容，竖排布局里也不会被拉宽（`Maximum`） |
+| `icon_only`      | `bool`                  | `False`     | 纯图标模式：锁成正方形，详见 [icon_only 模式](#icon_only-模式)                                           |
+| `icon`           | `str \| None`           | `None`      | 内置图标名或 SVG 路径，颜色随变体/主题/hover 自动适配                                                    |
+| `icon_size`      | `int \| None`           | `None`      | 显式指定 icon 渲染尺寸（px）                                                                             |
+| `icon_color`     | `str \| QColor \| None` | `None`      | 显式指定 icon 颜色（覆盖自动配色）                                                                       |
+| `theme`          | `str`                   | `"auto"`    | 主题模式：`"auto"` 跟随 ThemeProvider / `"light"` / `"dark"`                                             |
+| `parent`         | `QObject \| None`       | `None`      | Qt 父对象                                                                                                |
+| `disable_ripple` | `bool`                  | `False`     | 设为 `True` 关闭水波纹效果                                                                               |
 
 ---
 
