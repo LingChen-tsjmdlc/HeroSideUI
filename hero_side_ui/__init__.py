@@ -1,6 +1,6 @@
 """基于 PySide6 复现 HeroUI v2 的桌面组件库。"""
 
-__version__ = "0.23.0"
+__version__ = "0.24.0"
 
 from importlib import import_module
 from typing import TYPE_CHECKING
@@ -86,6 +86,7 @@ if TYPE_CHECKING:
         Slider,
         Spacer,
         Spinner,
+        SplitView,
         Subtitle,
         Switch,
         TabItem,
@@ -191,6 +192,7 @@ __all__ = [
     "SmoothScroll",
     "Spacer",
     "Spinner",
+    "SplitView",
     "StatePalette",
     "Subtitle",
     "Switch",

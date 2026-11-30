@@ -8,7 +8,7 @@ from PySide6.QtCore import QRect, Qt
 from hero_side_ui import Button, Select
 from hero_side_ui._shared.overlays import bounds
 from hero_side_ui._shared.overlays.bounds import popup_area
-from tests._waits import flush, popup_ready, until
+from tests._waits import LIMIT_MS, flush, popup_ready, until
 
 
 def _show_demo(qtbot):
@@ -95,12 +95,13 @@ def test_preview_choices_apply_complete_single_selection_keys(qtbot, index, name
     select.selection_changed.connect(received.append)
     for value in values:
         select.open()
-        flush(qtbot)
-        assert select.is_open()
+        until(qtbot, lambda: popup_ready(select._popover))
         item = select.item_by_key(value)
         assert item is not None and item.isVisible()
-        qtbot.mouseClick(item, Qt.MouseButton.LeftButton)
-        flush(qtbot)
+        # 单选触发淡出，等关闭信号后才能开始下一次打开。
+        with qtbot.waitSignal(select.closed, timeout=LIMIT_MS):
+            qtbot.mouseClick(item, Qt.MouseButton.LeftButton)
+        assert not select.is_open()
         assert received[-1] == value
         assert select.selected_key() == value
         expected = None if name == "radius" and value == "auto" else value

@@ -743,7 +743,13 @@ def test_collapse_scroll_starts_before_the_range_reaches_current_position(make_t
     assert scroll is not None
     scroll.setCurrentTime(scroll.duration() // 3)
     assert final_limit < bar.value() < start < bar.maximum()
-    until(qtbot, lambda: branch.wrapper.isHidden() and tree._scroll_anim is None)
+    # 动画完成信号先到，滚动区在处理分支隐藏产生的布局请求后才更新上限。
+    until(
+        qtbot,
+        lambda: (
+            branch.wrapper.isHidden() and tree._scroll_anim is None and bar.maximum() == final_limit
+        ),
+    )
     assert bar.value() == bar.maximum() == final_limit
 
 

@@ -5,7 +5,7 @@
 > 把 HeroUI v2 的视觉与交互语义完整搬到 Qt 桌面端——外观对齐 Web 版，行为遵循桌面惯例。
 
 - **HeroUI v2 全部组件复刻完成**（51 个，含 DateInput/DatePicker/Table/Calendar/Dropdown/Toast/Drawer/Markdown 等高复杂度组件）
-- 桌面端扩展已提供 Icon、Window、Dialog、ContextMenu、Tree 等组件
+- 桌面端扩展已提供 Icon、Window、Dialog、ContextMenu、Tree、SplitView 等组件
 
 ---
 
@@ -149,6 +149,7 @@ uv run python examples/icon/demo.py       # Icon：内置离线图标 + pyside-i
 | Dialog 对话框            | [dialog.md](docs/dialog.md)                 | ✅   |
 | ContextMenu 右键菜单     | [context_menu.md](docs/context_menu.md)     | ✅   |
 | Tree 树形控件            | [tree.md](docs/tree.md)                     | ✅   |
+| SplitView 分割面板       | [split_view.md](docs/split_view.md)         | ✅   |
 
 Icon 基于 [pyside-iconify](https://github.com/LingChen-tsjmdlc/pyside-iconify)；安装本库后也可以直接使用它的公开 API。组件内置的 58 个图标随包离线提供，应用仍可联网加载其他图标。资源入口、主题与静态图标槽位的使用边界见 [Icon 文档](docs/icon.md)。
 
@@ -159,7 +160,7 @@ Icon 基于 [pyside-iconify](https://github.com/LingChen-tsjmdlc/pyside-iconify)
 | 组件                        | 说明                                                | 难度       | 必要性   | 状态      |
 | --------------------------- | --------------------------------------------------- | ---------- | -------- | --------- |
 | SystemTray 系统托盘         | 最小化到托盘 + 托盘菜单 + 桌面通知                  | ⭐⭐⭐     | ❤️❤️❤️❤️ | 🔲 待开发 |
-| SplitView 分割面板          | 左右/上下可拖拽调整的分割视图，IDE / 文件管理器高频 | ⭐⭐⭐⭐   | ❤️❤️❤️❤️ | 🔲 待开发 |
+| SplitView 分割面板          | 左右/上下可拖拽调整的分割视图，IDE / 文件管理器高频 | ⭐⭐⭐⭐   | ❤️❤️❤️❤️ | ✅ 已完成 |
 | CommandBar 工具栏           | 工具栏操作按钮组 + 更多按钮折叠溢出                 | ⭐⭐⭐     | ❤️❤️❤️❤️ | 🔲 待开发 |
 | ColorPicker 颜色选择器      | 取色板 + 预设色 + 自定义 HEX/RGB 输入 + 透明度      | ⭐⭐⭐⭐   | ❤️❤️❤️❤️ | 🔲 待开发 |
 | AudioPlayer 音频播放器      | 播放控件 + 进度条 + 音量 + 支持主流格式             | ⭐⭐⭐⭐   | ❤️❤️❤️❤️ | 🔲 待开发 |
@@ -184,7 +185,7 @@ Icon 基于 [pyside-iconify](https://github.com/LingChen-tsjmdlc/pyside-iconify)
 | DotPagination 圆点分页 | 已有 Pagination，圆点指示器只是视觉换皮                                                                    |
 | Router 路由            | Web 概念，桌面端 Tabs + QStackedWidget 即可实现页面切换                                                    |
 
-> **进度**：HeroUI v2 复刻 **51 / 51 全部完成**；桌面端专属已完成 Icon、Window、Dialog、ContextMenu、Tree，其余见上表。
+> **进度**：HeroUI v2 复刻 **51 / 51 全部完成**。桌面端专属已完成 Icon、Window、Dialog、ContextMenu、Tree、SplitView，其余见上表。
 
 ---
 
