@@ -7,7 +7,7 @@
 - **顶层弹出**：`Popover` 是独立的 `QWidget`（`Qt.Tool` 窗口），不进父布局；外部点击自动关闭
 - **触发器绑定**：`popover.attach(any_widget)` 即可，自动监听点击
 - **12 种 placement**：top / top-start / top-end / bottom / bottom-start / bottom-end / left / left-start / left-end / right / right-start / right-end
-- **不伸出应用窗口**：弹出层是独立的顶层窗口，定位以触发控件所在窗口的客户区（与所在屏幕求交）为边界。指定方向放不下就翻到相反方向；两边都放不下取越界更少的一边，窗口外的部分被裁掉（切断），不会伸出窗口。Popover 里再打开的弹出层，边界仍是最外层的应用窗口
+- **不伸出应用窗口**：弹出层是独立的顶层窗口，定位以触发控件所在窗口的客户区（与所在屏幕求交）为边界。`allow_flip=True`（默认）时，先尝试指定方位及相反方向，再尝试起始、结束与居中对齐，优先完整容纳内容。例如窗口左下角的 `bottom-end` 可调整为 `top-start`，避免只向上翻转后仍向左越界。所有候选都放不下时取越界更少的位置，再裁掉窗口外的部分。`allow_flip=False` 时保留指定方位与对齐。Popover 里再打开的弹出层，边界仍是最外层的应用窗口
 - **6 种颜色**（default + 5 语义色）
 - **3 种尺寸** / **5 种圆角**（`none/sm/md/lg/full`）/ **4 级阴影**（`none/sm/md/lg`）
 - **backdrop**：`transparent` / `opaque`（黑色 50%）/ `blur`（黑色 30% 近似）
@@ -61,6 +61,7 @@ p.attach(my_settings_button)
 | `radius`                | `none / sm / md / lg / full`                                 | `md`          | 圆角                                                         |
 | `shadow`                | `none / sm / md / lg`                                        | `md`          | 阴影                                                         |
 | `placement`             | 12 种                                                        | `top`         | 弹出方向                                                     |
+| `allow_flip`            | `bool`                                                       | `True`        | 越界时自动翻转方向，并尝试起始、结束或居中对齐               |
 | `backdrop`              | `transparent / opaque / blur`                                | `transparent` | 背景遮罩                                                     |
 | `trigger_scale_on_open` | `bool`                                                       | `True`        | 打开时触发器变淡                                             |
 | `trigger_variant`       | `str`                                                        | `"flat"`      | 绑定 trigger 时同步给 Button 的 variant                      |

@@ -388,6 +388,53 @@ class TestAutoHeight:
 
 
 class TestPlacementOnScreen:
+    @pytest.mark.parametrize(
+        "placement",
+        (
+            "top-left",
+            "top-right",
+            "bottom-left",
+            "bottom-right",
+            "top",
+            "bottom",
+            "left",
+            "right",
+            "center",
+        ),
+    )
+    def test_first_show_restores_placement_after_platform_centering(
+        self, qtbot, monkeypatch, placement
+    ):
+        """原生首次显示自动居中后应恢复指定的九宫格位置。"""
+        parent = _parent(qtbot)
+        dialog = _dialog(qtbot, parent, message="定位", placement=placement)
+        ref = QRect(parent.mapToGlobal(QPoint()), parent.size())
+        available = QRect(0, 0, 1600, 1000)
+        monkeypatch.setattr(dialog, "_ref_and_avail", lambda: (ref, available))
+        native_set_visible = Window.setVisible
+
+        def center_on_show(widget, visible):
+            """模拟原生平台在首次显示时覆盖窗口位置。
+
+            Args:
+                widget: 当前显示或隐藏的窗口。
+                visible: 是否显示窗口。
+            """
+            native_set_visible(widget, visible)
+            if widget is dialog and visible:
+                widget.move(place(ref, widget.size(), "center", (0, 0), available))
+
+        monkeypatch.setattr(Window, "setVisible", center_on_show)
+        dialog.open()
+        assert dialog.geometry().topLeft() == place(
+            ref, dialog.size(), placement, (0, 0), available
+        )
+        flush(qtbot)
+        assert dialog.geometry().topLeft() == place(
+            ref, dialog.size(), placement, (0, 0), available
+        )
+        dialog.reject()
+
     def test_center_on_parent(self, qtbot):
         parent = _parent(qtbot)
         d = _dialog(qtbot, parent, message="x")

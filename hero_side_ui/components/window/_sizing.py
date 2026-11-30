@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from PySide6.QtWidgets import QWidget
 
-from ._config import QWIDGETSIZE_MAX
+from ..._shared.windows import QWIDGETSIZE_MAX
 from ._style import min_size_floor
 
 

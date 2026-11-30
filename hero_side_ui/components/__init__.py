@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from .avatar import Avatar, AvatarGroup
     from .badge import Badge
     from .breadcrumbs import BreadcrumbItem, Breadcrumbs
-    from .button import Button
+    from .button import Button, ButtonGroup
     from .calendar import Calendar, CalendarDate, RangeCalendar
     from .card import Card, CardBody, CardFooter, CardHeader
     from .checkbox import Checkbox, CheckboxGroup
@@ -92,6 +92,7 @@ _EXPORTS = {
     "BreadcrumbItem": ".breadcrumbs",
     "Breadcrumbs": ".breadcrumbs",
     "Button": ".button",
+    "ButtonGroup": ".button",
     "Calendar": ".calendar",
     "CalendarDate": ".calendar",
     "Caption": ".text",
@@ -187,6 +188,7 @@ __all__ = [
     "BreadcrumbItem",
     "Breadcrumbs",
     "Button",
+    "ButtonGroup",
     "Calendar",
     "CalendarDate",
     "Caption",

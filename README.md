@@ -73,6 +73,7 @@ app.exec()
 
 ```bash
 uv run python examples/button/demo.py     # Button
+uv run python examples/button_group/demo.py  # ButtonGroup
 uv run python examples/input_otp/demo.py  # InputOTP
 uv run python examples/spacer/demo.py     # Spacer
 uv run python examples/icon/demo.py       # Icon：内置离线图标 + pyside-iconify
@@ -90,6 +91,7 @@ uv run python examples/icon/demo.py       # Icon：内置离线图标 + pyside-i
 | 组件                     | 文档                                        | 状态 |
 | ------------------------ | ------------------------------------------- | ---- |
 | Button 按钮              | [button.md](docs/button.md)                 | ✅   |
+| ButtonGroup 按钮组       | [button_group.md](docs/button_group.md)     | ✅   |
 | Accordion 手风琴         | [accordion.md](docs/accordion.md)           | ✅   |
 | Input 输入框             | [input.md](docs/input.md)                   | ✅   |
 | Divider 分割线           | [divider.md](docs/divider.md)               | ✅   |
@@ -223,7 +225,7 @@ HeroSideUI/
 ├── hero_side_ui/                # 主库
 │   ├── __init__.py              #   顶层导出（含 __version__）
 │   ├── components/              # 组件实现（目录式包，一组件一目录）
-│   │   ├── button/              #   Button 按钮
+│   │   ├── button/              #   Button 按钮与 ButtonGroup 按钮组
 │   │   │   ├── button.py        #     组件主体
 │   │   │   ├── _styling.py      #     配色 token
 │   │   │   └── __init__.py

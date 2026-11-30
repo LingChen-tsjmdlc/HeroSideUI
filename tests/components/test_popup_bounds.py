@@ -201,6 +201,62 @@ class TestFlipInsideWindow:
         assert pop._actual_placement == "bottom"
         pop.close()
 
+    @pytest.mark.parametrize(
+        "placement,x,y,expected",
+        [
+            ("bottom-end", 4, 350, "top-start"),
+            ("bottom-start", 440, 350, "top-end"),
+            ("right-end", 440, 4, "left-start"),
+            ("left-start", 4, 380, "right-end"),
+            ("bottom", 4, 120, "bottom-start"),
+            ("bottom", 440, 120, "bottom-end"),
+        ],
+    )
+    def test_flip_also_avoids_cross_axis_overflow(self, qtbot, placement, x, y, expected):
+        """窗口角落应同时避让展开方向和对齐方向的越界。"""
+        host = _host(qtbot)
+        button = _put(host, Button("锚点"), x, y)
+        content = QWidget()
+        content.setFixedSize(200, 100)
+        pop = self._open_popover(
+            qtbot, host, button, content, placement=placement, disable_animation=True
+        )
+        assert pop._actual_placement == expected
+        assert _inside(button, pop)
+        assert not pop._body_global().intersects(QRect(button.mapToGlobal(QPoint()), button.size()))
+        pop.close()
+
+    def test_alignment_can_fall_back_to_center_when_both_edges_overflow(self, qtbot):
+        """起止对齐都放不下时应尝试能完整容纳内容的居中对齐。"""
+        host = _host(qtbot)
+        button = _put(host, Button("锚点"), 230, 120)
+        content = QWidget()
+        content.setFixedSize(480, 100)
+        pop = self._open_popover(
+            qtbot, host, button, content, placement="bottom-end", disable_animation=True
+        )
+        assert pop._actual_placement == "bottom"
+        assert _inside(button, pop)
+        pop.close()
+
+    def test_disabling_flip_preserves_explicit_cross_axis_alignment(self, qtbot):
+        """关闭自动翻转时应保留指定对齐方式。"""
+        host = _host(qtbot)
+        button = _put(host, Button("锚点"), 4, 120)
+        content = QWidget()
+        content.setFixedSize(200, 100)
+        pop = self._open_popover(
+            qtbot,
+            host,
+            button,
+            content,
+            placement="bottom-end",
+            allow_flip=False,
+            disable_animation=True,
+        )
+        assert pop._actual_placement == "bottom-end"
+        pop.close()
+
     @pytest.mark.parametrize("factory", [Select, Autocomplete])
     @pytest.mark.parametrize("y,expect", [(120, "bottom"), (345, "top")])
     def test_select_like_prefers_below_and_flips_only_when_needed(self, qtbot, factory, y, expect):

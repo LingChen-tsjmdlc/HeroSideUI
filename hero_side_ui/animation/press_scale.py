@@ -82,6 +82,7 @@ class PressScaleEffect(QObject):
         self._scale_factor = scale_factor
         self._press_duration = press_duration
         self._release_duration = release_duration
+        self._enabled = True
 
         self._effect = _ScaleEffect(target)
         target.setGraphicsEffect(self._effect)
@@ -108,6 +109,8 @@ class PressScaleEffect(QObject):
 
     def press(self):
         """过渡到按下缩放比例。"""
+        if not self._enabled:
+            return
         try:
             start = self._effect.scale()
         except RuntimeError:
@@ -120,6 +123,8 @@ class PressScaleEffect(QObject):
 
     def release(self):
         """恢复到原始缩放比例。"""
+        if not self._enabled:
+            return
         try:
             start = self._effect.scale()
         except RuntimeError:
@@ -129,3 +134,18 @@ class PressScaleEffect(QObject):
         self._anim.setEndValue(1.0)
         self._anim.setDuration(self._release_duration)
         self._anim.start()
+
+    def reset(self):
+        """停止当前动画并立即恢复原始缩放。"""
+        self._anim.stop()
+        self._set_scale(1.0)
+
+    def set_enabled(self, enabled: bool):
+        """设置动画开关，关闭时立即恢复原始缩放。
+
+        Args:
+            enabled: 是否允许播放按压动画。
+        """
+        self._enabled = bool(enabled)
+        if not self._enabled:
+            self.reset()

@@ -63,6 +63,12 @@ class ThemeSwitcher(Button):
             icon_only 被强制为 True，theme 固定为 auto；icon 依当前主题
             在太阳/月亮间切换。
         """
+        self._sun_icon_src = sun_icon
+        self._moon_icon_src = moon_icon
+        self._sun_color = QColor(sun_color) if not isinstance(sun_color, QColor) else sun_color
+        self._moon_color = QColor(moon_color) if not isinstance(moon_color, QColor) else moon_color
+        self._icon_size = icon_size or self._ICON_SIZE_MAP.get(size, 16)
+
         super().__init__(
             text="",
             color=color,
@@ -73,12 +79,6 @@ class ThemeSwitcher(Button):
             parent=parent,
             theme="auto",
         )
-
-        self._sun_icon_src = sun_icon
-        self._moon_icon_src = moon_icon
-        self._sun_color = QColor(sun_color) if not isinstance(sun_color, QColor) else sun_color
-        self._moon_color = QColor(moon_color) if not isinstance(moon_color, QColor) else moon_color
-        self._icon_size = icon_size or self._ICON_SIZE_MAP.get(size, 16)
 
         # Button.setIconSize 需要 QSize
         self.setIconSize(QSize(self._icon_size, self._icon_size))

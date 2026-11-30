@@ -6,8 +6,8 @@ from PySide6.QtCore import QPoint, QRect, QSize
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QWidget
 
+from ..._shared.windows import QWIDGETSIZE_MAX, check_int
 from ...themes import DIALOG_SPEC
-from ..window._config import QWIDGETSIZE_MAX, check_int
 from ._placement import clamp_point, place, split_placement
 
 

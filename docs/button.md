@@ -4,6 +4,8 @@
 
 内置水波纹点击动画和按压缩放效果。
 
+多个按钮连续拼接与组级外观继承见 [ButtonGroup 按钮组](button_group.md)。
+
 按压时按钮内容以逻辑坐标居中缩小，松开后恢复原样。高 DPI 显示器上的截图会包含更多物理像素，按压效果保留截图的 DPR 和偏移，由 Qt 完成像素换算，避免文字和图标在按下时放大或被裁切。按钮的布局尺寸和字体大小保持不变；使用同一 `PressScaleEffect` 的可点击 Card 和分页项也遵循此规则。
 
 对应回归测试为 `tests/animation/test_press_scale_dpi.py`，在独立离屏进程中检查 100%、125%、150%、175%、200%、250% 六档缩放的实际绘制边界及内部标记。
@@ -31,22 +33,23 @@ btn = Button("Dark", color="primary", variant="flat", theme="dark")
 
 ## 构造参数
 
-| 参数             | 类型                    | 默认值      | 说明                                                                                                     |
-| ---------------- | ----------------------- | ----------- | -------------------------------------------------------------------------------------------------------- |
-| `text`           | `str`                   | `""`        | 按钮文字                                                                                                 |
-| `color`          | `str`                   | `"primary"` | 颜色主题，见下方 [color 可选值](#color-可选值)                                                           |
-| `variant`        | `str`                   | `"solid"`   | 样式变体，见下方 [variant 可选值](#variant-可选值)                                                       |
-| `size`           | `str`                   | `"md"`      | 尺寸，见下方 [size 可选值](#size-可选值)                                                                 |
-| `radius`         | `str \| None`           | `None`      | 圆角，`None` 时跟随尺寸默认值。见 [radius 可选值](#radius-可选值)                                        |
-| `is_disabled`    | `bool`                  | `False`     | 禁用状态，禁用后样式变灰且不响应交互                                                                     |
-| `full_width`     | `bool`                  | `False`     | 是否撑满父容器宽度（`QSizePolicy.Expanding`）；默认宽度恰好等于内容，竖排布局里也不会被拉宽（`Maximum`） |
-| `icon_only`      | `bool`                  | `False`     | 纯图标模式：锁成正方形，详见 [icon_only 模式](#icon_only-模式)                                           |
-| `icon`           | `str \| None`           | `None`      | 内置图标名或 SVG 路径，颜色随变体/主题/hover 自动适配                                                    |
-| `icon_size`      | `int \| None`           | `None`      | 显式指定 icon 渲染尺寸（px）                                                                             |
-| `icon_color`     | `str \| QColor \| None` | `None`      | 显式指定 icon 颜色（覆盖自动配色）                                                                       |
-| `theme`          | `str`                   | `"auto"`    | 主题模式：`"auto"` 跟随 ThemeProvider / `"light"` / `"dark"`                                             |
-| `parent`         | `QObject \| None`       | `None`      | Qt 父对象                                                                                                |
-| `disable_ripple` | `bool`                  | `False`     | 设为 `True` 关闭水波纹效果                                                                               |
+| 参数                | 类型                    | 默认值      | 说明                                                                                                     |
+| ------------------- | ----------------------- | ----------- | -------------------------------------------------------------------------------------------------------- |
+| `text`              | `str`                   | `""`        | 按钮文字                                                                                                 |
+| `color`             | `str`                   | `"primary"` | 颜色主题，见下方 [color 可选值](#color-可选值)                                                           |
+| `variant`           | `str`                   | `"solid"`   | 样式变体，见下方 [variant 可选值](#variant-可选值)                                                       |
+| `size`              | `str`                   | `"md"`      | 尺寸，见下方 [size 可选值](#size-可选值)                                                                 |
+| `radius`            | `str \| None`           | `None`      | 圆角，`None` 时跟随尺寸默认值。见 [radius 可选值](#radius-可选值)                                        |
+| `is_disabled`       | `bool`                  | `False`     | 禁用状态，禁用后样式变灰且不响应交互                                                                     |
+| `full_width`        | `bool`                  | `False`     | 是否撑满父容器宽度（`QSizePolicy.Expanding`）；默认宽度恰好等于内容，竖排布局里也不会被拉宽（`Maximum`） |
+| `icon_only`         | `bool`                  | `False`     | 纯图标模式：锁成正方形，详见 [icon_only 模式](#icon_only-模式)                                           |
+| `icon`              | `str \| None`           | `None`      | 内置图标名或 SVG 路径，颜色随变体/主题/hover 自动适配                                                    |
+| `icon_size`         | `int \| None`           | `None`      | 显式指定 icon 渲染尺寸（px）                                                                             |
+| `icon_color`        | `str \| QColor \| None` | `None`      | 显式指定 icon 颜色（覆盖自动配色）                                                                       |
+| `theme`             | `str`                   | `"auto"`    | 主题模式：`"auto"` 跟随 ThemeProvider / `"light"` / `"dark"`                                             |
+| `parent`            | `QObject \| None`       | `None`      | Qt 父对象                                                                                                |
+| `disable_ripple`    | `bool`                  | `False`     | 设为 `True` 关闭水波纹效果                                                                               |
+| `disable_animation` | `bool`                  | `False`     | 关闭按压与水波纹动画，立即清理正在播放的效果                                                             |
 
 ---
 
@@ -69,11 +72,12 @@ btn = Button("Dark", color="primary", variant="flat", theme="dark")
 
 ## variant 可选值
 
-6 种样式变体，控制按钮的填充、边框、背景透明度。
+7 种样式变体，控制按钮的填充、边框、背景透明度和阴影。
 
 | 值         | 说明                     | 亮色表现            | 暗色差异                   |
 | ---------- | ------------------------ | ------------------- | -------------------------- |
 | `solid`    | 实心填充                 | 主色底 + 白字       | 无变化                     |
+| `shadow`   | 实心填充与语义色阴影     | 主色底 + 同色阴影   | 跟随主题前景色             |
 | `bordered` | 边框描边，背景透明       | 主色边框 + 主色字   | 文字更亮(300色阶)          |
 | `flat`     | 半透明背景填充           | 主色15%透明度底     | 文字更亮，背景20%透明度    |
 | `light`    | 全透明，悬停显色         | 透明底 + 主色字     | 文字更亮                   |
@@ -204,7 +208,7 @@ btn_dark = Button("Dark", color="primary", variant="flat", theme="dark")
 
 点击时从鼠标位置扩散的半透明圆形动画，仿照 HeroUI / Material Design 的 ripple 效果。
 
-- **solid 变体**: 白色水波纹（warning/亮色default 用黑色）
+- **solid / shadow 变体**: 白色水波纹（warning/亮色default 用黑色）
 - **其他变体**: 使用对应主色
 - 动画时长: 500-900ms，`OutQuad` 缓动
 - 可通过 `disable_ripple=True` 关闭
@@ -216,6 +220,7 @@ btn_dark = Button("Dark", color="primary", variant="flat", theme="dark")
 - **按下**: 80ms 缩小到 97%
 - **松开**: 150ms 恢复到 100%
 - 缓动: `OutCubic`
+- `disable_animation=True` 同时关闭按压缩放和水波纹，运行时关闭会立即恢复原始缩放并清除波纹
 
 ---
 
@@ -233,13 +238,20 @@ btn.set_radius("full")  # 切换圆角
 btn.set_theme("dark")  # 切换主题
 ```
 
-| 方法                   | 参数  | 说明            |
-| ---------------------- | ----- | --------------- |
-| `set_color(color)`     | `str` | 切换颜色主题    |
-| `set_variant(variant)` | `str` | 切换样式变体    |
-| `set_size(size)`       | `str` | 切换尺寸        |
-| `set_radius(radius)`   | `str` | 切换圆角        |
-| `set_theme(theme)`     | `str` | 切换亮/暗色主题 |
+| 方法                           | 参数   | 说明                                    |
+| ------------------------------ | ------ | --------------------------------------- |
+| `set_color(color)`             | `str`  | 切换颜色主题                            |
+| `set_variant(variant)`         | `str`  | 切换样式变体                            |
+| `set_size(size)`               | `str`  | 切换尺寸                                |
+| `set_radius(radius)`           | `str`  | 切换圆角                                |
+| `set_theme(theme)`             | `str`  | 切换亮/暗色主题                         |
+| `set_full_width(value)`        | `bool` | 切换横向伸展                            |
+| `set_is_disabled(value)`       | `bool` | 设置禁用状态                            |
+| `set_disable_ripple(value)`    | `bool` | 设置水波纹开关                          |
+| `set_disable_animation(value)` | `bool` | 设置全部动画开关                        |
+| `effective_options()`          | —      | 读取当前有效配置副本                    |
+| `reset_group_override(name)`   | `str`  | 清除单项配置覆盖并重新继承分组          |
+| `group()`                      | —      | 读取所属 ButtonGroup，独立按钮返回 None |
 
 ---
 
@@ -281,7 +293,7 @@ for color in ["primary", "secondary", "success", "warning", "danger"]:
     layout.addWidget(Button(color.capitalize(), color=color))
 
 # 不同变体
-for variant in ["solid", "bordered", "flat", "light", "faded", "ghost"]:
+for variant in ["solid", "bordered", "flat", "light", "faded", "shadow", "ghost"]:
     layout.addWidget(Button(variant.capitalize(), color="primary", variant=variant))
 
 # 不同尺寸

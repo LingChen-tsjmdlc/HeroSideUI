@@ -16,6 +16,7 @@ from PySide6.QtGui import QColor, QPainter, QPainterPath
 from PySide6.QtWidgets import QWidget
 
 from ..themes.theme_values import get_color_foreground
+from ..utils.rounded_rect import rounded_rect_path
 
 
 class _SingleRipple(QObject):
@@ -92,6 +93,10 @@ class _SingleRipple(QObject):
         """启动扩散动画。"""
         self._anim.start()
 
+    def stop(self):
+        """停止当前水波纹动画。"""
+        self._anim.stop()
+
     def _on_finished(self):
         """发出携带自身的完成信号。"""
         self.finished.emit(self)
@@ -112,6 +117,7 @@ class RippleOverlay(QWidget):
         self._ripples: list[_SingleRipple] = []
         self._color = color or QColor(get_color_foreground("primary", "light"))
         self._enabled = ripple_enabled
+        self._clip_path_provider = None
 
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
@@ -165,6 +171,33 @@ class RippleOverlay(QWidget):
             ripple.deleteLater()
             self.update()
 
+    def clear(self):
+        """立即停止并清除全部水波纹。"""
+        for ripple in self._ripples:
+            ripple.stop()
+            ripple.deleteLater()
+        self._ripples.clear()
+        self.update()
+
+    def set_clip_path_provider(self, provider):
+        """设置按需计算的水波纹裁剪路径。
+
+        Args:
+            provider: 返回覆盖层坐标路径的无参函数；None 恢复宿主圆角。
+        """
+        self._clip_path_provider = provider
+        self.update()
+
+    def clip_path(self) -> QPainterPath:
+        """读取当前宿主轮廓对应的裁剪路径。
+
+        Returns:
+            QPainterPath: 覆盖层坐标中的可绘制区域。
+        """
+        if self._clip_path_provider is not None:
+            return self._clip_path_provider()
+        return rounded_rect_path(self.rect(), self._get_parent_radius())
+
     def eventFilter(self, obj: QObject, event) -> bool:
         """随宿主尺寸变化更新覆盖区域。"""
         if obj == self.parent() and event.type() == QEvent.Type.Resize:
@@ -179,17 +212,7 @@ class RippleOverlay(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
-        clip_path = QPainterPath()
-        radius = self._get_parent_radius()
-        clip_path.addRoundedRect(
-            0.0,
-            0.0,
-            float(self.width()),
-            float(self.height()),
-            radius,
-            radius,
-        )
-        painter.setClipPath(clip_path)
+        painter.setClipPath(self.clip_path())
 
         for ripple in self._ripples:
             color = ripple.current_color

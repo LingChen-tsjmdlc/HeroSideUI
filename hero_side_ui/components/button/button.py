@@ -2,11 +2,11 @@
 
 import re
 
-from PySide6.QtCore import QObject, QSize, Qt
+from PySide6.QtCore import QObject, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QIcon
 from PySide6.QtWidgets import QPushButton
 
-from ...animation import PressScaleEffect, RippleOverlay
+from ...animation import PressScaleEffect
 from ...core import FontProvider, ThemeProvider
 from ...themes import (
     BUTTON_SIZES,
@@ -16,40 +16,48 @@ from ...themes import (
 )
 from ...themes.theme_values import foreground_override, get_color_foreground, get_foreground
 from ...utils import hex_to_rgba, load_svg_icon
+from ._config import UNSET, ButtonConfigMixin, _Unset
+from ._visual import ButtonVisualMixin
 
 
-class Button(QPushButton):
+class Button(ButtonConfigMixin, ButtonVisualMixin, QPushButton):
     """HeroUI 风格按钮，继承 QPushButton。
 
     支持 color/variant/size/radius/theme、icon_only 方形模式与 icon 自动配色；
     theme="auto" 跟随 ThemeProvider 全局切换。
+
+    Attributes:
+        configuration_changed: 有效配置变化后发送，供组合容器刷新布局。
     """
+
+    configuration_changed = Signal()
 
     VALID_VARIANTS = VALID_BUTTON_VARIANTS
 
     def __init__(
         self,
         text: str = "",
-        color: str = "primary",
-        variant: str = "solid",
-        size: str = "md",
-        radius: str | None = None,
-        is_disabled: bool = False,
-        full_width: bool = False,
-        icon_only: bool = False,
+        color: str | _Unset = UNSET,
+        variant: str | _Unset = UNSET,
+        size: str | _Unset = UNSET,
+        radius: str | _Unset | None = UNSET,
+        is_disabled: bool | _Unset = UNSET,
+        full_width: bool | _Unset = UNSET,
+        icon_only: bool | _Unset = UNSET,
         icon: str | None = None,
         icon_size: int | None = None,
         icon_color=None,
         parent: QObject | None = None,
-        theme: str = "auto",
-        disable_ripple: bool = False,
+        theme: str | _Unset = UNSET,
+        disable_ripple: bool | _Unset = UNSET,
+        disable_animation: bool | _Unset = UNSET,
     ):
         """创建按钮并装配样式、几何、水波纹与按压缩放。
 
         Args:
             text: 按钮文字。
             color: 语义色，未命中回退 primary。
-            variant: solid / bordered / flat / light / faded / ghost。
+            variant: solid / bordered / flat / light / faded / shadow / ghost。
             size: 尺寸档位 sm / md / lg / xl（高 24 / 32 / 40 / 48），也认 small / medium / large。
             radius: 圆角档位；None 跟随尺寸默认，full 按高度折算。
             is_disabled: 是否禁用。
@@ -61,46 +69,45 @@ class Button(QPushButton):
             parent: Qt 父对象。
             theme: 主题名；auto 时跟随 ThemeProvider。
             disable_ripple: 是否关闭水波纹。
+            disable_animation: 是否关闭按压与水波纹动画。
 
         Note:
+            省略的外观参数继承按钮组默认值，独立按钮保留原有默认行为。
             样式与几何拆分应用：_apply_styles 只管 QSS，
             _apply_geometry 只管尺寸策略，互不覆盖外部定制。
         """
         super().__init__(text, parent)
 
-        self._color = color
-        self._variant = variant
-        self._size = size
-        self._radius = radius
-        self._full_width = full_width
-        self._icon_only = icon_only
+        self._init_options(
+            {
+                "color": color,
+                "variant": variant,
+                "size": size,
+                "radius": radius,
+                "is_disabled": is_disabled,
+                "full_width": full_width,
+                "icon_only": icon_only,
+                "theme": theme,
+                "disable_ripple": disable_ripple,
+                "disable_animation": disable_animation,
+            }
+        )
         self._icon_src = icon
         self._icon_size_override = icon_size
         self._icon_color_override = icon_color  # 用户显式指定则覆盖自动配色
         self._icon_only_side_override: int | None = None  # 外部锁 icon_only 边长(px)
         self._is_hovered = False
-        self._theme_mode = theme  # 用户设定的模式: "auto"/"light"/"dark"
-        self._theme = self._resolve_theme(theme)  # 实际生效: "light"/"dark"
-        self._disable_ripple = disable_ripple
+        self._theme = self._resolve_theme(self._theme_mode)
 
         # 样式与几何拆分：样式 setter 只重跑 _apply_styles，不冲外部几何定制
         self._apply_styles()
         self._apply_geometry()
 
-        # 水波纹覆盖层
         self._ripple_overlay = None
-        if not self._disable_ripple:
-            ripple_color = self._get_ripple_color()
-            self._ripple_overlay = RippleOverlay(
-                parent=self, color=ripple_color, ripple_enabled=True
-            )
-
-        # 按压缩放效果 (HeroUI: scale-[0.97])
         self._press_scale = PressScaleEffect(target=self)
-
-        # 禁用状态
-        if is_disabled:
-            self.setEnabled(False)
+        QPushButton.setEnabled(self, not self._is_disabled)
+        self._options_ready = True
+        self._sync_animations()
 
         # icon: 初始渲染
         if self._icon_src:
@@ -125,15 +132,22 @@ class Button(QPushButton):
             字体走 Text/FontProvider 同源，QSS 不写 font-family，
             避免与 setFont() 形成二元源。
         """
+        minimum, maximum = self.minimumSize(), self.maximumSize()
         qss = self._build_qss()
         self.setStyleSheet(qss)
 
         self._apply_font()
+        if not self._geometry_change:
+            if minimum.width() == maximum.width():
+                self.setFixedWidth(maximum.width())
+            if minimum.height() == maximum.height():
+                self.setFixedHeight(maximum.height())
 
         self.setMouseTracking(True)
         from PySide6.QtCore import Qt
 
         self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._sync_shadow()
 
     def _apply_font(self):
         """按尺寸档位与全局字体重设字体，并通知布局重算宽度。"""
@@ -235,11 +249,13 @@ class Button(QPushButton):
             box_constraints = f"min-width: {content_min}px; min-height: {content_h}px;"
 
         normal_colors, hover_colors, disabled_colors = self._get_variant_styles(colors)
+        corners = self._corner_qss()
 
         return f"""
         QPushButton {{
             {normal_colors}
             border-radius: {radius};
+            {corners}
             font-size: {size_config["font_size"]};
             {box_constraints}
             padding: {padding_y}px {padding_x}px;
@@ -342,7 +358,13 @@ class Button(QPushButton):
                 border: none;
             """
 
-        if variant == "solid":
+        if self.border_width():
+            border_color = hex_to_rgba(colors[500], 0.35)
+            disabled_style = disabled_style.replace(
+                "border: none;", f"border: 1px solid {border_color};"
+            )
+
+        if variant in ("solid", "shadow"):
             normal = f"background-color: {c500}; color: {fg_on_solid}; border: none;"
             hover = f"background-color: {c600}; color: {fg_on_solid};"
 
@@ -460,7 +482,7 @@ class Button(QPushButton):
         """
         colors = HEROUI_COLORS.get(self._color, HEROUI_COLORS["primary"])
 
-        if self._variant in ("solid", "ghost"):
+        if self._variant in ("solid", "shadow", "ghost"):
             # solid/ghost 按钮底色深，用白色水波纹
             if self._color == "warning" or (self._color == "default" and self._theme == "light"):
                 return QColor(get_foreground("light"))  # 底色浅，用深色波纹
@@ -512,7 +534,7 @@ class Button(QPushButton):
 
         variant = self._variant
 
-        if variant == "solid":
+        if variant in ("solid", "shadow"):
             return fg_on_solid
         if variant == "ghost":
             # hover 时底色变深，用对比色；normal 用彩色
@@ -590,10 +612,7 @@ class Button(QPushButton):
         Args:
             color: 语义色名。
         """
-        self._color = color
-        self._apply_styles()
-        self._update_ripple_color()
-        self._refresh_icon()
+        self._set_option("color", color)
 
     def set_variant(self, variant: str):
         """切换视觉变体并联动样式、水波纹与图标。
@@ -601,10 +620,7 @@ class Button(QPushButton):
         Args:
             variant: 变体名。
         """
-        self._variant = variant
-        self._apply_styles()
-        self._update_ripple_color()
-        self._refresh_icon()
+        self._set_option("variant", variant)
 
     def set_size(self, size: str):
         """切换尺寸档位并联动几何与图标。
@@ -615,10 +631,7 @@ class Button(QPushButton):
         Note:
             size 影响 icon_only 边长，几何必须同步重算。
         """
-        self._size = size
-        self._apply_styles()
-        self._apply_geometry()  # size 影响 icon_only 边长，几何需同步
-        self._refresh_icon()
+        self._set_option("size", size)
 
     def set_radius(self, radius: str):
         """切换圆角档位并重算 QSS。
@@ -626,8 +639,7 @@ class Button(QPushButton):
         Args:
             radius: 圆角档位名。
         """
-        self._radius = radius
-        self._apply_styles()
+        self._set_option("radius", radius)
 
     def set_icon(self, icon):
         """设置图标，等同于 setIcon。"""
@@ -669,14 +681,7 @@ class Button(QPushButton):
 
     def set_icon_only(self, icon_only: bool):
         """切换 icon_only 模式（True 时按钮锁成正方形）"""
-        self._icon_only = bool(icon_only)
-        if not self._icon_only:
-            # 解除固定尺寸
-            self.setMinimumSize(0, 0)
-            self.setMaximumSize(16777215, 16777215)
-        self._apply_geometry()
-        self._apply_styles()
-        self._refresh_icon()
+        self._set_option("icon_only", icon_only)
 
     def set_theme(self, theme: str):
         """设置主题：auto 注册跟随全局；light / dark 硬锁并取消注册。
@@ -684,19 +689,7 @@ class Button(QPushButton):
         Args:
             theme: auto / light / dark。
         """
-        if theme == "auto":
-            self._theme_mode = "auto"
-            self._theme = self._resolve_theme("auto")
-            ThemeProvider.instance().register(self)
-        else:
-            # 如果从 auto 切到固定模式，取消注册
-            if self._theme_mode == "auto":
-                ThemeProvider.instance().unregister(self)
-            self._theme_mode = theme
-            self._theme = theme
-        self._apply_styles()
-        self._update_ripple_color()
-        self._refresh_icon()
+        self._set_option("theme", theme)
 
     # ============================================================
     # 内部：解析主题模式

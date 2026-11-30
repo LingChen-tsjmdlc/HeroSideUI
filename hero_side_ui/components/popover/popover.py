@@ -93,7 +93,7 @@ class Popover(
             arrow: 是否显示指向 trigger 的箭头。
             trigger_scale_on_open: 打开时是否缩放 trigger 作视觉反馈。
             trigger_variant: trigger 视觉 variant（flat/bordered/...）。
-            allow_flip: 越界时是否自动翻转方向。
+            allow_flip: 越界时是否自动翻转方向并调整起止或居中对齐。
             is_disabled: 初始是否禁用交互。
             disable_animation: 是否禁用所有开关动画。
             close_on_scroll: 滚动时关闭（True）还是跟随重定位（False）。

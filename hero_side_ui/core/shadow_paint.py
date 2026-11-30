@@ -22,6 +22,9 @@ from PySide6.QtWidgets import (
 
 from ..themes.shadow import Layer
 from ..themes.theme_values import get_shadow_layers
+from ..utils.rounded_rect import rounded_rect_path
+
+Radius = float | tuple[float, float, float, float]
 
 # Qt 模糊半径换算为高斯 sigma 的系数（实测标定）
 _QT_SIGMA_PER_RADIUS = 0.45
@@ -60,7 +63,7 @@ def _blur(src: QImage, radius_px: float) -> QImage:
     return out
 
 
-def _compose(w_px: int, h_px: int, r_px: float, pad_px: int, layers: tuple, dpr: float) -> QPixmap:
+def _compose(w_px: int, h_px: int, r_px: Radius, pad_px: int, layers: tuple, dpr: float) -> QPixmap:
     """把一档的外阴影层合成一张图，并挖掉本体区域（半透明本体下不透出阴影）。
 
     Args:
@@ -83,7 +86,11 @@ def _compose(w_px: int, h_px: int, r_px: float, pad_px: int, layers: tuple, dpr:
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QColor(0, 0, 0))
-        p.drawRoundedRect(QRectF(pad_px, pad_px + layer.y * dpr, w_px, h_px), r_px, r_px)
+        body = QRectF(pad_px, pad_px + layer.y * dpr, w_px, h_px)
+        if isinstance(r_px, tuple):
+            p.drawPath(rounded_rect_path(body, r_px))
+        else:
+            p.drawRoundedRect(body, r_px, r_px)
         p.end()
 
         img = _blur(src, layer.blur / 2 * dpr / _QT_SIGMA_PER_RADIUS)  # CSS：模糊半径 = 2σ
@@ -103,7 +110,11 @@ def _compose(w_px: int, h_px: int, r_px: float, pad_px: int, layers: tuple, dpr:
     p.setCompositionMode(QPainter.CompositionMode.CompositionMode_DestinationOut)
     p.setPen(Qt.PenStyle.NoPen)
     p.setBrush(QColor(0, 0, 0))
-    p.drawRoundedRect(QRectF(pad_px, pad_px, w_px, h_px), r_px, r_px)
+    body = QRectF(pad_px, pad_px, w_px, h_px)
+    if isinstance(r_px, tuple):
+        p.drawPath(rounded_rect_path(body, r_px))
+    else:
+        p.drawRoundedRect(body, r_px, r_px)
     p.end()
 
     pm = QPixmap.fromImage(acc)
@@ -177,41 +188,44 @@ def _paint_nine(p: QPainter, body: QRectF, radius: float, layers: tuple, dpr: fl
     return True
 
 
-def _paint_direct(p: QPainter, body: QRectF, radius: float, layers: tuple, dpr: float) -> None:
+def _paint_direct(p: QPainter, body: QRectF, radius: Radius, layers: tuple, dpr: float) -> None:
     """小本体按实际尺寸整张合成并缓存。"""
     pad = round(shadow_margin(layers) * dpr)
     w_px, h_px = round(body.width() * dpr), round(body.height() * dpr)
 
     def build():
-        return _compose(w_px, h_px, radius * dpr, pad, layers, dpr)
+        scaled = (
+            tuple(value * dpr for value in radius) if isinstance(radius, tuple) else radius * dpr
+        )
+        return _compose(w_px, h_px, scaled, pad, layers, dpr)
 
     pm = _cached(("d", layers, w_px, h_px, radius, dpr), build)
     p.drawPixmap(QPointF(body.x() - pad / dpr, body.y() - pad / dpr), pm)
 
 
-def paint_shadow(p: QPainter, body: QRectF, radius: float, layers: tuple) -> None:
+def paint_shadow(p: QPainter, body: QRectF, radius: Radius, layers: tuple) -> None:
     """在 body 周围画外阴影；本体区域已在缓存图里挖空。
 
     Args:
         p: 画笔。
         body: 本体矩形（逻辑像素）。
-        radius: 本体圆角（逻辑像素）。
+        radius: 本体圆角；支持单值或左上起顺时针的四个半径。
         layers: 阴影层元组；无外阴影层时什么也不画。
     """
     if not any(not lay.inset for lay in layers):
         return
     dpr = p.device().devicePixelRatioF()
-    if not _paint_nine(p, body, radius, layers, dpr):
+    if isinstance(radius, tuple) or not _paint_nine(p, body, radius, layers, dpr):
         _paint_direct(p, body, radius, layers, dpr)
 
 
-def paint_inset(p: QPainter, body: QRectF, radius: float, layers: tuple) -> None:
+def paint_inset(p: QPainter, body: QRectF, radius: Radius, layers: tuple) -> None:
     """画内描边（暗色默认的 1px 近白细线）；须在背景填充之后调用。
 
     Args:
         p: 画笔。
         body: 本体矩形。
-        radius: 本体圆角。
+        radius: 本体圆角；支持单值或左上起顺时针的四个半径。
         layers: 阴影层元组。
     """
     insets = [lay for lay in layers if lay.inset]
@@ -220,12 +234,20 @@ def paint_inset(p: QPainter, body: QRectF, radius: float, layers: tuple) -> None
     p.save()
     p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
     p.setBrush(Qt.BrushStyle.NoBrush)
-    r = max(radius - 0.5, 0)
+    r = (
+        tuple(max(value - 0.5, 0) for value in radius)
+        if isinstance(radius, tuple)
+        else max(radius - 0.5, 0)
+    )
     for lay in insets:
         c = QColor(lay.color)
         c.setAlphaF(lay.opacity)
         p.setPen(QPen(c, 1))
-        p.drawRoundedRect(body.adjusted(0.5, 0.5, -0.5, -0.5), r, r)
+        rect = body.adjusted(0.5, 0.5, -0.5, -0.5)
+        if isinstance(r, tuple):
+            p.drawPath(rounded_rect_path(rect, r))
+        else:
+            p.drawRoundedRect(rect, r, r)
     p.restore()
 
 
@@ -317,18 +339,20 @@ class ShadowLayer(QWidget):
     暗色主题的 1px 内描边同样画在这一层。
     """
 
-    def __init__(self, target: QWidget, radius: float, layers: tuple, insets: tuple = (0, 0, 0, 0)):
+    def __init__(
+        self, target: QWidget, radius: Radius, layers: tuple, insets: tuple = (0, 0, 0, 0)
+    ):
         """创建阴影层并附着到目标。
 
         Args:
             target: 目标控件，须已有可用的裁剪边界（见 clip_root）。
-            radius: 目标圆角（逻辑像素）。
+            radius: 目标圆角；支持单值或左上起顺时针的四个半径。
             layers: 阴影层元组。
             insets: 本体相对目标矩形的内缩 (上, 右, 下, 左)；默认本体就是目标矩形。
         """
         super().__init__(clip_root(target))
         self._target = target
-        self._radius = float(radius)
+        self._radius = tuple(radius) if isinstance(radius, tuple) else float(radius)
         self._layers = layers
         self._insets = tuple(insets)
         self._body_fn = None
@@ -367,15 +391,15 @@ class ShadowLayer(QWidget):
             self._chain.append(w)
             w = w.parentWidget()
 
-    def set_style(self, radius: float, layers: tuple, insets: tuple = (0, 0, 0, 0)) -> None:
+    def set_style(self, radius: Radius, layers: tuple, insets: tuple = (0, 0, 0, 0)) -> None:
         """更新圆角与阴影层（主题或档位变化后调用）。
 
         Args:
-            radius: 目标圆角。
+            radius: 目标圆角；支持单值或左上起顺时针的四个半径。
             layers: 阴影层元组。
             insets: 本体内缩 (上, 右, 下, 左)。
         """
-        self._radius = float(radius)
+        self._radius = tuple(radius) if isinstance(radius, tuple) else float(radius)
         self._layers = layers
         self._insets = tuple(insets)
         self._margin = shadow_margin(layers) + 2

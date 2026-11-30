@@ -11,6 +11,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QAbstractButton, QVBoxLayout, QWidget
 
+from ..._shared.windows import check_bool, check_int
 from ...themes import (
     DIALOG_SPEC,
     VALID_DIALOG_BACKDROPS,
@@ -24,7 +25,6 @@ from ...themes import (
 from ...utils import safe_delete
 from ..scroll_shadow import ScrollShadow
 from ..window import Window
-from ..window._config import check_bool, check_int
 from ._body import _Body, default_icon_color
 from ._footer import ACCEPTED, REJECTED, _Footer
 from ._geometry import _GeometryMixin
@@ -515,13 +515,20 @@ class Dialog(_QuickMixin, _ResultMixin, _GeometryMixin, Window):
         self.hide()
 
     def setVisible(self, visible: bool):
-        """显示时先 _begin（show / open / exec 都走这里，结果状态一致）。"""
-        if visible and not self._active and not self._reshowing and not self.isVisible():
+        """统一显示入口，并在原生窗口显示后确认定位。
+
+        Args:
+            visible: 是否显示对话框。
+        """
+        opening = visible and not self._active and not self._reshowing and not self.isVisible()
+        if opening:
             self._begin()
         super().setVisible(visible)
         if visible and self._active and not self._reshowing:
             self.raise_()
             self.activateWindow()
+            if opening:
+                self._reposition()
 
     def closeEvent(self, event):
         """标题栏关闭按钮、close() 都视为取消。"""

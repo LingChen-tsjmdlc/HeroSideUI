@@ -16,6 +16,7 @@ from PySide6.QtGui import QColor, QResizeEvent
 from PySide6.QtWidgets import QPushButton
 
 from hero_side_ui.animation import RippleOverlay
+from hero_side_ui.utils.rounded_rect import rounded_rect_path
 
 
 @pytest.fixture
@@ -98,3 +99,25 @@ class TestSingleRippleProgress:
         # 跑完后 ripple 已被移除
         qtbot.waitUntil(lambda: len(overlay._ripples) == 0, timeout=8000)
         assert len(overlay._ripples) == 0
+
+
+def test_clear_stops_active_ripples(host):
+    """清除时应停止全部波纹并立即移除绘制记录。"""
+    overlay = RippleOverlay(host)
+    overlay.add_ripple(QPoint(50, 18))
+    ripple = overlay._ripples[0]
+    overlay.clear()
+    assert overlay._ripples == []
+    assert ripple._anim.state() == ripple._anim.State.Stopped
+
+
+def test_custom_clip_provider_can_be_reset(host):
+    """自定义裁剪应支持独立圆角，并可恢复宿主默认轮廓。"""
+    from PySide6.QtCore import QPointF, QRectF
+
+    overlay = RippleOverlay(host)
+    overlay.set_clip_path_provider(lambda: rounded_rect_path(QRectF(host.rect()), (12, 0, 0, 12)))
+    assert not overlay.clip_path().contains(QPointF(0.5, 0.5))
+    assert overlay.clip_path().contains(QPointF(host.width() - 0.5, 0.5))
+    overlay.set_clip_path_provider(None)
+    assert overlay.clip_path().contains(QPointF(0.5, 0.5))

@@ -1,6 +1,6 @@
 """基于 PySide6 复现 HeroUI v2 的桌面组件库。"""
 
-__version__ = "0.22.0"
+__version__ = "0.22.1"
 
 from importlib import import_module
 from typing import TYPE_CHECKING
@@ -28,6 +28,7 @@ if TYPE_CHECKING:
         BreadcrumbItem,
         Breadcrumbs,
         Button,
+        ButtonGroup,
         Calendar,
         CalendarDate,
         Caption,
@@ -126,6 +127,7 @@ __all__ = [
     "BreadcrumbItem",
     "Breadcrumbs",
     "Button",
+    "ButtonGroup",
     "Calendar",
     "CalendarDate",
     "Caption",

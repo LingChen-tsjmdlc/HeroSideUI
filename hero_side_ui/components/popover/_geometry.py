@@ -111,18 +111,20 @@ class _PopoverGeometryMixin:
             trigger: 作为定位锚点的控件。
 
         Note:
-            可用区域 = 触发控件所在窗口的客户区 ∩ 所在屏幕。先按指定方向排；
-            放不下且允许翻转时试相反方向；两边都放不下取越界更少的一边（并列取指定方向）。
-            翻转后仍放不下的部分，由 clip_to_host 在窗口边缘处裁掉，不会伸出窗口。
+            可用区域为宿主客户区与屏幕的交集。优先保留指定方位，
+            允许翻转时再尝试相反方向与起始、结束、居中对齐。
+            候选均放不下时选择越界最少的位置，剩余越界部分由宿主裁剪。
         """
         register_host(self, trigger)
         tr_pos = trigger.mapToGlobal(QPoint(0, 0))
         tr_w, tr_h = trigger.width(), trigger.height()
         candidates = [self._placement]
         if getattr(self, "_allow_flip", True):
-            flipped = self._flip_placement(self._placement)
-            if flipped != self._placement:
-                candidates.append(flipped)
+            direction, _, alignment = self._placement.partition("-")
+            candidates = []
+            for align in dict.fromkeys((alignment, "start", "end", "")):
+                place = f"{direction}-{align}" if align else direction
+                candidates.extend((place, self._flip_placement(place)))
 
         best = None  # (越界量, 序号, placement)
         for idx, cand in enumerate(candidates):

@@ -50,6 +50,29 @@ def _alpha(img: QImage, x: int, y: int) -> int:
     return QColor.fromRgba(img.pixel(x, y)).alpha()
 
 
+@pytest.mark.parametrize("dpr", [1.0, 1.5, 2.0])
+def test_asymmetric_corners_render_and_cache(qapp, dpr):
+    """独立圆角阴影应正确挖空本体并复用缓存。"""
+    layers = (Layer(2, 8, "#006fee", 0.4),)
+    radius = (12.0, 0.0, 0.0, 12.0)
+    image, margin = _render(layers, 100, 40, direct=True, radius=radius, dpr=dpr)
+    assert _alpha(image, round((margin + 50) * dpr), round((margin + 20) * dpr)) == 0
+    assert _alpha(image, round((margin + 50) * dpr), round((margin + 43) * dpr)) > 0
+    cache_size = len(sp._cache)
+    repeated, _ = _render(layers, 100, 40, direct=True, radius=radius, dpr=dpr)
+    assert repeated == image and len(sp._cache) == cache_size
+    canvas = QImage(image.size(), image.format())
+    canvas.setDevicePixelRatio(dpr)
+    canvas.fill(0)
+    painter = QPainter(canvas)
+    sp.paint_shadow(painter, QRectF(margin, margin, 100, 40), radius, layers)
+    sp.paint_inset(
+        painter, QRectF(margin, margin, 100, 40), radius, (Layer(0, 0, "#ffffff", 0.5, True),)
+    )
+    painter.end()
+    assert _alpha(canvas, round((margin + 50) * dpr), round((margin + 43) * dpr)) > 0
+
+
 class TestMargins:
     @pytest.mark.parametrize("tier,expected", [("sm", 18), ("md", 48), ("lg", 121)])
     def test_default_tier_margin(self, tier, expected):

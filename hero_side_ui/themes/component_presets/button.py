@@ -1,7 +1,11 @@
 """Button 组件尺寸配置。"""
 
-# Button 支持的变体（HeroUI v2 Button 无 shadow，改用 ghost）
-VALID_BUTTON_VARIANTS = ("solid", "bordered", "flat", "light", "faded", "ghost")
+# Button 与 ButtonGroup 共用 HeroUI v2 的七种变体。
+VALID_BUTTON_VARIANTS = ("solid", "bordered", "flat", "light", "faded", "shadow", "ghost")
+
+# 语义色阴影的纵向偏移、模糊半径与透明度。
+BUTTON_SHADOW = ((4, 12, 0.24), (2, 6, 0.16))
+BUTTON_FOCUS_WIDTH = 2
 
 # 桌面端四档（官方 HeroUI 只有 sm / md / lg 三档，这里是有意偏离）。
 # 文字按钮总高 = 内容高 height + 2 * padding_y：24 / 32 / 40 / 48（bordered / ghost / faded 再加边框 2px）；

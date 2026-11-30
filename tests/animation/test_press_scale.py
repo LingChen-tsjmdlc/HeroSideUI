@@ -69,3 +69,22 @@ class TestRapidToggle:
         # 等最后一次 release 走完
         until(qtbot, lambda: abs(effect._get_scale() - 1.0) < 0.05)
         assert effect._get_scale() == pytest.approx(1.0, abs=0.05)
+
+
+def test_disable_stops_and_restores_active_press(host):
+    """关闭开关应停止当前按压并立即恢复原始比例。"""
+    effect = PressScaleEffect(host)
+    effect.press()
+    effect._anim.setCurrentTime(40)
+    assert effect.scale_value < 1
+    effect.set_enabled(False)
+    assert effect.scale_value == 1
+    effect.press()
+    effect._anim.setCurrentTime(40)
+    assert effect.scale_value == 1
+    effect.set_enabled(True)
+    effect.press()
+    effect._anim.setCurrentTime(40)
+    assert effect.scale_value < 1
+    effect.reset()
+    assert effect.scale_value == 1

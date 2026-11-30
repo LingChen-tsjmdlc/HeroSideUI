@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import math
 
+from ..._shared.windows import QWIDGETSIZE_MAX, check_bool, check_int
 from ...themes import VALID_WINDOW_RADII, VALID_WINDOW_SYSTEMS, WINDOW_RADII
 from ._style import clamp_title_bar_height, default_title_bar_height, platform_system
 
 _UNSET = object()
-QWIDGETSIZE_MAX = 16777215
 
 
 def check_radius(value):
@@ -44,20 +44,6 @@ def check_choice(name: str, value, valid: tuple):
     """允许 None（表示继承）或合法取值，否则抛 ValueError。"""
     if value is not None and value not in valid:
         raise ValueError(f"{name} must be one of {valid} or None, got {value!r}")
-
-
-def check_int(name: str, value, *, minimum: int = 1):
-    """允许 None 或不小于 minimum 的数字；bool 不算数字。"""
-    if value is None:
-        return
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or int(value) < minimum:
-        raise ValueError(f"{name} must be a number >= {minimum} or None, got {value!r}")
-
-
-def check_bool(name: str, value):
-    """允许 None 或 bool。"""
-    if value is not None and not isinstance(value, bool):
-        raise ValueError(f"{name} must be bool or None, got {value!r}")
 
 
 class _ConfigMixin:

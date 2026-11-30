@@ -13,6 +13,7 @@ from PySide6.QtCore import QEvent, QRectF, Qt, Signal
 from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
+from ..._shared.windows import QWIDGETSIZE_MAX, check_bool, check_int
 from ...core import ThemeProvider
 from ...themes import (
     VALID_WINDOW_SYSTEMS,
@@ -21,11 +22,8 @@ from ...themes import (
 from ...utils import clear_layout, safe_delete
 from . import _native
 from ._config import (
-    QWIDGETSIZE_MAX,
     _ConfigMixin,
-    check_bool,
     check_choice,
-    check_int,
     check_radius,
     is_custom_radius,
     radius_to_px,
