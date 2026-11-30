@@ -2,6 +2,7 @@
 HeroSideUI 核心基础设施
 """
 
+from .context_menu_provider import ContextMenuProvider
 from .font_provider import FontProvider, make_qfont
 from .provider import HeroSideUIProvider
 from .scroll_style import ScrollStyle
@@ -28,6 +29,7 @@ __all__ = [
     "WEIGHT_MAP",
     # text_style
     "ColorInput",
+    "ContextMenuProvider",
     "FontProvider",
     "HeroSideUIProvider",
     "ScrollStyle",

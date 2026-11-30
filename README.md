@@ -66,6 +66,7 @@ app.exec()
 > 色板、圆角、底色、文字色、阴影、字体与字号都可以在 `setup()` 里一次性定制，见 [docs/theme-customization.md](docs/theme-customization.md)。
 > 组件的默认宽度、`full_width` 和设宽规则见 [docs/width.md](docs/width.md)。
 > 单个组件可用 `theme="light"` / `"dark"` 覆盖全局主题，`"auto"` 跟随 Provider。
+> Text、Input、Textarea 等文本组件默认使用统一右键菜单，开关和外观可在 `setup()` 中配置，也可局部禁用、恢复原生或挂接自定义菜单，见 [统一文本右键菜单配置](docs/theme-customization.md#39-统一文本右键菜单)。
 
 ### 运行示例
 

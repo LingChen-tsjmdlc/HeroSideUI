@@ -7,7 +7,7 @@
 - **顶层弹出**：`Popover` 是独立的 `QWidget`（`Qt.Tool` 窗口），不进父布局；外部点击自动关闭
 - **触发器绑定**：`popover.attach(any_widget)` 即可，自动监听点击
 - **12 种 placement**：top / top-start / top-end / bottom / bottom-start / bottom-end / left / left-start / left-end / right / right-start / right-end
-- **不伸出应用窗口**：弹出层是独立的顶层窗口，定位以触发控件所在窗口的客户区（与所在屏幕求交）为边界。`allow_flip=True`（默认）时，先尝试指定方位及相反方向，再尝试起始、结束与居中对齐，优先完整容纳内容。例如窗口左下角的 `bottom-end` 可调整为 `top-start`，避免只向上翻转后仍向左越界。所有候选都放不下时取越界更少的位置，再裁掉窗口外的部分。`allow_flip=False` 时保留指定方位与对齐。Popover 里再打开的弹出层，边界仍是最外层的应用窗口
+- **不伸出应用窗口**：弹出层是独立的顶层窗口，定位以触发控件所在窗口的客户区（与所在屏幕求交）为边界。`allow_flip=True`（默认）时，先尝试指定方位及相反方向，再尝试起始、结束与居中对齐，优先完整容纳内容。例如窗口左下角的 `bottom-end` 可调整为 `top-start`，避免只向上翻转后仍向左越界。所有候选都放不下时，取越界更少的位置，再将主体平移到可用区域内，并为阴影和箭头保留空间；因此窗口大于屏幕、触发器位于屏幕外时也能显示完整菜单。主体本身大于可用区域时继续裁剪。`allow_flip=False` 时保留指定方位与对齐。Popover 里再打开的弹出层，边界仍是最外层的应用窗口。
 - **6 种颜色**（default + 5 语义色）
 - **3 种尺寸** / **5 种圆角**（`none/sm/md/lg/full`）/ **4 级阴影**（`none/sm/md/lg`）
 - **backdrop**：`transparent` / `opaque`（黑色 50%）/ `blur`（黑色 30% 近似）

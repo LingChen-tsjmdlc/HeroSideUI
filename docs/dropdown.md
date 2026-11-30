@@ -22,7 +22,7 @@ dd.action.connect(lambda key: print(f"action: {key}"))
 layout.addWidget(dd)  # Dropdown 自身是 QWidget，直接进布局
 ```
 
-不传 `trigger` 时组件自建一个 `Button("Open Menu")`，其 `variant` / `color` / `size` 与菜单保持一致 —— 但 `shadow` 是菜单专属变体，Button 没有，此时触发器回落到 `solid`。`set_variant()` 同样会同步触发器。
+不传 `trigger` 时组件自建一个 `Button("Open Menu")`，其 `variant` / `color` / `size` 与菜单保持一致，包含 Button 已支持的 `shadow` 变体。`set_variant()` 同样会同步触发器。
 
 ## API
 
@@ -44,7 +44,7 @@ layout.addWidget(dd)  # Dropdown 自身是 QWidget，直接进布局
 | `disabled_keys`                           | `Iterable[str]`                                              | `None`          | 禁用项 key 集合                                                      |
 | `disallow_empty_selection`                | `bool`                                                       | `False`         | `True` 时不允许从有到空                                              |
 | **视觉**                                  |                                                              |                 |                                                                      |
-| `variant`                                 | `solid / shadow / bordered / flat / faded / light`           | `"solid"`       | 菜单项 hover 变体（`shadow` 只有菜单支持，触发器会回落到 `solid`）   |
+| `variant`                                 | `solid / shadow / bordered / flat / faded / light`           | `"solid"`       | 菜单项 hover 变体，同时同步默认 Button 触发器                        |
 | `color`                                   | `default / primary / secondary / success / warning / danger` | `"default"`     | 菜单项 hover 配色                                                    |
 | `size`                                    | `sm / md / lg`                                               | `"md"`          | 三档预设（同时驱动菜单项与默认 Button 触发器）                       |
 | `radius`                                  | `none / sm / md / lg / full`                                 | `"md"`          | 圆角，作用于浮层与菜单项；`full` 时浮层退化为 `lg`（菜单项仍是全圆） |

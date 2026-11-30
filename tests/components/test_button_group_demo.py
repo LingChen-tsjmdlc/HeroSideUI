@@ -3,9 +3,10 @@
 import runpy
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QRect, Qt
 
 from hero_side_ui import Button, Select
+from hero_side_ui._shared.overlays import bounds
 from hero_side_ui._shared.overlays.bounds import popup_area
 from tests._waits import flush, popup_ready, until
 
@@ -29,8 +30,18 @@ def _show_demo(qtbot):
     return window
 
 
-def test_demo_controls_and_composition_work(qtbot, recwarn):
-    """示例应提供有效选项、可恢复成员和独立的分裂按钮操作。"""
+@pytest.mark.parametrize("confines", [False, True], ids=["free-window", "confined-window"])
+def test_demo_controls_and_composition_work(qtbot, recwarn, monkeypatch, confines):
+    """示例组合在小屏幕与系统限制浮窗时保持可用。
+
+    Args:
+        qtbot: Qt 交互夹具。
+        recwarn: 捕获组件发出的警告。
+        monkeypatch: 替换屏幕边界与窗口限制规则。
+        confines: 是否要求整个弹层窗口都位于屏幕内。
+    """
+    monkeypatch.setattr(bounds, "screen_rect", lambda widget: QRect(0, 31, 1024, 677))
+    monkeypatch.setattr(bounds, "system_confines_windows", lambda: confines)
     window = _show_demo(qtbot)
     choices = window.findChildren(Select)
     assert len(choices) == 4

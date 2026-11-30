@@ -24,6 +24,8 @@ class HeroSideUIProvider:
         font_base_size: int | None = None,
         smooth_scroll: bool = True,
         scroll_style: bool = True,
+        context_menu: bool = True,
+        context_menu_options: dict | None = None,
         filter_libpng_warnings: bool = True,
         colors: dict | None = None,
         color_foreground: dict | None = None,
@@ -50,6 +52,9 @@ class HeroSideUIProvider:
                 为 False 时不装全局事件过滤器；后续可手动 ``SmoothScroll.apply_global()``。
             scroll_style: 是否注入全局细线滚动条 QSS。默认 True。
                 为 False 时不修改 QApplication.styleSheet；用户可继续用系统原生滚动条。
+            context_menu: 是否自动为库内文本组件启用统一右键菜单。默认 True。
+            context_menu_options: 统一文本菜单的外观、宽高、滚动关闭与动画选项。
+                字段沿用 ContextMenu；省略字段使用默认值，手动创建的菜单不受影响。
             filter_libpng_warnings: 是否过滤 libpng 直接写到 fd=2 的
                 ``"libpng warning: iCCP: known incorrect sRGB profile"`` 噪声。
                 默认 True。这条警告来自 Qt 内置 PNG 资源，无害但会刷屏。
@@ -89,25 +94,38 @@ class HeroSideUIProvider:
                 "    HeroSideUIProvider.setup(app)"
             )
 
-        # 1.5) 校验并应用主题参数（先于任何生效动作；每次调用先还原全部主题取值）
+        # 先校验主题与菜单全部参数，全部通过后再应用本次配置。
+        from .._shared.menus.context_menu_config import validate_text_menu_config
         from ..themes import theme_values
         from . import _theme_config
+        from .context_menu_provider import ContextMenuProvider
 
-        cfg = _theme_config.validate(
-            colors=colors,
-            color_foreground=color_foreground,
-            radius=radius,
-            background=background,
-            foreground=foreground,
-            content_background=content_background,
-            popup_background=popup_background,
-            shadow=shadow,
-            font_family=font_family,
-            mono_family=mono_family,
-            font_size=font_size,
-            font_base_size=font_base_size,
-        )
+        errors = []
+        try:
+            cfg = _theme_config.validate(
+                colors=colors,
+                color_foreground=color_foreground,
+                radius=radius,
+                background=background,
+                foreground=foreground,
+                content_background=content_background,
+                popup_background=popup_background,
+                shadow=shadow,
+                font_family=font_family,
+                mono_family=mono_family,
+                font_size=font_size,
+                font_base_size=font_base_size,
+            )
+        except ValueError as error:
+            errors.append(str(error))
+        try:
+            menu_cfg = validate_text_menu_config(context_menu, context_menu_options)
+        except ValueError as error:
+            errors.append(str(error))
+        if errors:
+            raise ValueError("\n".join(errors))
         _theme_config.apply(cfg)
+        ContextMenuProvider._set_options(menu_cfg)
 
         # 2) 过滤 libpng iCCP 噪声（Qt 内置 PNG 资源已知问题，无害但刷屏）
         if filter_libpng_warnings:
@@ -122,6 +140,7 @@ class HeroSideUIProvider:
         setup_with_options(
             smooth_scroll=smooth_scroll,
             scroll_style=scroll_style,
+            context_menu=context_menu,
         )
 
         # 4) 应用用户级配置（必须在 _boot 激活之后，确保各 Provider 单例已就绪）
@@ -157,16 +176,20 @@ class HeroSideUIProvider:
             还原 QApplication 的 Window/WindowText 调色板、移除滚动条样式与
             全局平滑滚动、停止 libpng 警告过滤并恢复 stderr 的文件描述符。
             关闭活动 ContextMenu 并撤销其应用级监听，菜单组件仍可再次使用。
+            自动文本菜单的全局外观与行为选项恢复默认值。
             主题取值（色板、圆角、底色、阴影、字号等）还原为默认值并清空阴影缓存。
             已创建组件与已设置的字体不受影响。可重复调用，之后可再次 setup。
         """
         from ..themes import theme_values
         from . import _boot, _libpng_filter, shadow_paint
         from ._lifecycle import release_all
+        from .context_menu_provider import ContextMenuProvider
         from .scroll_style import ScrollStyle
         from .smooth_scroll import SmoothScroll
         from .theme_provider import ThemeProvider
 
+        ContextMenuProvider.disable_global()
+        ContextMenuProvider._set_options()
         release_all()
         peek = ThemeProvider.peek()
         if peek is not None:

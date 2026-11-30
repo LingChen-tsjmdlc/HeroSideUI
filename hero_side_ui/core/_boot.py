@@ -48,18 +48,26 @@ def setup_with_options(
     *,
     smooth_scroll: bool = True,
     scroll_style: bool = True,
+    context_menu: bool = True,
 ) -> None:
     """显式激活入口（HeroSideUIProvider.setup 调用，不对用户暴露）。
 
     Args:
         smooth_scroll: False 时跳过平滑滚动模块。
         scroll_style: False 时跳过滚动条样式模块。
+        context_menu: 是否启用统一文本右键菜单。
 
     Note:
-        多次调用安全但参数以第一次为准；变更配置请直调各模块 setter。
+        滚动设施按首次参数启动；context_menu 每次调用均更新开关。
     """
     global _booted, _setup_done
     _setup_done = True
+    from .context_menu_provider import ContextMenuProvider
+
+    if context_menu:
+        ContextMenuProvider.apply_global()
+    else:
+        ContextMenuProvider.disable_global()
     if _booted:
         return
 
@@ -87,6 +95,9 @@ def setup_with_options(
 def _activate_defaults() -> None:
     """全套默认激活（友好降级走这里）。"""
     global _booted
+    from .context_menu_provider import ContextMenuProvider
+
+    ContextMenuProvider.apply_global()
     try:
         from .font_provider import FontProvider
         from .scroll_style import ScrollStyle

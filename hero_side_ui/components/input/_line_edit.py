@@ -4,6 +4,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QLineEdit, QWidget
 
+from ...core import ContextMenuProvider
+
 
 # ============================================================
 # 内部控件：无边框/无焦点框的 QLineEdit
@@ -27,6 +29,7 @@ class _LineEdit(QLineEdit):
             防止 Fusion 画白底盖住 wrapper 的自绘背景。
         """
         super().__init__(parent)
+        ContextMenuProvider.register(self)
         self.setFrame(False)
         self.setAttribute(Qt.WidgetAttribute.WA_MacShowFocusRect, False)
         pal = self.palette()

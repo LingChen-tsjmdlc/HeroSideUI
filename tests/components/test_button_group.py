@@ -2,11 +2,11 @@
 
 import pytest
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QHBoxLayout, QPushButton, QVBoxLayout, QWidget
 from shiboken6 import delete, isValid
 
 from hero_side_ui import Button, ButtonGroup, ThemeProvider
-from tests._waits import flush
+from tests._waits import flush, until
 
 
 @pytest.fixture
@@ -300,9 +300,54 @@ def test_tab_traversal_skips_disabled_and_hidden_items(make_group, qtbot):
     third.hide()
     group.activateWindow()
     first.setFocus(Qt.FocusReason.TabFocusReason)
-    flush(qtbot)
+    until(qtbot, first.hasFocus)
     qtbot.keyClick(first, Qt.Key.Key_Tab)
-    assert fourth.hasFocus()
+    until(qtbot, fourth.hasFocus)
+    qtbot.keyClick(fourth, Qt.Key.Key_Backtab)
+    until(qtbot, first.hasFocus)
+
+
+def test_tab_traversal_in_text_only_platform_focus_mode(make_group, qtbot, monkeypatch):
+    """平台按钮默认仅 TabFocus 时仍能前后遍历组内成员。
+
+    Args:
+        make_group: 按钮组构造夹具。
+        qtbot: Qt 交互夹具。
+        monkeypatch: 模拟原生按钮初始化时的焦点策略。
+    """
+    native_init = QPushButton.__init__
+
+    def init_with_platform_policy(button, *args, **kwargs):
+        """模拟 macOS 原生样式设置的按钮焦点策略。
+
+        Args:
+            button: 正在初始化的按钮。
+            *args: 原构造函数的位置参数。
+            **kwargs: 原构造函数的关键字参数。
+        """
+        native_init(button, *args, **kwargs)
+        button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+
+    monkeypatch.setattr(QPushButton, "__init__", init_with_platform_policy)
+    hints = QApplication.styleHints()
+    previous = hints.tabFocusBehavior()
+    try:
+        hints.setTabFocusBehavior(Qt.TabFocusBehavior.TabFocusTextControls)
+        group = make_group(
+            [Button("一"), Button("二", is_disabled=True), Button("三"), Button("四")]
+        )
+        first, _, third, fourth = group.buttons()
+        assert first.focusPolicy() == fourth.focusPolicy() == Qt.FocusPolicy.StrongFocus
+        third.hide()
+        group.activateWindow()
+        first.setFocus(Qt.FocusReason.TabFocusReason)
+        until(qtbot, first.hasFocus)
+        qtbot.keyClick(first, Qt.Key.Key_Tab)
+        until(qtbot, fourth.hasFocus)
+        qtbot.keyClick(fourth, Qt.Key.Key_Backtab)
+        until(qtbot, first.hasFocus)
+    finally:
+        hints.setTabFocusBehavior(previous)
 
 
 def test_parent_cycle_is_rejected_without_detaching_button(qtbot):

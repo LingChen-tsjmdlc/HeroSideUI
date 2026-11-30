@@ -1,10 +1,12 @@
-# 主题定制：颜色、圆角、阴影、字体
+# 主题定制：颜色、圆角、阴影、字体与统一右键菜单
 
 状态：设计已于 2026-11-16 确认，**代码已于 2026-11-16 实现完成**（实现中与设计的出入见第 10 节"实现记录"）。测试已写好但未运行，由项目维护者运行。仍有若干项待看真实窗口后定（见第 8 节），其余以本文为准。
 
 ## 1. 目标
 
 默认设计语言是 HeroUI v2。用户可以在 `HeroSideUIProvider.setup()` 里直接改色板、圆角、底色、文字色、阴影和字体字号，不需要额外的配置文件。
+
+统一文本右键菜单也在同一个 `setup()` 中配置：`context_menu` 控制自动接入，`context_menu_options` 设置菜单外观、宽高限制、滚动关闭与动画，详见第 3.9 节。
 
 原则：
 
@@ -24,22 +26,24 @@
 
 ## 2. 参数总览
 
-`setup` 新增 10 个参数，另有 2 个已有参数语义调整：
+主题取值相关参数如下，另外提供 2 个统一文本右键菜单参数：
 
-| 参数                     | 写法                                             | 默认                   | 管什么                          |
-| ------------------------ | ------------------------------------------------ | ---------------------- | ------------------------------- |
-| `colors`                 | `{色名: 10 个 hex 的列表或字典}`                 | HeroUI v2 色板         | 6 个语义色的 50~900 色阶        |
-| `color_foreground`       | `{色名: "#hex" 或 {"light","dark"}}`             | 近白字，warning 深色字 | 实色底上的文字 / 图标色         |
-| `radius`                 | `{"sm","md","lg"}` 整数 px                       | 4 / 8 / 14             | 三档圆角                        |
-| `background`             | `{"light","dark"}` hex                           | `#FAFBFD` / `#0D0D0F`  | 窗口底色                        |
-| `foreground`             | 同上                                             | `#11181C` / `#ECEDEE`  | 所有文字、图标默认色            |
-| `content_background`     | 同上                                             | `#FEFEFF` / `#18181B`  | 内容面底色（Card 等）           |
-| `popup_background`       | 同上                                             | `#FEFEFF` / `#27272A`  | 弹出层底色（Popover 等）        |
-| `shadow`                 | `{"light","dark"}` × `{"sm","md","lg"}` × 层列表 | 官方 HeroUI 三档       | 阴影                            |
-| `mono_family`            | 字体名或字体文件路径                             | 内置 Maple Mono        | 代码字体                        |
-| `font_size`              | `{"xs","sm","md","lg","xl"}` 整数 px             | 10 / 13 / 16 / 19 / 22 | 五档字号                        |
-| `font_family`（已有）    | 字体名或字体文件路径                             | 内置思源黑体           | 正文字体，新增路径写法与校验    |
-| `font_base_size`（已有） | 整数 px                                          | 16                     | 收敛为 `font_size["md"]` 的简写 |
+| 参数                     | 写法                                             | 默认                   | 管什么                                 |
+| ------------------------ | ------------------------------------------------ | ---------------------- | -------------------------------------- |
+| `colors`                 | `{色名: 10 个 hex 的列表或字典}`                 | HeroUI v2 色板         | 6 个语义色的 50~900 色阶               |
+| `color_foreground`       | `{色名: "#hex" 或 {"light","dark"}}`             | 近白字，warning 深色字 | 实色底上的文字 / 图标色                |
+| `radius`                 | `{"sm","md","lg"}` 整数 px                       | 4 / 8 / 14             | 三档圆角                               |
+| `background`             | `{"light","dark"}` hex                           | `#FAFBFD` / `#0D0D0F`  | 窗口底色                               |
+| `foreground`             | 同上                                             | `#11181C` / `#ECEDEE`  | 所有文字、图标默认色                   |
+| `content_background`     | 同上                                             | `#FEFEFF` / `#18181B`  | 内容面底色（Card 等）                  |
+| `popup_background`       | 同上                                             | `#FEFEFF` / `#27272A`  | 弹出层底色（Popover 等）               |
+| `shadow`                 | `{"light","dark"}` × `{"sm","md","lg"}` × 层列表 | 官方 HeroUI 三档       | 阴影                                   |
+| `mono_family`            | 字体名或字体文件路径                             | 内置 Maple Mono        | 代码字体                               |
+| `font_size`              | `{"xs","sm","md","lg","xl"}` 整数 px             | 10 / 13 / 16 / 19 / 22 | 五档字号                               |
+| `font_family`（已有）    | 字体名或字体文件路径                             | 内置思源黑体           | 正文字体，新增路径写法与校验           |
+| `font_base_size`（已有） | 整数 px                                          | 16                     | 收敛为 `font_size["md"]` 的简写        |
+| `context_menu`           | `True` / `False`                                 | `True`                 | 是否自动接管库内文本组件的右键菜单     |
+| `context_menu_options`   | 菜单选项字典或 `None`                            | ContextMenu 默认外观   | 统一文本菜单的外观、尺寸与行为，见 3.9 |
 
 ### 完整示例：全部写成默认值
 
@@ -49,6 +53,22 @@
 HeroSideUIProvider.setup(
     app,
     theme="auto",                     # "auto" 跟随系统 | "light" | "dark"
+
+    # ---- 统一文本右键菜单：省略字段使用默认值 ----
+    context_menu=True,
+    context_menu_options={
+        "variant": "solid",
+        "color": "default",
+        "size": "md",
+        "radius": "md",
+        "shadow": "md",
+        "min_width": None,
+        "max_width": None,
+        "max_height": None,
+        "overflow": "scroll",
+        "close_on_scroll": True,
+        "disable_animation": False,
+    },
 
     # ---- 色板：6 个色，每个 10 阶，顺序固定 50, 100, 200 ... 900 ----
     colors={
@@ -309,27 +329,27 @@ color_foreground={
 
 可以写的名字：
 
-| 层   | 名字                                                                                  |
-| ---- | ------------------------------------------------------------------------------------- |
-| 变体 | `solid` `bordered` `flat` `light` `faded` `ghost` `shadow` `dot` `underlined`         |
-| 状态 | `hover` `focus` `selected` `invalid` `disabled`                                       |
+| 层   | 名字                                                                                      |
+| ---- | ----------------------------------------------------------------------------------------- |
+| 变体 | `solid` `bordered` `flat` `light` `faded` `ghost` `shadow` `dot` `underlined`             |
+| 状态 | `hover` `focus` `selected` `invalid` `disabled`                                           |
 | 位置 | `text` `icon` `title` `description` `label` `label_resting` `placeholder`、另有 `default` |
 
 名字写错、写在不对的层（比如在主题层直接写 `hover`）会报错，一次列出所有问题。
 
 哪些组件读哪些名字（写了没有任何组件读的组合会给警告，只要有一个组件读就是合法的）：
 
-| 组件                                                       | 变体                                         | 状态                       | 位置                                                   |
-| ---------------------------------------------------------- | -------------------------------------------- | -------------------------- | ------------------------------------------------------ |
-| Button                                                     | solid bordered flat light faded ghost        | hover disabled             | text icon                                              |
-| Chip                                                       | solid bordered light flat faded shadow dot   | 无                         | text icon                                              |
-| Badge                                                      | solid flat faded shadow                      | 无                         | text                                                   |
-| Alert                                                      | solid bordered flat faded                    | 无                         | title description icon                                 |
-| Toast                                                      | solid bordered flat                          | 无                         | title description icon（关闭按钮、进度条跟图标）       |
-| Input、NumberInput、Select、Autocomplete、Textarea、DateInput、TimeInput、DatePicker、InputOtp | flat faded bordered underlined | invalid | text placeholder label label_resting description（InputOtp 只有 text、placeholder） |
-| Listbox、Dropdown 的行                                     | solid shadow flat bordered faded light       | hover focus selected disabled | title                                               |
-| Table 的行（选中行按 flat 读）                             | flat                                         | selected                   | title                                                  |
-| Avatar、Calendar、Pagination、Tabs、Checkbox、Switch、Popover、Tooltip、Slider | 当作 solid | selected（选中的那种） | text icon |
+| 组件                                                                                           | 变体                                       | 状态                          | 位置                                                                                |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------ | ----------------------------- | ----------------------------------------------------------------------------------- |
+| Button                                                                                         | solid bordered flat light faded ghost      | hover disabled                | text icon                                                                           |
+| Chip                                                                                           | solid bordered light flat faded shadow dot | 无                            | text icon                                                                           |
+| Badge                                                                                          | solid flat faded shadow                    | 无                            | text                                                                                |
+| Alert                                                                                          | solid bordered flat faded                  | 无                            | title description icon                                                              |
+| Toast                                                                                          | solid bordered flat                        | 无                            | title description icon（关闭按钮、进度条跟图标）                                    |
+| Input、NumberInput、Select、Autocomplete、Textarea、DateInput、TimeInput、DatePicker、InputOtp | flat faded bordered underlined             | invalid                       | text placeholder label label_resting description（InputOtp 只有 text、placeholder） |
+| Listbox、Dropdown 的行                                                                         | solid shadow flat bordered faded light     | hover focus selected disabled | title                                                                               |
+| Table 的行（选中行按 flat 读）                                                                 | flat                                       | selected                      | title                                                                               |
+| Avatar、Calendar、Pagination、Tabs、Checkbox、Switch、Popover、Tooltip、Slider                 | 当作 solid                                 | selected（选中的那种）        | text icon                                                                           |
 
 警告的样子：对比度过低时，`setup()` 发出一条汇总的警告，中文在上、英文在下：
 
@@ -598,6 +618,129 @@ hover 色的一处影响：`state_palette.py` 里菜单 hover 色按"暗色弹�
 | hinting                     | 全局固定关闭，是渲染质量决策                                         |
 | 模态遮罩色、disabled 透明度 | 不是风格偏好                                                         |
 
+### 3.9 统一文本右键菜单
+
+Text、Input、Textarea、CodeEditor，以及复用它们的 NumberInput、Autocomplete、CodeBlock、Markdown 等组件，默认自动使用库内 ContextMenu。无需逐个挂接：
+
+```python
+HeroSideUIProvider.setup(
+    app,
+    theme="auto",
+    context_menu=True,
+    context_menu_options={
+        "variant": "flat",
+        "color": "primary",
+        "size": "sm",
+        "radius": "lg",
+        "shadow": "lg",
+        "max_width": 320,
+        "overflow": "truncate",
+        "close_on_scroll": True,
+        "disable_animation": False,
+    },
+)
+```
+
+`context_menu_options` 只写需要调整的项，未写的使用默认值：
+
+| 选项                | 默认值      | 可用值与含义                                                                 |
+| ------------------- | ----------- | ---------------------------------------------------------------------------- |
+| `variant`           | `"solid"`   | `solid` / `bordered` / `flat` / `faded` / `light`，菜单项交互变体            |
+| `color`             | `"default"` | `default` / `primary` / `secondary` / `success` / `warning` / `danger`       |
+| `size`              | `"md"`      | `sm` / `md` / `lg`                                                           |
+| `radius`            | `"md"`      | `none` / `sm` / `md` / `lg` / `full`                                         |
+| `shadow`            | `"md"`      | `sm` / `md` / `lg`；`"none"` 或 `None` 关闭外框阴影                          |
+| `min_width`         | `None`      | 菜单主体最小宽度，正整数 px；None 使用尺寸档位的默认宽度                     |
+| `max_width`         | `None`      | 每层主体最大宽度，正整数 px；None 仅受可用区域限制                           |
+| `max_height`        | `None`      | 每层主体最大高度，正整数 px；None 仅受可用区域限制                           |
+| `overflow`          | `"scroll"`  | `scroll` 在超宽菜单项上用滚轮横向滚动，隐藏横向滚动条；`truncate` 显示省略号 |
+| `close_on_scroll`   | `True`      | 外部区域滚动时是否关闭菜单；菜单内部滚动仍用于查看内容                       |
+| `disable_animation` | `False`     | 是否关闭菜单淡入淡出动画                                                     |
+
+同时设置最小和最大宽度时，`min_width` 不能大于 `max_width`。未知字段、错误类型和非法取值会在 `setup()` 生效前统一报错。
+
+顶层 `shadow={...}` 定义三档阴影如何绘制，菜单选项中的 `shadow="lg"` 选择使用哪一档；顶层 `radius={...}` 定义圆角像素值，菜单选项中的 `radius="lg"` 选择档位。菜单主题跟随顶层 `theme`。
+
+#### 生效范围与局部策略
+
+这组选项作用于自动文本菜单。手动创建的 `ContextMenu(...)` 继续由实例参数配置，显式 `attach()` 优先。`context_menu=False` 将文本菜单交回原有 Qt 处理；若希望某个组件完全不出现菜单，可设置局部 `disabled` 策略：
+
+```python
+from hero_side_ui import ContextMenuProvider
+
+ContextMenuProvider.set_policy(my_input, "disabled")  # 禁止右键菜单
+ContextMenuProvider.set_policy(my_input, "native")    # 使用原生菜单
+ContextMenuProvider.set_policy(my_input, "auto")      # 清除局部覆盖，继承默认策略
+```
+
+可以直接传入 Input、Textarea 等复合组件，策略会向内部编辑器继承，以最近的显式覆盖为准。策略不会修改控件的 `contextMenuPolicy()`，已有的 `NoContextMenu`、`PreventContextMenu`、`CustomContextMenu` 优先保留。
+
+重复 `setup()` 会关闭当前自动菜单，并替换全局菜单选项；未传的选项恢复默认，下次打开使用新配置。`teardown()` 同样恢复菜单选项默认值。运行期间仅调用 `apply_global()` / `disable_global()` 切换开关时保留已配置的选项。
+
+#### 自动接入范围
+
+| 组件                                        | 菜单行为                                          |
+| ------------------------------------------- | ------------------------------------------------- |
+| Text、Title、Body、Caption 等 Text 派生组件 | 可选择时提供复制、全选；`selectable=False` 不接入 |
+| Input、Textarea、CodeEditor                 | 复用实际编辑器的 Qt 标准动作                      |
+| NumberInput、Autocomplete                   | 复用内部 Input 的菜单                             |
+| CodeBlock、Markdown                         | 内部可选择 Text 自动接入；选区以纯文本复制        |
+| Select                                      | 保持展示输入框原有的禁用菜单策略                  |
+
+其他组件只要复用了已登记的文本控件，同样自动获得文本菜单。动态创建或重建的控件无需额外扫描。组件在未显式 setup 时自动初始化，也采用默认启用策略。普通原生 Qt 控件需要显式登记后才接入。
+
+#### 编辑动作与触发方式
+
+编辑菜单依次为“撤销、重做 / **复制、粘贴、剪切、删除** / 全选”，两处斜线对应分割线。快捷键提示沿用平台的 Qt 快捷键，删除明确显示 `Delete`；实际按键继续由编辑器处理。
+
+每次打开时重新获取动作与可用状态：未选中文字时禁用复制/剪切，剪贴板不可粘贴时禁用粘贴，没有编辑历史时禁用撤销/重做。只读编辑器保留 Qt 提供的复制和全选，密码模式沿用 Qt 的复制与剪切限制。Text 全选支持富文本、中文和表情，复制结果不包含 HTML 标签。
+
+可以右键打开，也可以聚焦后按菜单键或 `Shift+F10`。键盘触发时优先贴近编辑光标。淡入淡出、主题、边缘避让、外部点击关闭和焦点恢复复用现有 ContextMenu。
+
+#### 使用自定义菜单
+
+已有的 `ContextMenu.attach()` 优先于自动文本菜单，无需另行关闭全局功能：
+
+```python
+from hero_side_ui import ContextMenu
+
+menu = ContextMenu(
+    target=my_input,
+    items=[{"key": "inspect", "content": "查看业务信息"}],
+    parent=my_input,
+)
+menu.action.connect(handle_action)
+
+# 解除挂接或销毁自定义菜单后，自动文本菜单恢复。
+menu.detach(my_input)
+```
+
+保留菜单实例，或设置 Qt 父对象以管理生命周期。显式菜单对自己的触发区域负责，不受自动菜单的局部策略影响。自定义菜单的完整接口见 [ContextMenu](context_menu.md)。
+
+#### 原生文本控件与运行期开关
+
+```python
+# 运行期间切换开关，不丢失已经配置的全局菜单选项。
+ContextMenuProvider.disable_global()
+ContextMenuProvider.apply_global()
+
+# 可选：让项目自己的 Qt 文本控件接入同一套菜单。
+ContextMenuProvider.register(my_qt_line_edit)
+ContextMenuProvider.unregister(my_qt_line_edit)
+```
+
+`register()` 支持 QLabel、QLineEdit、QTextEdit、QPlainTextEdit 及其子类；QLabel 仍需启用文本选择标志。登记与局部策略使用弱引用，不延长控件生命周期。
+
+`teardown()` 移除自动路由并释放自动菜单，保留控件登记和局部策略供再次 setup 使用。菜单组件仅在首次实际触发时加载。
+
+#### 交互示例
+
+```powershell
+uv run python examples/context_menu/demo_text.py
+```
+
+示例包含默认文本、富文本、普通/只读/密码/禁用 Input、多行与代码编辑器、复合组件、全局选项、局部策略、自定义菜单挂接与解除、动态创建控件。窗口、文字、表单、按钮、主题切换与滚动区域均使用 HeroSideUI 控件。
+
 ## 4. 生效规则
 
 1. **先校验、后生效。** 任何一项不合法，整个 `setup` 抛一个 `ValueError`，一次列出所有问题，不会出现配置一半生效。
@@ -852,15 +995,15 @@ CI 跑的是已提交的 d4d9429。逐类定位：
 
 这一轮跑的仍是已提交的 d4d9429。按根因归并：
 
-| 现象 | 根因 | 处理 |
-| --- | --- | --- |
-| components-5：`test_title_elide_fits_column` 286 ≤ 284 | `Toast._text_avail_width` 用 `max(width, sizeHint)`，`sizeHint = 356 + 2×留白`；留白 14 变 18 后 sizeHint(392) 超过卡片真实宽度(384)，可用宽被高估 8px，长标题截不干净（窄窗口下会挤进关闭按钮）。本地精确复现同样数字 | **组件 bug**：已定过宽（`WA_Resized`）时按实际宽，否则回落 sizeHint |
-| components-5：Text 选区色 3 个 | 测试写死旧默认前景 `#18181b` / `#fafafa`，默认前景已改为 `#11181C` / `#ECEDEE` | 测试：期望值改读 `theme_values.get_foreground` |
-| components-2：Image 阴影 3 个 | 测试仍断言 `graphicsEffect() is not None`，阴影早已换成 `ShadowController` 的独立层 | 测试：断言阴影层存在、显隐，且没有 graphicsEffect |
-| components-2：`test_max_height_kept_on_reopen` 80 ≠ 120 | 测试里 `dd.show()` 让 Dropdown 自己成了顶层窗口，窗口只有触发器那么高；菜单限制在宿主窗口内，下方可用高度 −1，上限被压到 80。本地同样失败 | 测试：放进足够大的宿主窗口 |
-| components-2 / 3、animation、shared、components-4 | 见上一节 | 已修 |
-| exit 139（components-2 py3.11 的 `test_icon::test_theme_auto_and_local_override`；components-4 py3.12 的 `test_select::test_theme_dark` 构造 ClearButton 时段错误） | 见下 | **未确认** |
-| Lint | 见上一节 | 已修 |
+| 现象                                                                                                                                                                | 根因                                                                                                                                                                                                                   | 处理                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| components-5：`test_title_elide_fits_column` 286 ≤ 284                                                                                                              | `Toast._text_avail_width` 用 `max(width, sizeHint)`，`sizeHint = 356 + 2×留白`；留白 14 变 18 后 sizeHint(392) 超过卡片真实宽度(384)，可用宽被高估 8px，长标题截不干净（窄窗口下会挤进关闭按钮）。本地精确复现同样数字 | **组件 bug**：已定过宽（`WA_Resized`）时按实际宽，否则回落 sizeHint |
+| components-5：Text 选区色 3 个                                                                                                                                      | 测试写死旧默认前景 `#18181b` / `#fafafa`，默认前景已改为 `#11181C` / `#ECEDEE`                                                                                                                                         | 测试：期望值改读 `theme_values.get_foreground`                      |
+| components-2：Image 阴影 3 个                                                                                                                                       | 测试仍断言 `graphicsEffect() is not None`，阴影早已换成 `ShadowController` 的独立层                                                                                                                                    | 测试：断言阴影层存在、显隐，且没有 graphicsEffect                   |
+| components-2：`test_max_height_kept_on_reopen` 80 ≠ 120                                                                                                             | 测试里 `dd.show()` 让 Dropdown 自己成了顶层窗口，窗口只有触发器那么高；菜单限制在宿主窗口内，下方可用高度 −1，上限被压到 80。本地同样失败                                                                              | 测试：放进足够大的宿主窗口                                          |
+| components-2 / 3、animation、shared、components-4                                                                                                                   | 见上一节                                                                                                                                                                                                               | 已修                                                                |
+| exit 139（components-2 py3.11 的 `test_icon::test_theme_auto_and_local_override`；components-4 py3.12 的 `test_select::test_theme_dark` 构造 ClearButton 时段错误） | 见下                                                                                                                                                                                                                   | **未确认**                                                          |
+| Lint                                                                                                                                                                | 见上一节                                                                                                                                                                                                               | 已修                                                                |
 
 **exit 139 的两个崩溃没有确认根因。** 能确定的只有：
 
@@ -897,13 +1040,13 @@ CI 跑的是已提交的 d4d9429。逐类定位：
 
 之前每次崩溃我只有一份 Python 栈，而这个崩溃发生在 C++ 构造函数里，只能猜。现在 CI 默认收集：
 
-| 证据 | 来源 | 看什么 |
-| --- | --- | --- |
-| 逐阶段追踪 | `tests/conftest.py` 写 `HS_TRACE_FILE`，无缓冲 | 崩溃时最后一个没有 END 的阶段、之前 30 行、GC 起止、Qt 警告、进程快照（GC 计数、顶层窗口数、线程、句柄、内存、app 级过滤器） |
-| Qt 消息 | 同一追踪文件 | pytest-qt 的处理器只记录不转发、且只在用例失败时展示，崩溃时全部丢失；现在包了一层同时写入 |
-| C++ 原生栈 | macOS 崩溃报告 `.ips`，由 `.github/scripts/hs_ci_report.py crash` 解析 | 崩溃线程的完整调用栈、出错地址、加载的库 |
-| 运行环境 | 诊断步骤 | 系统、内存、显示、版本 |
-| 完整文件 | `diag-<任务名>-py<版本>` artifact | 追踪日志、lldb 日志、原始崩溃报告 |
+| 证据       | 来源                                                                   | 看什么                                                                                                                       |
+| ---------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| 逐阶段追踪 | `tests/conftest.py` 写 `HS_TRACE_FILE`，无缓冲                         | 崩溃时最后一个没有 END 的阶段、之前 30 行、GC 起止、Qt 警告、进程快照（GC 计数、顶层窗口数、线程、句柄、内存、app 级过滤器） |
+| Qt 消息    | 同一追踪文件                                                           | pytest-qt 的处理器只记录不转发、且只在用例失败时展示，崩溃时全部丢失；现在包了一层同时写入                                   |
+| C++ 原生栈 | macOS 崩溃报告 `.ips`，由 `.github/scripts/hs_ci_report.py crash` 解析 | 崩溃线程的完整调用栈、出错地址、加载的库                                                                                     |
+| 运行环境   | 诊断步骤                                                               | 系统、内存、显示、版本                                                                                                       |
+| 完整文件   | `diag-<任务名>-py<版本>` artifact                                      | 追踪日志、lldb 日志、原始崩溃报告                                                                                            |
 
 额外三个只跑 macOS + 3.12 的 components-4 变体，失败不影响总体结果（`continue-on-error`），用来同时验证三个假设：
 
@@ -942,10 +1085,10 @@ CI 机器是共享虚拟机，高峰期一条用例可以慢几倍，固定时�
 
 做法：全库 91 处固定等待全部改掉，只允许两种写法（见 `tests/_waits.py`）：
 
-| 写法 | 用途 |
-| --- | --- |
-| `until(qtbot, 条件)` | 等条件成立，超时（15s）只是防卡死，正常条件一成立立刻返回 |
-| `flush(qtbot)` | 处理已经投递的事件（布局、延迟回调、deleteLater），不是时长 |
+| 写法                 | 用途                                                        |
+| -------------------- | ----------------------------------------------------------- |
+| `until(qtbot, 条件)` | 等条件成立，超时（15s）只是防卡死，正常条件一成立立刻返回   |
+| `flush(qtbot)`       | 处理已经投递的事件（布局、延迟回调、deleteLater），不是时长 |
 
 三类处理：
 

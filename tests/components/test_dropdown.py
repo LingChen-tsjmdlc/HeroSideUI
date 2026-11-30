@@ -1,5 +1,6 @@
 """Dropdown 组件测试"""
 
+import pytest
 from PySide6.QtWidgets import QAbstractButton, QWidget
 
 from hero_side_ui import (
@@ -605,19 +606,25 @@ class TestDropdownSetters:
         dd.set_variant("nope")
         assert dd._variant == "solid"
 
-    def test_trigger_variant_falls_back_for_shadow(self, qtbot):
-        # shadow 是菜单（Listbox）专属变体，Button 触发器回落到 solid
-        dd = Dropdown(items=[("a", "A")], variant="shadow")
+    @pytest.mark.parametrize("variant", Dropdown.VALID_VARIANTS)
+    def test_trigger_variant_matches_supported_button_variant(self, qtbot, variant):
+        """默认触发按钮复用所有支持的菜单变体，包括 shadow。
+
+        Args:
+            qtbot: Qt 交互夹具。
+            variant: 菜单与按钮共同支持的变体。
+        """
+        dd = Dropdown(items=[("a", "A")], variant=variant)
         qtbot.addWidget(dd)
-        assert dd._variant == "shadow"
-        assert dd._listbox._variant == "shadow"
-        assert dd.trigger_widget()._variant == "solid"
+        assert dd._variant == variant
+        assert dd._listbox._variant == variant
+        assert dd.trigger_widget()._variant == variant
 
     def test_set_variant_syncs_trigger(self, qtbot):
         dd = Dropdown(items=[("a", "A")])
         qtbot.addWidget(dd)
         dd.set_variant("shadow")
-        assert dd.trigger_widget()._variant == "solid"
+        assert dd.trigger_widget()._variant == "shadow"
         dd.set_variant("bordered")
         assert dd.trigger_widget()._variant == "bordered"
 

@@ -9,6 +9,12 @@ from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import QWidget
 from shiboken6 import isValid
 
+from ..._shared.menus.context_menu_config import (
+    CONTEXT_MENU_OVERFLOWS,
+    CONTEXT_MENU_RADII,
+    CONTEXT_MENU_SIZES,
+    CONTEXT_MENU_VARIANTS,
+)
 from ...core import FontProvider, ThemeProvider
 from ...themes import HEROUI_COLORS
 from ._chain import MenuChain
@@ -34,12 +40,12 @@ class ContextMenu(QObject):
     opened = Signal()
     closed = Signal()
 
-    VALID_VARIANTS = ("solid", "bordered", "flat", "faded", "light")
+    VALID_VARIANTS = CONTEXT_MENU_VARIANTS
     VALID_COLORS = tuple(HEROUI_COLORS)
-    VALID_SIZES = ("sm", "md", "lg")
-    VALID_RADII = ("none", "sm", "md", "lg", "full")
+    VALID_SIZES = CONTEXT_MENU_SIZES
+    VALID_RADII = CONTEXT_MENU_RADII
     VALID_SELECTION_MODES = ("none", "single", "multiple")
-    VALID_OVERFLOWS = ("scroll", "truncate")
+    VALID_OVERFLOWS = CONTEXT_MENU_OVERFLOWS
 
     def __init__(
         self,

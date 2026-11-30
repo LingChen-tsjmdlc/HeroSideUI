@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..._shared.code import mono_qfont
-from ...core import ThemeProvider
+from ...core import ContextMenuProvider, ThemeProvider
 from ...themes import (
     CODE_EDITOR_LINE,
     CODE_EDITOR_SPEC,
@@ -40,6 +40,7 @@ class _EditArea(QPlainTextEdit):
             parent: Qt 父对象。
         """
         super().__init__(parent)
+        ContextMenuProvider.register(self)
         self._tab_width = tab_width
         self.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
         self.setCursorWidth(2)

@@ -113,7 +113,8 @@ class _PopoverGeometryMixin:
         Note:
             可用区域为宿主客户区与屏幕的交集。优先保留指定方位，
             允许翻转时再尝试相反方向与起始、结束、居中对齐。
-            候选均放不下时选择越界最少的位置，剩余越界部分由宿主裁剪。
+            候选均放不下时选择越界最少的位置，再将主体移入可用区域。
+            主体本身大于可用区域时，剩余部分仍由宿主裁剪。
         """
         register_host(self, trigger)
         tr_pos = trigger.mapToGlobal(QPoint(0, 0))
@@ -136,7 +137,13 @@ class _PopoverGeometryMixin:
             if miss == 0:
                 break
         chosen = best[2]
-        pos, _body = self._layout_for(chosen, tr_pos, tr_w, tr_h)
+        pos, body = self._layout_for(chosen, tr_pos, tr_w, tr_h)
+        if getattr(self, "_allow_flip", True):
+            area = popup_area(trigger, self._frame_margins())
+            # 宿主可能高于屏幕，触发器滚入窗口后仍在屏幕外；翻转后还需限位。
+            left = max(area.left(), min(body.left(), area.right() - body.width() + 1))
+            top = max(area.top(), min(body.top(), area.bottom() - body.height() + 1))
+            pos += QPoint(left - body.left(), top - body.top())
         return pos
 
     def _compute_pos_for(self, place: str, tr_pos: QPoint, tr_w: int, tr_h: int) -> QPoint:

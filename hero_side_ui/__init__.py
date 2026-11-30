@@ -1,17 +1,21 @@
 """基于 PySide6 复现 HeroUI v2 的桌面组件库。"""
 
-__version__ = "0.22.1"
+__version__ = "0.22.2"
 
 from importlib import import_module
 from typing import TYPE_CHECKING
 
+from ._text_context_menu import TextContextMenu as _TextContextMenu
 from .core import (
+    ContextMenuProvider,
     HeroSideUIProvider,
     ScrollStyle,
     SmoothScroll,
     StatePalette,
     ThemeProvider,
 )
+
+ContextMenuProvider._factory = _TextContextMenu
 
 if TYPE_CHECKING:
     from .components import (
@@ -143,6 +147,7 @@ __all__ = [
     "CodeEditor",
     "ContextMenu",
     "ContextMenuItem",
+    "ContextMenuProvider",
     "ContextMenuSection",
     "DateInput",
     "DatePicker",

@@ -43,7 +43,7 @@ class Dropdown(_DropdownStylingMixin, _DropdownTriggerMixin, QWidget):
             variant: 菜单变体名。
 
         Returns:
-            Button 支持的变体名；不支持的（如 shadow）回退 solid。
+            Button 支持的变体名；不支持的变体回退 solid。
         """
         return variant if variant in Button.VALID_VARIANTS else "solid"
 

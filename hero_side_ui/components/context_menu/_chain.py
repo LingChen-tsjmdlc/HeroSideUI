@@ -17,6 +17,7 @@ from ..._shared.overlays.bounds import (
     register_host,
     unregister_host,
 )
+from ...core import ContextMenuProvider
 from ...core._lifecycle import register_release
 from ...themes import LISTBOX_SIZES
 from ._data import live
@@ -119,6 +120,7 @@ class MenuChain(QObject):
                 chain._target_destroyed(identity)
 
         self.targets[identity] = (weakref.ref(widget), destroyed)
+        ContextMenuProvider._claim(widget, self)
         widget.destroyed.connect(destroyed)
         self._watch_targets()
 
@@ -131,6 +133,7 @@ class MenuChain(QObject):
         record = self.targets.pop(id(widget), None)
         if record is None:
             return
+        ContextMenuProvider._unclaim(widget, self)
         if isValid(widget):
             widget.destroyed.disconnect(record[1])
         if self.source() is widget:
@@ -417,6 +420,7 @@ class MenuChain(QObject):
         for record in tuple(self.targets.values()):
             widget = live(record[0])
             if widget is not None:
+                ContextMenuProvider._unclaim(widget, self)
                 widget.destroyed.disconnect(record[1])
         for ref in tuple(self.watched.values()):
             widget = live(ref)

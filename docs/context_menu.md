@@ -2,6 +2,8 @@
 
 本文定义 ContextMenu 新组件的需求与接口约定。
 
+Text、Input、Textarea 等文本组件默认使用统一右键菜单，全局配置、局部策略与接入规则见 [主题定制 3.9：统一文本右键菜单](theme-customization.md#39-统一文本右键菜单)。下文介绍自定义菜单本身。
+
 在目标控件上点右键（或按菜单键、Shift+F10），菜单贴着鼠标位置弹出。支持子菜单（可无限层嵌套，用 `submenu_side` 指定展开方向）、勾选、分割线、快捷键标注。菜单项由 `icon`、`start_widget`、`content`、`end_widget`、`shortcut` 五个独立区域组成，按需显示。
 
 ## 快速开始

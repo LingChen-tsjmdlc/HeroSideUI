@@ -13,7 +13,14 @@ import hero_side_ui
 from hero_side_ui import components
 
 ROOT = Path(__file__).resolve().parents[2] / "hero_side_ui"
-CORE_NAMES = {"HeroSideUIProvider", "ScrollStyle", "SmoothScroll", "StatePalette", "ThemeProvider"}
+CORE_NAMES = {
+    "ContextMenuProvider",
+    "HeroSideUIProvider",
+    "ScrollStyle",
+    "SmoothScroll",
+    "StatePalette",
+    "ThemeProvider",
+}
 
 
 def _run(code: str) -> str:
@@ -69,6 +76,22 @@ def test_importing_the_package_loads_no_component():
         """
         import sys, hero_side_ui
         print(sorted(m for m in sys.modules if m.startswith("hero_side_ui.components.")))
+        """
+    )
+    assert out == "[]"
+
+
+def test_default_text_menu_loads_components_only_when_opened():
+    """默认启用菜单不会在 setup 阶段提前导入组件。"""
+    out = _run(
+        """
+        import sys
+        from PySide6.QtWidgets import QApplication
+        from hero_side_ui import HeroSideUIProvider
+        app = QApplication([])
+        HeroSideUIProvider.setup(app, context_menu_options={"size": "lg"}, filter_libpng_warnings=False)
+        print(sorted(m for m in sys.modules if m.startswith("hero_side_ui.components.")))
+        HeroSideUIProvider.teardown()
         """
     )
     assert out == "[]"

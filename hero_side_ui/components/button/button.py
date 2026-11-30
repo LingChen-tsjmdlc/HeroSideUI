@@ -77,6 +77,8 @@ class Button(ButtonConfigMixin, ButtonVisualMixin, QPushButton):
             _apply_geometry 只管尺寸策略，互不覆盖外部定制。
         """
         super().__init__(text, parent)
+        # macOS 文本/列表焦点模式要求 StrongFocus，才能用 Tab 遍历按钮。
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
         self._init_options(
             {

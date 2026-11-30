@@ -4,6 +4,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QTextEdit, QWidget
 
+from ...core import ContextMenuProvider
+
 
 # ============================================================
 # 内部控件：无边框 / 透明背景的 QTextEdit
@@ -19,6 +21,7 @@ class _TextEdit(QTextEdit):
     def __init__(self, parent: QWidget | None = None):
         """初始化透明无边框的 QTextEdit，关闭富文本并去掉文档默认 margin。"""
         super().__init__(parent)
+        ContextMenuProvider.register(self)
         from PySide6.QtWidgets import QFrame
 
         self.setFrameStyle(QFrame.Shape.NoFrame)

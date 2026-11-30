@@ -11,6 +11,7 @@ from PySide6.QtGui import QColor, QFocusEvent, QMouseEvent, QPalette
 from PySide6.QtWidgets import QLabel, QWidget
 
 from ...core import (
+    ContextMenuProvider,
     FontProvider,
     ThemeProvider,
     make_text_qfont,
@@ -102,6 +103,7 @@ class Text(QLabel):
 
         # 任何主题模式都注册到 FontProvider，这样全局字体切换时能同步刷新。
         FontProvider.instance().register(self)
+        ContextMenuProvider.register(self)
 
     # ============================================================
     # 静态工具
@@ -262,15 +264,20 @@ class Text(QLabel):
         self.setUpdatesEnabled(True)
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
-        """非 Shift 点击时先清空选区再交给父类处理。"""
-        # 非 Shift 点击 → 单选行为，先清自己的选区。
-        if not (event.modifiers() & Qt.KeyboardModifier.ShiftModifier):
+        """非 Shift 左键点击时先清空选区。"""
+        if event.button() == Qt.MouseButton.LeftButton and not (
+            event.modifiers() & Qt.KeyboardModifier.ShiftModifier
+        ):
             self._clear_selection()
         super().mousePressEvent(event)
 
     def focusOutEvent(self, event: QFocusEvent) -> None:
-        """失去焦点时清空选区。"""
-        self._clear_selection()
+        """失去焦点时清空选区，菜单借用期间保留选区。"""
+        if (
+            event.reason() != Qt.FocusReason.PopupFocusReason
+            and not ContextMenuProvider.is_menu_source(self)
+        ):
+            self._clear_selection()
         super().focusOutEvent(event)
 
     # ============================================================
