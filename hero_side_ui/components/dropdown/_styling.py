@@ -1,8 +1,8 @@
 """Dropdown 视觉同步 mixin：主题重刷、菜单宽高刷新与 per-item 配色。"""
 
+from ..._shared.menus import content_height, frame_radius, height_cap, menu_min_width
 from ..._shared.overlays.bounds import space_above, space_below
 from ...core import ThemeProvider
-from ...themes import DROPDOWN_SIZES
 
 
 class _DropdownStylingMixin:
@@ -42,21 +42,13 @@ class _DropdownStylingMixin:
     # ============================================================
     # 菜单几何
     # ============================================================
-    def _size_cfg(self) -> dict:
-        """取当前尺寸档位配置。
-
-        Returns:
-            DROPDOWN_SIZES 中的配置字典；非法档位回退 md。
-        """
-        return DROPDOWN_SIZES.get(self._size, DROPDOWN_SIZES["md"])
-
     def _popover_radius(self) -> str:
         """浮层圆角档位。
 
         Returns:
             full 在浮层上退化为 lg（菜单项仍可以是 full）。
         """
-        return "lg" if self._radius == "full" else self._radius
+        return frame_radius(self._radius)
 
     def _menu_min_width(self) -> int:
         """菜单最小宽度。
@@ -64,9 +56,7 @@ class _DropdownStylingMixin:
         Returns:
             用户显式指定优先，否则取 size token 的 menu_min_width。
         """
-        if self._min_width is not None:
-            return int(self._min_width)
-        return int(self._size_cfg()["menu_min_width"])
+        return menu_min_width(self._size, self._min_width)
 
     def _menu_max_height(self) -> int | None:
         """菜单最大高度。
@@ -107,32 +97,9 @@ class _DropdownStylingMixin:
         Returns:
             0 表示不限制（完全贴内容）；否则为所有上限中的最小值。
         """
-        caps = []
         user_cap = self._menu_max_height()
-        if user_cap is not None:
-            caps.append(user_cap)
         room = self._room_for_menu() if prefer_below else None
-        if room is not None:
-            caps.append(max(80, room))
-        return max(1, min(caps)) if caps else 0
-
-    @staticmethod
-    def _layout_content_height(layout) -> int:
-        """累加 layout 里可见子项的 sizeHint。
-
-        Args:
-            layout: 目标 QLayout。
-
-        Returns:
-            可见子项高度之和 + 间距 + 上下 margin；隐藏项与 stretch 不计。
-        """
-        gap = max(0, layout.spacing())
-        m = layout.contentsMargins()
-        kids = [layout.itemAt(i).widget() for i in range(layout.count())]
-        kids = [w for w in kids if w is not None and not w.isHidden()]
-        h = sum(w.sizeHint().height() for w in kids)
-        h += max(0, len(kids) - 1) * gap
-        return int(h + m.top() + m.bottom())
+        return height_cap(user_cap, max(80, room) if room is not None else None)
 
     def _visible_menu_height(self) -> int:
         """按可见子项累算菜单真实高度。
@@ -143,19 +110,7 @@ class _DropdownStylingMixin:
         Note:
             不读 minimumSizeHint——首展前后会变。
         """
-        lb = self._listbox
-        try:
-            outer = lb._outer
-            m = outer.contentsMargins()
-            gap = max(0, outer.spacing())
-            kids = [outer.itemAt(i).widget() for i in range(outer.count())]
-            kids = [w for w in kids if w is not None and not w.isHidden()]
-            list_h = self._layout_content_height(lb._list_v)
-            h = sum(list_h if w is lb._list else w.sizeHint().height() for w in kids)
-            h += max(0, len(kids) - 1) * gap
-            return max(1, int(h + m.top() + m.bottom()))
-        except Exception:
-            return max(1, int(lb.sizeHint().height()))
+        return max(1, self._listbox.visible_content_height())
 
     def _menu_target_height(self, prefer_below: bool) -> int:
         """计算菜单目标高度。
@@ -168,7 +123,7 @@ class _DropdownStylingMixin:
         """
         cap = self._menu_height_cap(prefer_below)
         content = self._visible_menu_height()
-        return max(1, min(content, cap) if cap > 0 else content)
+        return content_height(content, cap)
 
     def _refresh_menu_height(self, prefer_below: bool = False) -> None:
         """刷新菜单滚动区高度并按需重定位 popover。

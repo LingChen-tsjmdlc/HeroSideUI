@@ -156,15 +156,18 @@ class HeroSideUIProvider:
         Note:
             还原 QApplication 的 Window/WindowText 调色板、移除滚动条样式与
             全局平滑滚动、停止 libpng 警告过滤并恢复 stderr 的文件描述符。
+            关闭活动 ContextMenu 并撤销其应用级监听，菜单组件仍可再次使用。
             主题取值（色板、圆角、底色、阴影、字号等）还原为默认值并清空阴影缓存。
             已创建组件与已设置的字体不受影响。可重复调用，之后可再次 setup。
         """
         from ..themes import theme_values
         from . import _boot, _libpng_filter, shadow_paint
+        from ._lifecycle import release_all
         from .scroll_style import ScrollStyle
         from .smooth_scroll import SmoothScroll
         from .theme_provider import ThemeProvider
 
+        release_all()
         peek = ThemeProvider.peek()
         if peek is not None:
             peek.release_app_palette()

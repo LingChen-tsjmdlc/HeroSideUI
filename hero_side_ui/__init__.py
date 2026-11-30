@@ -1,8 +1,6 @@
-"""
-HeroSideUI - PySide6 component library inspired by HeroUI v2
-"""
+"""基于 PySide6 复现 HeroUI v2 的桌面组件库。"""
 
-__version__ = "0.21.1"
+__version__ = "0.22.0"
 
 from importlib import import_module
 from typing import TYPE_CHECKING
@@ -43,6 +41,9 @@ if TYPE_CHECKING:
         CircularProgress,
         CodeBlock,
         CodeEditor,
+        ContextMenu,
+        ContextMenuItem,
+        ContextMenuSection,
         DateInput,
         DatePicker,
         DateRangePicker,
@@ -138,6 +139,9 @@ __all__ = [
     "CircularProgress",
     "CodeBlock",
     "CodeEditor",
+    "ContextMenu",
+    "ContextMenuItem",
+    "ContextMenuSection",
     "DateInput",
     "DatePicker",
     "DateRangePicker",

@@ -338,15 +338,20 @@ class Listbox(_KeyboardNavMixin, _SelectionMixin, _EmptyContentMixin, QWidget):
         Returns:
             含外边距与条目间距的像素高度。
         """
-        margins = self._outer.contentsMargins()
-        gap = max(0, self._list_v.spacing())
-        widgets = [self._list_v.itemAt(i).widget() for i in range(self._list_v.count())]
-        widgets = [w for w in widgets if w is not None and not w.isHidden()]
-        if not widgets:
-            widgets = [self._empty_widget]
-        height = sum(w.sizeHint().height() for w in widgets)
-        height += (len(widgets) - 1) * gap
-        return int(height + margins.top() + margins.bottom())
+
+        def measure(layout, nested=None):
+            margins = layout.contentsMargins()
+            widgets = [layout.itemAt(i).widget() for i in range(layout.count())]
+            widgets = [w for w in widgets if w is not None and not w.isHidden()]
+            if layout is self._list_v and not widgets:
+                widgets = [self._empty_widget]
+            height = sum(
+                measure(self._list_v) if w is nested else w.sizeHint().height() for w in widgets
+            )
+            height += max(0, len(widgets) - 1) * max(0, layout.spacing())
+            return int(height + margins.top() + margins.bottom())
+
+        return measure(self._outer, self._list)
 
     def item_by_key(self, key: str) -> ListboxItem | None:
         """按 key 查找 item。

@@ -23,6 +23,7 @@ if TYPE_CHECKING:
     from .chip import Chip
     from .code_block import CodeBlock
     from .code_editor import CodeEditor
+    from .context_menu import ContextMenu, ContextMenuItem, ContextMenuSection
     from .date_input import (
         DateInput,
         DateTimeValue,
@@ -104,6 +105,9 @@ _EXPORTS = {
     "CircularProgress": ".progress",
     "CodeBlock": ".code_block",
     "CodeEditor": ".code_editor",
+    "ContextMenu": ".context_menu",
+    "ContextMenuItem": ".context_menu",
+    "ContextMenuSection": ".context_menu",
     "DateInput": ".date_input",
     "DatePicker": ".date_picker",
     "DateRangePicker": ".date_picker",
@@ -196,6 +200,9 @@ __all__ = [
     "CircularProgress",
     "CodeBlock",
     "CodeEditor",
+    "ContextMenu",
+    "ContextMenuItem",
+    "ContextMenuSection",
     "DateInput",
     "DatePicker",
     "DateRangePicker",

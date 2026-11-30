@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import weakref
+
 import shiboken6
 from PySide6.QtCore import QPoint, QRect
 from PySide6.QtGui import QGuiApplication, QRegion
@@ -11,14 +13,84 @@ from PySide6.QtWidgets import QWidget
 _MAX_HOST_HOPS = 8
 
 
-def register_host(popup: QWidget, anchor: QWidget) -> None:
+def register_host(popup: QWidget, anchor: QWidget, *, borrowed: bool = False) -> None:
     """记录浮层所属的宿主窗口，浮层里再开的浮层据此找回应用窗口。
 
     Args:
         popup: 浮层（顶层窗口）。
         anchor: 触发浮层的控件。
+        borrowed: 仅借用宿主，不通过 Python 引用延长其生命周期。
     """
-    popup._hs_host_window = host_window(anchor)  # type: ignore[attr-defined]
+    host = host_window(anchor)
+    popup._hs_host_window = weakref.ref(host) if borrowed and host is not None else host  # type: ignore[attr-defined]
+    popup._hs_overlay_anchor = weakref.ref(anchor)  # type: ignore[attr-defined]
+
+
+def unregister_host(popup: QWidget) -> None:
+    """清除缓存浮层的会话来源登记。
+
+    Args:
+        popup: 需要解除来源登记的浮层。
+    """
+    popup._hs_host_window = None  # type: ignore[attr-defined]
+    popup._hs_overlay_anchor = None  # type: ignore[attr-defined]
+
+
+def overlay_anchor(widget: QWidget) -> QWidget | None:
+    """读取浮层借用的有效触发来源。
+
+    Args:
+        widget: 浮层或其内部控件。
+
+    Returns:
+        仍有效的触发控件；来源失效时返回 None。
+    """
+    ref = getattr(widget.window(), "_hs_overlay_anchor", None)
+    anchor = ref() if ref is not None else None
+    return anchor if anchor is not None and shiboken6.isValid(anchor) else None
+
+
+def screen_rect_at(pos: QPoint, fallback: QWidget | None = None) -> QRect:
+    """获取全局坐标所在屏幕的可用区域。
+
+    Args:
+        pos: 用于选择屏幕的全局坐标。
+        fallback: 坐标未命中屏幕时使用的来源控件。
+
+    Returns:
+        屏幕可用矩形；依次回退到来源屏幕和主屏幕。
+    """
+    screen = QGuiApplication.screenAt(pos)
+    if screen is None and fallback is not None and shiboken6.isValid(fallback):
+        return screen_rect(fallback)
+    screen = screen or QGuiApplication.primaryScreen()
+    return screen.availableGeometry() if screen is not None else QRect(0, 0, 1920, 1080)
+
+
+def popup_area_at(
+    pos: QPoint,
+    host: QWidget | None = None,
+    fallback: QWidget | None = None,
+    margins: tuple = (0, 0, 0, 0),
+) -> QRect:
+    """计算点位锚定浮层的可用区域。
+
+    Args:
+        pos: 弹出点的全局坐标。
+        host: 限制浮层范围的宿主窗口。
+        fallback: 选择屏幕时的备用来源控件。
+        margins: 左、上、右、下的外框留白。
+
+    Returns:
+        屏幕与有效宿主客户区的交集；交集无效时使用屏幕区域。
+    """
+    screen = screen_rect_at(pos, fallback)
+    if system_confines_windows():
+        ml, mt, mr, mb = margins
+        screen = screen.adjusted(ml, mt, -mr, -mb)
+    win = host_rect(host) if host is not None and shiboken6.isValid(host) else None
+    area = win.intersected(screen) if win is not None else screen
+    return area if area.width() > 0 and area.height() > 0 else screen
 
 
 def host_window(widget: QWidget) -> QWidget | None:
@@ -32,6 +104,8 @@ def host_window(widget: QWidget) -> QWidget | None:
     win = widget.window()
     for _ in range(_MAX_HOST_HOPS):
         nxt = getattr(win, "_hs_host_window", None)
+        if isinstance(nxt, weakref.ReferenceType):
+            nxt = nxt()
         if nxt is None or not shiboken6.isValid(nxt) or nxt is win:
             break
         win = nxt
@@ -161,10 +235,14 @@ __all__ = [
     "host_rect",
     "host_window",
     "overflow",
+    "overlay_anchor",
     "popup_area",
+    "popup_area_at",
     "register_host",
     "screen_rect",
+    "screen_rect_at",
     "space_above",
     "space_below",
     "system_confines_windows",
+    "unregister_host",
 ]

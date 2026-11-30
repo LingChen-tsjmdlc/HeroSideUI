@@ -175,7 +175,7 @@ class TestListboxAdd:
 
 
 # ============================================================
-# Selection
+# 选择行为
 # ============================================================
 class TestListboxSelection:
     def test_selection_none_default(self, qtbot):
@@ -253,7 +253,7 @@ class TestListboxSelection:
 
 
 # ============================================================
-# Disabled
+# 禁用状态
 # ============================================================
 class TestListboxDisabled:
     def test_disabled_keys_initial(self, qtbot):
@@ -356,7 +356,7 @@ class TestListboxItemBehaviour:
 
 
 # ============================================================
-# ListboxSection
+# 列表分组
 # ============================================================
 class TestListboxSection:
     def test_init(self, qtbot):
@@ -421,3 +421,13 @@ class TestListboxSetters:
         lb.set_theme("dark")
         assert lb._theme == "dark"
         assert lb._items[0]._theme == "dark"
+
+
+class TestListboxVisibleHeight:
+    def test_hidden_rows_keep_the_empty_placeholder_height(self, qtbot):
+        listbox = Listbox()
+        qtbot.addWidget(listbox)
+        empty_height = listbox.visible_content_height()
+        item = listbox.add_item("Hidden", key="hidden")
+        item.hide()
+        assert listbox.visible_content_height() == empty_height
