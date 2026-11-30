@@ -1,7 +1,8 @@
-"""Icon's real consumers and theme contract; rendering belongs to iconify."""
+"""验证 Icon 的公共接口、主题跟随与实际调用方式。"""
 
 import pytest
-from PySide6.QtGui import QPalette
+from PySide6.QtGui import QColor, QPalette
+from PySide6.QtWidgets import QPushButton
 from pyside_iconify import IconWidget, get_icon_data
 from pyside_iconify.core.registry import registry
 from pyside_iconify.network import client as network
@@ -64,6 +65,20 @@ def test_explicit_theme_selects_native_theme_colors(qtbot):
     image = icon.grab().toImage()
     pixels = [image.pixelColor(x, y) for x in range(image.width()) for y in range(image.height())]
     assert any(c.blue() > 200 and c.red() < 50 and c.alpha() > 200 for c in pixels)
+
+
+def test_icon_foreground_follows_theme_inside_button(qtbot):
+    """按钮使用自定义文字色时，自动图标仍读取库主题前景色。"""
+    host = QPushButton()
+    qtbot.addWidget(host)
+    palette = host.palette()
+    palette.setColor(QPalette.ColorRole.ButtonText, QColor("white"))
+    host.setPalette(palette)
+    icon = Icon("heroicons--information-circle-solid", size=24, parent=host, theme="dark")
+    host.show()
+    for theme in ("dark", "light"):
+        icon.set_theme(theme)
+        assert icon.palette().color(icon.foregroundRole()) == resolve_text_color(None, theme)
 
 
 def test_native_options_and_strict_keywords(qtbot):

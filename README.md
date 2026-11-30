@@ -5,7 +5,7 @@
 > 把 HeroUI v2 的视觉与交互语义完整搬到 Qt 桌面端——外观对齐 Web 版，行为遵循桌面惯例。
 
 - **HeroUI v2 全部组件复刻完成**（51 个，含 DateInput/DatePicker/Table/Calendar/Dropdown/Toast/Drawer/Markdown 等高复杂度组件）
-- 桌面端扩展已提供 Icon、Window、Dialog、ContextMenu，Tree 等组件继续开发中
+- 桌面端扩展已提供 Icon、Window、Dialog、ContextMenu、Tree 等组件
 
 ---
 
@@ -148,6 +148,7 @@ uv run python examples/icon/demo.py       # Icon：内置离线图标 + pyside-i
 | Window 无边框窗口        | [window.md](docs/window.md)                 | ✅   |
 | Dialog 对话框            | [dialog.md](docs/dialog.md)                 | ✅   |
 | ContextMenu 右键菜单     | [context_menu.md](docs/context_menu.md)     | ✅   |
+| Tree 树形控件            | [tree.md](docs/tree.md)                     | ✅   |
 
 Icon 基于 [pyside-iconify](https://github.com/LingChen-tsjmdlc/pyside-iconify)；安装本库后也可以直接使用它的公开 API。组件内置的 58 个图标随包离线提供，应用仍可联网加载其他图标。资源入口、主题与静态图标槽位的使用边界见 [Icon 文档](docs/icon.md)。
 
@@ -155,19 +156,18 @@ Icon 基于 [pyside-iconify](https://github.com/LingChen-tsjmdlc/pyside-iconify)
 
 > HeroUI 是 Web 组件库，以下为 HeroSideUI 针对桌面 GUI 场景自行补充的组件。
 
-| 组件                        | 说明                                                | 难度       | 必要性     | 状态      |
-| --------------------------- | --------------------------------------------------- | ---------- | ---------- | --------- |
-| Tree 树形控件               | 文件树 / 大纲视图 / 多级嵌套数据展示                | ⭐⭐⭐⭐   | ❤️❤️❤️❤️❤️ | 🔲 待开发 |
-| SystemTray 系统托盘         | 最小化到托盘 + 托盘菜单 + 桌面通知                  | ⭐⭐⭐     | ❤️❤️❤️❤️   | 🔲 待开发 |
-| SplitView 分割面板          | 左右/上下可拖拽调整的分割视图，IDE / 文件管理器高频 | ⭐⭐⭐⭐   | ❤️❤️❤️❤️   | 🔲 待开发 |
-| CommandBar 工具栏           | 工具栏操作按钮组 + 更多按钮折叠溢出                 | ⭐⭐⭐     | ❤️❤️❤️❤️   | 🔲 待开发 |
-| ColorPicker 颜色选择器      | 取色板 + 预设色 + 自定义 HEX/RGB 输入 + 透明度      | ⭐⭐⭐⭐   | ❤️❤️❤️❤️   | 🔲 待开发 |
-| AudioPlayer 音频播放器      | 播放控件 + 进度条 + 音量 + 支持主流格式             | ⭐⭐⭐⭐   | ❤️❤️❤️❤️   | 🔲 待开发 |
-| VideoPlayer 视频播放器      | 视频画面 + 播放控件 + 全屏 + 支持主流格式           | ⭐⭐⭐⭐⭐ | ❤️❤️❤️❤️   | 🔲 待开发 |
-| FlowLayout 流式布局         | 自动换行排列子控件，Chip/Tag/Badge 展示必备         | ⭐⭐       | ❤️❤️❤️     | 🔲 待开发 |
-| Carousel 轮播图             | 图片画廊 / 内容卡片轮播展示 + 自动播放 + 指示器     | ⭐⭐⭐     | ❤️❤️❤️     | 🔲 待开发 |
-| ShortcutEditor 快捷键选择器 | 录制键盘快捷键 + 冲突检测 + 显示当前绑定            | ⭐⭐⭐     | ❤️❤️❤️     | 🔲 待开发 |
-| SplashScreen 启动画面       | 应用启动时的品牌展示 + 进度指示                     | ⭐⭐       | ❤️❤️❤️     | 🔲 待开发 |
+| 组件                        | 说明                                                | 难度       | 必要性   | 状态      |
+| --------------------------- | --------------------------------------------------- | ---------- | -------- | --------- |
+| SystemTray 系统托盘         | 最小化到托盘 + 托盘菜单 + 桌面通知                  | ⭐⭐⭐     | ❤️❤️❤️❤️ | 🔲 待开发 |
+| SplitView 分割面板          | 左右/上下可拖拽调整的分割视图，IDE / 文件管理器高频 | ⭐⭐⭐⭐   | ❤️❤️❤️❤️ | 🔲 待开发 |
+| CommandBar 工具栏           | 工具栏操作按钮组 + 更多按钮折叠溢出                 | ⭐⭐⭐     | ❤️❤️❤️❤️ | 🔲 待开发 |
+| ColorPicker 颜色选择器      | 取色板 + 预设色 + 自定义 HEX/RGB 输入 + 透明度      | ⭐⭐⭐⭐   | ❤️❤️❤️❤️ | 🔲 待开发 |
+| AudioPlayer 音频播放器      | 播放控件 + 进度条 + 音量 + 支持主流格式             | ⭐⭐⭐⭐   | ❤️❤️❤️❤️ | 🔲 待开发 |
+| VideoPlayer 视频播放器      | 视频画面 + 播放控件 + 全屏 + 支持主流格式           | ⭐⭐⭐⭐⭐ | ❤️❤️❤️❤️ | 🔲 待开发 |
+| FlowLayout 流式布局         | 自动换行排列子控件，Chip/Tag/Badge 展示必备         | ⭐⭐       | ❤️❤️❤️   | 🔲 待开发 |
+| Carousel 轮播图             | 图片画廊 / 内容卡片轮播展示 + 自动播放 + 指示器     | ⭐⭐⭐     | ❤️❤️❤️   | 🔲 待开发 |
+| ShortcutEditor 快捷键选择器 | 录制键盘快捷键 + 冲突检测 + 显示当前绑定            | ⭐⭐⭐     | ❤️❤️❤️   | 🔲 待开发 |
+| SplashScreen 启动画面       | 应用启动时的品牌展示 + 进度指示                     | ⭐⭐       | ❤️❤️❤️   | 🔲 待开发 |
 
 > **难度 ⭐**（1~5）：⭐ 复用现有组件直接拼装；⭐⭐⭐ 需新交互逻辑但可复用现有基础设施；⭐⭐⭐⭐⭐ 涉及焦点管理 / 键盘导航 / 架构级上下文。
 > **必要性 ❤️**（1~5）：❤️❤️❤️❤️❤️ 高频刚需；❤️❤️❤️ 常用但可被组合替代；❤️ 偏 Web 语义或复用度低。
@@ -184,7 +184,7 @@ Icon 基于 [pyside-iconify](https://github.com/LingChen-tsjmdlc/pyside-iconify)
 | DotPagination 圆点分页 | 已有 Pagination，圆点指示器只是视觉换皮                                                                    |
 | Router 路由            | Web 概念，桌面端 Tabs + QStackedWidget 即可实现页面切换                                                    |
 
-> **进度**：HeroUI v2 复刻 **51 / 51 全部完成**；桌面端专属完成 **3 / 15** 个，待开发 **12** 个；不计划开发 **7** 个。
+> **进度**：HeroUI v2 复刻 **51 / 51 全部完成**；桌面端专属已完成 Icon、Window、Dialog、ContextMenu、Tree，其余见上表。
 
 ---
 

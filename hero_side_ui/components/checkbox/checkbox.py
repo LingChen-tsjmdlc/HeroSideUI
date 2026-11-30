@@ -296,6 +296,17 @@ class Checkbox(QCheckBox):
     # ============================================================
     # 按压缩放
     # ============================================================
+    def hitButton(self, pos):
+        """使用自绘控件的完整区域判断点击。
+
+        Args:
+            pos: 相对复选框的点击位置。
+
+        Returns:
+            点击是否位于控件内。
+        """
+        return self.rect().contains(pos)
+
     def mousePressEvent(self, event):
         """鼠标按下：启用且未禁用动画时播放缩放。
 

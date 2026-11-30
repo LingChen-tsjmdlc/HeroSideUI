@@ -19,6 +19,7 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import QApplication, QWidget
 
+from ..._shared.overlays.native_frame import suppress_native_frame
 from ...animation import stop_tween, tween_property
 from ...themes import TOAST_SPEC
 from ...utils import safe_delete
@@ -98,6 +99,13 @@ class ToastRegion(QWidget):
         # 无宿主的顶层 region 自身要接鼠标，不能透传
         if parent is not None:
             self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        elif QApplication.platformName() == "windows":
+            # Windows 的透明顶层需要无边框标志，才能保留卡片以外的留白。
+            self.setWindowFlags(
+                self.windowFlags()
+                | Qt.WindowType.FramelessWindowHint
+                | Qt.WindowType.NoDropShadowWindowHint
+            )
         self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, True)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
 
@@ -615,6 +623,15 @@ class ToastRegion(QWidget):
         if parent is None:
             return
         self.setGeometry(parent.rect())
+
+    def showEvent(self, event):
+        """在 Qt 原生样式处理后保留独立堆叠区的透明留白。
+
+        Args:
+            event: Qt 显示事件。
+        """
+        suppress_native_frame(self)
+        super().showEvent(event)
 
     def eventFilter(self, obj, event) -> bool:
         """在宿主窗口尺寸变化时同步几何并重排。"""

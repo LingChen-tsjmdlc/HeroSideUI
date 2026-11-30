@@ -13,6 +13,7 @@ from PySide6.QtCore import QEvent, QRectF, Qt, Signal
 from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
+from ..._shared.overlays.native_frame import suppress_native_frame
 from ..._shared.windows import QWIDGETSIZE_MAX, check_bool, check_int
 from ...core import ThemeProvider
 from ...themes import (
@@ -427,6 +428,8 @@ class Window(_ConfigMixin, _SizeMixin, _PlatformMixin, QWidget):
         self._ensure_native_styles()
         self._apply_all()
         self._on_state_changed()
+        if self._beta:
+            suppress_native_frame(self)
         if self._pending_maximize:
             self._pending_maximize = False
             hwnd = self._hwnd()

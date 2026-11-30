@@ -17,6 +17,7 @@ class CollapseAnimation(QObject):
     """
 
     finished = Signal(bool)
+    COLLAPSE_DURATION_MS = 400
 
     def __init__(
         self,
@@ -24,6 +25,8 @@ class CollapseAnimation(QObject):
         wrapper: QWidget,
         expanded: bool = False,
         parent: QObject | None = None,
+        *,
+        fade: bool = True,
     ):
         """初始化折叠效果。
 
@@ -32,6 +35,7 @@ class CollapseAnimation(QObject):
             wrapper: 接受高度限制的裁剪容器。
             expanded: 初始是否展开。
             parent: Qt 父对象。
+            fade: 是否同时改变透明度。嵌套容器可只过渡高度。
         """
         super().__init__(parent)
         self._content = content
@@ -39,20 +43,16 @@ class CollapseAnimation(QObject):
         self._expanded = expanded
         self._cached_height = 0
 
-        self._opacity_effect = QGraphicsOpacityEffect(content)
-        content.setGraphicsEffect(self._opacity_effect)
+        self._opacity_effect = QGraphicsOpacityEffect(content) if fade else None
+        if self._opacity_effect is not None:
+            content.setGraphicsEffect(self._opacity_effect)
 
         self._height_anim = QPropertyAnimation(wrapper, b"maximumHeight")
         self._height_anim.finished.connect(self._on_height_finished)
 
-        self._opacity_anim = QPropertyAnimation(self._opacity_effect, b"opacity")
+        self._opacity_anim = QPropertyAnimation(self._opacity_effect, b"opacity") if fade else None
 
-        if expanded:
-            self._opacity_effect.setOpacity(1.0)
-            wrapper.setMaximumHeight(16777215)
-        else:
-            self._opacity_effect.setOpacity(0.0)
-            wrapper.setMaximumHeight(0)
+        self._apply_limit()
 
     @property
     def is_expanded(self) -> bool:
@@ -62,10 +62,22 @@ class CollapseAnimation(QObject):
     @property
     def is_animating(self) -> bool:
         """返回高度或透明度过渡是否仍在运行。"""
-        return (
-            self._height_anim.state() == QPropertyAnimation.State.Running
-            or self._opacity_anim.state() == QPropertyAnimation.State.Running
+        return self._height_anim.state() == QPropertyAnimation.State.Running or (
+            self._opacity_anim is not None
+            and self._opacity_anim.state() == QPropertyAnimation.State.Running
         )
+
+    def set_expanded_immediately(self, expanded: bool):
+        """停止当前过渡并直接应用目标状态。
+
+        Args:
+            expanded: 目标展开状态。
+        """
+        self._height_anim.stop()
+        if self._opacity_anim is not None:
+            self._opacity_anim.stop()
+        self._expanded = expanded
+        self._settle()
 
     def expand(self):
         """从当前状态展开内容。"""
@@ -73,7 +85,8 @@ class CollapseAnimation(QObject):
             return
 
         self._height_anim.stop()
-        self._opacity_anim.stop()
+        if self._opacity_anim is not None:
+            self._opacity_anim.stop()
         self._expanded = True
 
         # 锁定内容区宽度，防止动画期间文字重排抖动
@@ -95,11 +108,12 @@ class CollapseAnimation(QObject):
         self._height_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
         self._height_anim.start()
 
-        self._opacity_anim.setStartValue(self._opacity_effect.opacity())
-        self._opacity_anim.setEndValue(1.0)
-        self._opacity_anim.setDuration(350)
-        self._opacity_anim.setEasingCurve(QEasingCurve.Type.OutQuad)
-        self._opacity_anim.start()
+        if self._opacity_anim is not None:
+            self._opacity_anim.setStartValue(self._opacity_effect.opacity())
+            self._opacity_anim.setEndValue(1.0)
+            self._opacity_anim.setDuration(350)
+            self._opacity_anim.setEasingCurve(QEasingCurve.Type.OutQuad)
+            self._opacity_anim.start()
 
     def collapse(self):
         """从当前状态收起内容。"""
@@ -107,7 +121,8 @@ class CollapseAnimation(QObject):
             return
 
         self._height_anim.stop()
-        self._opacity_anim.stop()
+        if self._opacity_anim is not None:
+            self._opacity_anim.stop()
         self._expanded = False
 
         self._content.setFixedWidth(self._wrapper.width())
@@ -115,15 +130,16 @@ class CollapseAnimation(QObject):
         current_height = min(self._wrapper.height(), self._wrapper.maximumHeight())
         self._height_anim.setStartValue(current_height)
         self._height_anim.setEndValue(0)
-        self._height_anim.setDuration(400)
+        self._height_anim.setDuration(self.COLLAPSE_DURATION_MS)
         self._height_anim.setEasingCurve(QEasingCurve.Type.InOutCubic)
         self._height_anim.start()
 
-        self._opacity_anim.setStartValue(self._opacity_effect.opacity())
-        self._opacity_anim.setEndValue(0.0)
-        self._opacity_anim.setDuration(250)
-        self._opacity_anim.setEasingCurve(QEasingCurve.Type.InQuad)
-        self._opacity_anim.start()
+        if self._opacity_anim is not None:
+            self._opacity_anim.setStartValue(self._opacity_effect.opacity())
+            self._opacity_anim.setEndValue(0.0)
+            self._opacity_anim.setDuration(250)
+            self._opacity_anim.setEasingCurve(QEasingCurve.Type.InQuad)
+            self._opacity_anim.start()
 
     def toggle(self):
         """切换目标展开状态。"""
@@ -134,14 +150,17 @@ class CollapseAnimation(QObject):
 
     def _on_height_finished(self):
         """恢复自适应尺寸并通知完成。"""
+        self._settle()
+        self.finished.emit(self._expanded)
 
+    def _settle(self):
+        """恢复自然宽度，应用展开或收起终态。"""
         self._content.setMinimumWidth(0)
         self._content.setMaximumWidth(16777215)
+        self._apply_limit()
 
-        if self._expanded:
-            self._wrapper.setMaximumHeight(16777215)
-            self._opacity_effect.setOpacity(1.0)
-        else:
-            self._wrapper.setMaximumHeight(0)
-            self._opacity_effect.setOpacity(0.0)
-        self.finished.emit(self._expanded)
+    def _apply_limit(self):
+        """同步目标高度上限与透明度。"""
+        self._wrapper.setMaximumHeight(16777215 if self._expanded else 0)
+        if self._opacity_effect is not None:
+            self._opacity_effect.setOpacity(float(self._expanded))

@@ -161,6 +161,8 @@ class Icon(IconWidget):
             parent=parent,
             **fallback_options,
         )
+        # 父控件可能是按钮，其 ButtonText 不随 Icon 的局部主题更新。
+        self.setForegroundRole(QPalette.ColorRole.WindowText)
         self.setEnabled(not is_disabled)
         if theme == "auto":
             ThemeProvider.instance().register(self)

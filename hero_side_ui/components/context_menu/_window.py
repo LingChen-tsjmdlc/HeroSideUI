@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QVBoxLayout, QWidget
 from ..._shared.menus import content_height, frame_radius, height_cap, menu_min_width
 from ..._shared.overlays.bounds import unregister_host
 from ..._shared.overlays.hit_test import HitThroughMixin
+from ..._shared.overlays.native_frame import suppress_native_frame
 from ...animation import stop_tween, tween_value
 from ...core.shadow_paint import layers_for, paint_inset, paint_shadow, shadow_margin
 from ...themes import RADIUS
@@ -244,6 +245,15 @@ class MenuWindow(HitThroughMixin, QWidget):
             以像素计的圆角半径。
         """
         return float(RADIUS[self._radius].removesuffix("px"))
+
+    def showEvent(self, event):
+        """在 Qt 原生样式处理后保留每一级菜单的自绘外观。
+
+        Args:
+            event: Qt 显示事件。
+        """
+        suppress_native_frame(self)
+        super().showEvent(event)
 
     def paintEvent(self, event):
         """绘制菜单主体、阴影与内描边。

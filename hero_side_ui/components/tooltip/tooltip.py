@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 
 from ..._shared.overlays.bounds import clip_to_host, register_host
 from ..._shared.overlays.hit_test import HitThroughMixin
+from ..._shared.overlays.native_frame import suppress_native_frame
 from ...animation import FadeScaleAnimation, PixmapScaleProxy
 from ...core import ThemeProvider
 from ...themes import TOOLTIP_SIZES
@@ -422,6 +423,15 @@ class Tooltip(
         """尺寸变化后重算裁剪区域。"""
         super().resizeEvent(event)
         self._update_clip()
+
+    def showEvent(self, event):
+        """在 Qt 原生样式处理后保留顶层提示的透明边缘。
+
+        Args:
+            event: Qt 显示事件。
+        """
+        suppress_native_frame(self)
+        super().showEvent(event)
 
     def hideEvent(self, event):
         """隐藏时同步清理打开态、缩放代理与滚动监听。"""

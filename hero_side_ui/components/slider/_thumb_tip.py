@@ -1,4 +1,4 @@
-"""_SliderThumbTip：canvas 直系子 widget 的自绘 tooltip，防 Windows 原生装饰闪帧。"""
+"""在 Slider 滑块上方显示独立的自绘数值提示。"""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QWidget
 
 from ..._shared.overlays.bounds import clip_to_host
+from ..._shared.overlays.native_frame import suppress_native_frame
 from ...animation import tween_property
 from ...core import ThemeProvider, make_text_qfont
 from ...core.shadow_paint import layers_for, paint_inset, paint_shadow, tier_margin
@@ -198,6 +199,15 @@ class _SliderThumbTip(QWidget):
             on_finished=on_done,
             easing=QEasingCurve.Type.Linear,
         )
+
+    def showEvent(self, event):
+        """在 Qt 原生样式处理后保留数值提示的透明边缘。
+
+        Args:
+            event: Qt 显示事件。
+        """
+        suppress_native_frame(self)
+        super().showEvent(event)
 
     # ---- 绘制 ----
     def paintEvent(self, _event):

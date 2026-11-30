@@ -76,6 +76,7 @@ if TYPE_CHECKING:
         get_toast_provider,
     )
     from .tooltip import Tooltip
+    from .tree import Tree, TreeItem
     from .window import Window
 
 _EXPORTS = {
@@ -154,6 +155,8 @@ _EXPORTS = {
     "Text": ".text",
     "Textarea": ".textarea",
     "ThemeSwitcher": ".theme_switcher",
+    "Tree": ".tree",
+    "TreeItem": ".tree",
     "TimeInput": ".time_input",
     "Title": ".text",
     "Toast": ".toast",
@@ -256,6 +259,8 @@ __all__ = [
     "ToastProvider",
     "ToastRegion",
     "Tooltip",
+    "Tree",
+    "TreeItem",
     "Window",
     "add_toast",
     "clear_toasts",

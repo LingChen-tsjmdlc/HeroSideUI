@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 from ..._shared.overlays import Backdrop
 from ..._shared.overlays.bounds import clip_to_host
 from ..._shared.overlays.hit_test import HitThroughMixin
+from ..._shared.overlays.native_frame import suppress_native_frame
 from ...animation import (
     FadeScaleAnimation,
     PaddingSqueezeAnimation,
@@ -549,6 +550,15 @@ class Popover(
         """位置变化后重算裁剪区域。"""
         super().moveEvent(event)
         self._update_clip()
+
+    def showEvent(self, event):
+        """在 Qt 原生样式处理后关闭系统外框。
+
+        Args:
+            event: Qt 显示事件。
+        """
+        suppress_native_frame(self)
+        super().showEvent(event)
 
     def resizeEvent(self, event):
         """尺寸变化后重算裁剪区域。"""

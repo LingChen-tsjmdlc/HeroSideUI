@@ -57,6 +57,9 @@ class ListboxItem(QAbstractButton):
     """单个列表项，继承 QAbstractButton。
 
     样式由父 Listbox 经 apply_style 注入，用户不要手动调。
+
+    Attributes:
+        foreground_changed: 标题前景色变化时发送当前颜色。
     """
 
     HOVER_ANIM_DURATION = 150
@@ -64,6 +67,7 @@ class ListboxItem(QAbstractButton):
 
     activated = Signal(str)
     selected_changed = Signal(bool)
+    foreground_changed = Signal(QColor)
 
     def __init__(
         self,
@@ -251,6 +255,14 @@ class ListboxItem(QAbstractButton):
             str: 当前标题。
         """
         return self._title
+
+    def foreground_color(self) -> QColor:
+        """读取标题当前的前景色。
+
+        Returns:
+            包含悬停、选中和动画过渡状态的颜色副本。
+        """
+        return QColor(self._cur_text)
 
     def set_title(self, t: str):
         """设置主标题文案。
@@ -870,10 +882,14 @@ class ListboxItem(QAbstractButton):
         Args:
             c: 当前帧的 QColor。
         """
-        self._cur_text = QColor(c)
+        color = QColor(c)
+        changed = color != self._cur_text
+        self._cur_text = color
         self._apply_text_color()
         self._refresh_pixmap_color()
         self.update()
+        if changed:
+            self.foreground_changed.emit(color)
 
     def _on_indicator_step(self, v):
         """动画步：更新选中勾透明度并重绘。
