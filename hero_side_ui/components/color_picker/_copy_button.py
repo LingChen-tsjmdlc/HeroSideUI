@@ -1,9 +1,10 @@
 """颜色字段内的复制按钮和图标反馈。"""
 
-from PySide6.QtCore import Qt, QVariantAnimation
+from PySide6.QtCore import QEasingCurve, Qt, QTimer
 from PySide6.QtGui import QGuiApplication, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QPushButton
 
+from ...animation import tween_value
 from ...themes import HEROUI_COLORS
 from ...utils import load_svg_icon
 from ..button import Button
@@ -39,9 +40,10 @@ class CopyButton(Button):
         self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         self.setAccessibleName(f"复制 {label}")
         self.setToolTip(f"复制 {label}")
-        self._feedback = QVariantAnimation(self)
-        self._feedback.valueChanged.connect(self._set_check_opacity)
-        self._feedback.finished.connect(self._clear_feedback)
+        self._feedback = None
+        self._hold_timer = QTimer(self, singleShot=True, interval=_HOLD_MS)
+        self._hold_timer.setTimerType(Qt.TimerType.PreciseTimer)
+        self._hold_timer.timeout.connect(self._fade_out)
 
     def copy(self, text: str) -> None:
         """复制文本，并从当前过渡进度重新开始反馈。"""
@@ -49,26 +51,35 @@ class CopyButton(Button):
         if clipboard is None:
             return
         clipboard.setText(text)
-        opacity = self._check_opacity
-        self._feedback.stop()
-        if self._disable_animation:
-            self._feedback.setDuration(_HOLD_MS)
-            self._feedback.setKeyValues([(0.0, 1.0), (1.0, 1.0)])
-            self._set_check_opacity(1.0)
-        else:
-            total = 2 * _FADE_MS + _HOLD_MS
-            self._feedback.setDuration(total)
-            self._feedback.setKeyValues(
-                [(0.0, opacity), (_FADE_MS / total, 1.0), (1 - _FADE_MS / total, 1.0), (1.0, 0.0)]
-            )
-        self._feedback.start()
+        self._hold_timer.stop()
+        tween_value(
+            self,
+            "_feedback",
+            self._check_opacity,
+            1.0,
+            self._set_check_opacity,
+            duration=_FADE_MS,
+            easing=QEasingCurve.Type.Linear,
+            on_finished=self._hold_timer.start,
+            animated=not self._disable_animation,
+        )
 
     def _set_check_opacity(self, opacity: float) -> None:
         self._check_opacity = opacity
         self._refresh_icon()
 
-    def _clear_feedback(self) -> None:
-        self._set_check_opacity(0.0)
+    def _fade_out(self) -> None:
+        """在对勾完整显示后恢复复制图标。"""
+        tween_value(
+            self,
+            "_feedback",
+            self._check_opacity,
+            0.0,
+            self._set_check_opacity,
+            duration=_FADE_MS,
+            easing=QEasingCurve.Type.Linear,
+            animated=not self._disable_animation,
+        )
 
     def _refresh_icon(self) -> None:
         """合成默认复制图标与绿色成功对勾。"""

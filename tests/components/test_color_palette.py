@@ -467,13 +467,20 @@ def test_palette_accepts_maximum_group_and_color_counts(qtbot):
 def test_palette_opens_at_a_caller_owned_widget(qtbot, disable_animation):
     host = QWidget()
     qtbot.addWidget(host)
-    host.resize(800, 675)
+    host.resize(620, 510)
+    host.move(host.screen().availableGeometry().topLeft() + QPoint(48, 48))
     button = Button("选择颜色", variant="flat", color="success", parent=host)
-    button.move(32, 32)
+    button.move(80, 32)
     anchor = QWidget(host)
-    anchor.setGeometry(32, 86, 120, 35)
+    anchor.setGeometry(80, 86, 120, 35)
     host.show()
-    palette = ColorPalette(show_trigger=False, disable_animation=disable_animation, parent=host)
+    palette = ColorPalette(
+        show_trigger=False,
+        theme_colors=(("#56F29D",),),
+        standard_colors=("#006FEE",),
+        disable_animation=disable_animation,
+        parent=host,
+    )
     assert palette.trigger_widget() is None
     assert not palette.isVisible()
     palette.set_theme("dark")
@@ -487,17 +494,18 @@ def test_palette_opens_at_a_caller_owned_widget(qtbot, disable_animation):
     assert palette._popover._near is button
     assert button._variant == "flat" and button._color == "success"
     assert button.icon().isNull()
-    original_y = palette._popover.geometry().y()
+    popup = palette._popover
+    original_y = popup._body_global().top()
 
     with qtbot.waitSignal(palette.opened):
         palette.open(near=anchor)
-    assert palette._popover._near is anchor
-    assert palette._popover.geometry().y() != original_y
+    assert popup._near is anchor
+    assert popup._body_global().top() > original_y
     assert palette.value() == QColor("#56F29D")
-    destination = palette._popover.x() + 18
-    host.resize(780, 650)
     anchor.move(anchor.pos() + QPoint(18, 0))
-    qtbot.waitUntil(lambda: palette._popover.x() == destination)
+    destination = anchor.mapToGlobal(QPoint()).x()
+    qtbot.waitUntil(lambda: popup._body_global().left() == destination)
+    assert popup_area(anchor, popup.frame_margins()).contains(popup._body_global())
     with qtbot.waitSignal(palette.closed):
         anchor.hide()
     assert not palette.is_open()

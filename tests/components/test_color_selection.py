@@ -28,6 +28,7 @@ from hero_side_ui import (
     Window,
 )
 from hero_side_ui._shared.color_selection import color_channels, color_from_channels
+from hero_side_ui._shared.overlays import bounds as overlay_bounds
 from hero_side_ui._shared.overlays.bounds import popup_area
 from hero_side_ui.components.screen_color_picker import screen_color_picker as screen_module
 from hero_side_ui.themes.theme_values import get_background, get_content_background
@@ -438,9 +439,10 @@ def test_picker_hex_dropdown_has_room_and_stays_inside_right_edge(qtbot, present
         assert title.width() >= title.sizeHint().width() + 12
 
 
+@pytest.mark.parametrize("reserve_shadow", [False, True])
 @pytest.mark.parametrize("host_width, columns", [(800, 2), (460, 1), (365, 1)])
 def test_picker_popover_preserves_flat_fill_plane_ratio_and_channel_width(
-    qtbot, host_width, columns
+    qtbot, monkeypatch, host_width, columns, reserve_shadow
 ):
     picker = ColorPicker(
         "#060C0F",
@@ -453,12 +455,21 @@ def test_picker_popover_preserves_flat_fill_plane_ratio_and_channel_width(
     standard = Input(variant="flat", theme="dark")
     host = _host(qtbot, picker, standard)
     host.resize(host_width, 530)
+    host.move(host.screen().availableGeometry().topLeft() + QPoint(64, 64))
+    # 让可用屏幕与宿主客户区重合，两种平台的阴影边距规则都能在本地检查。
+    screen = QRect(host.mapToGlobal(QPoint()), host.size())
+    monkeypatch.setattr(overlay_bounds, "screen_rect", lambda _widget: screen)
+    monkeypatch.setattr(overlay_bounds, "system_confines_windows", lambda: reserve_shadow)
     picker.open()
     editor = picker._editor
     viewport = editor.scroll.viewport()
     qtbot.waitUntil(lambda: editor._body.width() == viewport.width())
 
-    assert min(host_width, 560) <= editor.width() <= host_width
+    popup = picker._container
+    ml, mt, mr, mb = popup.frame_margins()
+    available = screen.adjusted(ml, mt, -mr, -mb) if reserve_shadow else screen
+    assert available.contains(popup._body_global())
+    assert min(available.width(), 560) <= editor.width() <= available.width()
     assert editor._group_columns == columns
     plane = editor._plane._drawing_rect()
     assert plane.width() / plane.height() == pytest.approx(1.5)
@@ -523,29 +534,19 @@ def test_picker_copy_button_timing_and_restarts(qtbot, monkeypatch, theme, disab
     monkeypatch.setattr(QGuiApplication, "clipboard", staticmethod(lambda: clipboard))
     button.click()
     assert copied == ["86"]
-    animation = button._feedback
+    hold = button._hold_timer
+    assert hold.interval() == 1000
     if disable_animation:
-        assert animation.duration() == 1000
-        assert button._check_opacity == 1
-        animation.setCurrentTime(999)
-        assert button._check_opacity == 1
+        assert button._feedback is None
     else:
-        assert animation.duration() == 1500
-        animation.setCurrentTime(125)
+        fade_in = button._feedback
+        assert fade_in.duration() == 250
+        assert not hold.isActive()
+        fade_in.setCurrentTime(125)
         assert button._check_opacity == pytest.approx(0.5)
-        animation.setCurrentTime(250)
-        assert button._check_opacity == 1
-        assert button.icon().pixmap(button.iconSize()).toImage() != original
-        animation.setCurrentTime(1250)
-        assert button._check_opacity == 1
-        animation.setCurrentTime(1375)
-        assert button._check_opacity == pytest.approx(0.5)
-        button.click()
-        assert copied == ["86", "86"]
-        assert animation.currentTime() == 0
-        assert button._check_opacity == pytest.approx(0.5)
-        animation.setCurrentTime(250)
-        assert button._check_opacity == 1
+        fade_in.setCurrentTime(fade_in.duration())
+    assert hold.isActive()
+    assert button._check_opacity == 1
     check = button.icon().pixmap(button.iconSize()).toImage()
     fully_visible = max(
         (check.pixelColor(x, y) for x in range(check.width()) for y in range(check.height())),
@@ -553,7 +554,26 @@ def test_picker_copy_button_timing_and_restarts(qtbot, monkeypatch, theme, disab
     )
     assert fully_visible.alpha() > 0
     assert fully_visible.green() > max(fully_visible.red(), fully_visible.blue())
-    animation.setCurrentTime(animation.duration())
+    # 手动派发单次计时器的到期信号，避免 CI 调度延迟跨过整段淡出。
+    hold.stop()
+    hold.timeout.emit()
+    if not disable_animation:
+        fade_out = button._feedback
+        assert fade_out.duration() == 250
+        fade_out.setCurrentTime(125)
+        assert button._check_opacity == pytest.approx(0.5)
+        button.click()
+        assert copied == ["86", "86"]
+        assert button._check_opacity == pytest.approx(0.5)
+        fade_in = button._feedback
+        assert fade_in is not fade_out
+        fade_in.setCurrentTime(fade_in.duration())
+        assert hold.isActive()
+        assert button._check_opacity == 1
+        hold.stop()
+        hold.timeout.emit()
+        fade_out = button._feedback
+        fade_out.setCurrentTime(fade_out.duration())
     assert button._check_opacity == 0
     assert button.icon().pixmap(button.iconSize()).toImage() == original
 
@@ -716,12 +736,13 @@ def test_picker_scroll_body_follows_window_theme_and_track_thickness(qtbot):
 
 def test_picker_ignores_clicks_in_a_nested_context_menu(qtbot):
     picker = ColorPicker(presentation="popover", disable_animation=True)
-    _host(qtbot, picker)
+    host = _host(qtbot, picker)
+    host.move(host.screen().availableGeometry().topLeft() + QPoint(48, 48))
     picker.open()
     body = picker._container._body_global()
     source = picker._editor._hex.line_edit
     row = ContextMenuItem("复制", key="copy")
-    menu = ContextMenu(items=[row], disable_animation=True, parent=source)
+    menu = ContextMenu(items=[row], max_width=120, disable_animation=True, parent=source)
     menu.popup(body.topRight() + QPoint(12, 50), source=source)
     assert menu.is_open()
     assert not body.contains(row.mapToGlobal(row.rect().center()))

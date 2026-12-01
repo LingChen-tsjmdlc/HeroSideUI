@@ -663,7 +663,7 @@ class ColorPalette(QWidget):
             self.open(near=anchor)
 
     def eventFilter(self, watched, event):
-        """在当前锚点隐藏时关闭色板。
+        """跟随当前锚点的几何变化，在锚点隐藏时关闭色板。
 
         Args:
             watched: 收到事件的 Qt 对象。
@@ -672,8 +672,12 @@ class ColorPalette(QWidget):
         Returns:
             父类对该事件的处理结果。
         """
-        if watched is self._anchor and event.type() == QEvent.Type.Hide:
-            self.close()
+        if watched is self._anchor:
+            event_type = event.type()
+            if event_type == QEvent.Type.Hide:
+                self.close()
+            elif event_type in (QEvent.Type.Move, QEvent.Type.Resize):
+                self._popover.reposition()
         return super().eventFilter(watched, event)
 
     def hideEvent(self, event):

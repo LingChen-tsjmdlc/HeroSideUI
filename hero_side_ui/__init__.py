@@ -1,6 +1,6 @@
 """基于 PySide6 复现 HeroUI v2 的桌面组件库。"""
 
-__version__ = "0.25.0"
+__version__ = "0.26.0"
 
 from importlib import import_module
 from typing import TYPE_CHECKING
@@ -86,6 +86,9 @@ if TYPE_CHECKING:
         Select,
         SelectItem,
         SelectSection,
+        ShortcutBinding,
+        ShortcutConflict,
+        ShortcutEditor,
         Skeleton,
         Slider,
         Spacer,
@@ -195,6 +198,9 @@ __all__ = [
     "Select",
     "SelectItem",
     "SelectSection",
+    "ShortcutBinding",
+    "ShortcutConflict",
+    "ShortcutEditor",
     "Skeleton",
     "Slider",
     "SmoothScroll",

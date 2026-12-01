@@ -57,6 +57,7 @@ if TYPE_CHECKING:
     from .screen_color_picker import ScreenColorPicker
     from .scroll_shadow import ScrollShadow
     from .select import Select, SelectItem, SelectSection
+    from .shortcut_editor import ShortcutBinding, ShortcutConflict, ShortcutEditor
     from .skeleton import Skeleton
     from .slider import Slider
     from .spacer import Spacer
@@ -151,6 +152,9 @@ _EXPORTS = {
     "Select": ".select",
     "SelectItem": ".select",
     "SelectSection": ".select",
+    "ShortcutBinding": ".shortcut_editor",
+    "ShortcutConflict": ".shortcut_editor",
+    "ShortcutEditor": ".shortcut_editor",
     "Skeleton": ".skeleton",
     "Slider": ".slider",
     "Spacer": ".spacer",
@@ -254,6 +258,9 @@ __all__ = [
     "Select",
     "SelectItem",
     "SelectSection",
+    "ShortcutBinding",
+    "ShortcutConflict",
+    "ShortcutEditor",
     "Skeleton",
     "Slider",
     "Spacer",
