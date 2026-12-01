@@ -1,6 +1,6 @@
 """基于 PySide6 复现 HeroUI v2 的桌面组件库。"""
 
-__version__ = "0.26.0"
+__version__ = "0.26.1"
 
 from importlib import import_module
 from typing import TYPE_CHECKING
@@ -62,6 +62,7 @@ if TYPE_CHECKING:
         Dropdown,
         DropdownItem,
         DropdownSection,
+        FlowLayout,
         Icon,
         Image,
         Input,
@@ -172,6 +173,7 @@ __all__ = [
     "Dropdown",
     "DropdownItem",
     "DropdownSection",
+    "FlowLayout",
     "HeroSideUIProvider",
     "Icon",
     "Image",

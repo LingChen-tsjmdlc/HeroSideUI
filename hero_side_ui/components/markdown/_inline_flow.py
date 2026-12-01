@@ -14,7 +14,7 @@ from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QWidget
 
 from ...themes import HEROUI_COLORS
-from ...utils import FlowLayout
+from ..flow_layout import FlowLayout
 from ..text import Text
 from ._inline_styles import InlineStyleSheet
 

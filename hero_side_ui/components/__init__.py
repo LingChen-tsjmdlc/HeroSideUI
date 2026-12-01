@@ -41,6 +41,7 @@ if TYPE_CHECKING:
     from .divider import Divider
     from .drawer import Drawer
     from .dropdown import Dropdown, DropdownItem, DropdownSection
+    from .flow_layout import FlowLayout
     from .icon import Icon
     from .image import Image
     from .input import Input
@@ -128,6 +129,7 @@ _EXPORTS = {
     "Dropdown": ".dropdown",
     "DropdownItem": ".dropdown",
     "DropdownSection": ".dropdown",
+    "FlowLayout": ".flow_layout",
     "Icon": ".icon",
     "Image": ".image",
     "Input": ".input",
@@ -234,6 +236,7 @@ __all__ = [
     "Dropdown",
     "DropdownItem",
     "DropdownSection",
+    "FlowLayout",
     "Icon",
     "Image",
     "Input",

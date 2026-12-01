@@ -75,6 +75,7 @@ app.exec()
 ```bash
 uv run python examples/button/demo.py     # Button
 uv run python examples/button_group/demo.py  # ButtonGroup
+uv run python examples/flow_layout/demo.py   # FlowLayout
 uv run python examples/input_otp/demo.py  # InputOTP
 uv run python examples/spacer/demo.py     # Spacer
 uv run python examples/icon/demo.py       # Icon：内置离线图标 + pyside-iconify
@@ -154,6 +155,7 @@ uv run python examples/icon/demo.py       # Icon：内置离线图标 + pyside-i
 | ColorPalette 色板            | [color_picker.md](docs/color_picker.md#colorpalette)      | ✅   |
 | ScreenColorPicker 屏幕取色器 | [color_picker.md](docs/color_picker.md#screencolorpicker) | ✅   |
 | ShortcutEditor 快捷键编辑器  | [shortcut_editor.md](docs/shortcut_editor.md)             | ✅   |
+| FlowLayout 流式布局          | [flow_layout.md](docs/flow_layout.md)                     | ✅   |
 
 Icon 基于 [pyside-iconify](https://github.com/LingChen-tsjmdlc/pyside-iconify)；安装本库后也可以直接使用它的公开 API。内置图标随包离线提供，应用仍可联网加载其他图标。资源入口、主题与静态图标槽位的使用边界见 [Icon 文档](docs/icon.md)。
 
@@ -166,7 +168,6 @@ Icon 基于 [pyside-iconify](https://github.com/LingChen-tsjmdlc/pyside-iconify)
 | SystemTray 系统托盘    | 最小化到托盘 + 托盘菜单 + 桌面通知              | ⭐⭐⭐     | ❤️❤️❤️❤️ | 🔲 待开发                                   |
 | AudioPlayer 音频播放器 | 播放控件 + 进度条 + 音量 + 支持主流格式         | ⭐⭐⭐⭐   | ❤️❤️❤️❤️ | 🔲 待开发                                   |
 | VideoPlayer 视频播放器 | 视频画面 + 播放控件 + 全屏 + 支持主流格式       | ⭐⭐⭐⭐⭐ | ❤️❤️❤️❤️ | 🔲 待开发                                   |
-| FlowLayout 流式布局    | 自动换行排列子控件，Chip/Tag/Badge 展示必备     | ⭐⭐       | ❤️❤️❤️   | 🔲 待开发                                   |
 | Carousel 轮播图        | 图片画廊 / 内容卡片轮播展示 + 自动播放 + 指示器 | ⭐⭐⭐     | ❤️❤️❤️   | 🔲 待开发                                   |
 | SplashScreen 启动画面  | 应用启动时的品牌展示 + 进度指示                 | ⭐⭐       | ❤️❤️❤️   | 🔲 待开发                                   |
 | MenuBar 菜单栏         | 窗口内的「文件」「编辑」等分类菜单              | —          | —        | 🔲 最低优先级，其他计划组件全部完成后再开发 |
@@ -186,7 +187,7 @@ Icon 基于 [pyside-iconify](https://github.com/LingChen-tsjmdlc/pyside-iconify)
 | DotPagination 圆点分页 | 已有 Pagination，圆点指示器只是视觉换皮                                                      |
 | Router 路由            | Web 概念，桌面端 Tabs + QStackedWidget 即可实现页面切换                                      |
 
-> **进度**：HeroUI v2 复刻 **51 / 51 全部完成**。桌面端专属已完成 Icon、Window、Dialog、ContextMenu、Tree、SplitView、三个颜色组件和 ShortcutEditor，其余见上表。
+> **进度**：HeroUI v2 复刻 **51 / 51 全部完成**。桌面端专属已完成 Icon、Window、Dialog、ContextMenu、Tree、SplitView、三个颜色组件、ShortcutEditor 和 FlowLayout，其余见上表。
 
 ---
 
