@@ -31,6 +31,10 @@ WM_NCLBUTTONDOWN = 0x00A1
 WM_NCLBUTTONUP = 0x00A2
 WM_NCLBUTTONDBLCLK = 0x00A3
 WM_NCMOUSELEAVE = 0x02A2
+WM_SYSCOMMAND = 0x0112
+
+_SC_SIZE = 0xF000
+_SC_MAXIMIZE = 0xF030
 
 # ---- 命中测试结果 ----
 HTCLIENT = 1
@@ -51,7 +55,8 @@ _WS_CAPTION = 0x00C00000
 _WS_THICKFRAME = 0x00040000
 _WS_MINIMIZEBOX = 0x00020000
 _WS_MAXIMIZEBOX = 0x00010000
-_REQUIRED_STYLES = _WS_CAPTION | _WS_THICKFRAME | _WS_MINIMIZEBOX | _WS_MAXIMIZEBOX
+_RESIZE_STYLES = _WS_THICKFRAME | _WS_MAXIMIZEBOX
+_REQUIRED_STYLES = _WS_CAPTION | _WS_MINIMIZEBOX | _RESIZE_STYLES
 
 _SWP_FRAMECHANGED = 0x0020
 _SWP_NOMOVE = 0x0002
@@ -154,6 +159,9 @@ class NativeHost(Protocol):
     def native_can_maximize(self) -> bool:
         """当前是否允许最大化（决定是否放行系统的双击最大化）。"""
 
+    def native_can_resize(self) -> bool:
+        """当前是否允许用户通过系统调整窗口尺寸。"""
+
     def native_max_state(self, hover: bool, down: bool) -> None:
         """最大化按钮的悬停 / 按下态（非客户区没有 Qt 鼠标事件，由消息驱动）。"""
 
@@ -245,41 +253,52 @@ def apply_system_frame(hwnd: int, rounded: bool, border_rgb: tuple[int, int, int
         pass
 
 
-def enable_shadow(hwnd: int) -> None:
-    """开启系统阴影：DWM 非客户区渲染关再开，并把边框向客户区扩展 1px。
+def enable_shadow(hwnd: int, *, reset_policy: bool = True) -> None:
+    """开启 DWM 非客户区渲染，再把外框向客户区扩展 1px。
+
+    Args:
+        hwnd: 原生窗口句柄。
+        reset_policy: 软件绘制窗口需要刷新非客户区策略。Direct3D 透明窗口
+            直接保持开启，避免关闭渲染时在透明圆角留下浅色像素。
 
     Note:
-        透明窗口默认没有系统阴影（实测窗口外 0 个变暗像素）。开启后 DWM 会在窗口外画柔和阴影，
-        最大化时系统自动不画。最大化 / 还原、最小化 / 还原、隐藏再显示之后阴影会丢，而重复设同
-        一个值不起作用，必须先关再开，所以每次状态变化后都要重新调一遍。失败不影响窗口使用。
+        窗口状态变化后重新应用阴影，最大化时由系统隐藏阴影。
     """
     try:
         dwm = ctypes.WinDLL("dwmapi")
-        for value in (1, 2):  # DWMNCRP_DISABLED -> DWMNCRP_ENABLED
+        handle = wintypes.HWND(hwnd)
+        for value in (1, 2) if reset_policy else (2,):
             policy = ctypes.c_int(value)
-            dwm.DwmSetWindowAttribute(hwnd, 2, ctypes.byref(policy), 4)
-        dwm.DwmExtendFrameIntoClientArea(hwnd, ctypes.byref(_MARGINS(1, 1, 1, 1)))
+            dwm.DwmSetWindowAttribute(handle, 2, ctypes.byref(policy), ctypes.sizeof(policy))
+        dwm.DwmExtendFrameIntoClientArea(handle, ctypes.byref(_MARGINS(1, 1, 1, 1)))
     except OSError:
         pass
 
 
-def ensure_styles(hwnd: int, shadow: bool = False) -> bool:
-    """补齐 WS_CAPTION / THICKFRAME / MIN / MAXIMIZEBOX；自绘圆角的窗口再开启系统阴影。
+def ensure_styles(
+    hwnd: int, shadow: bool = False, *, resizable: bool = True, reset_shadow_policy: bool = True
+) -> bool:
+    """同步窗口样式及阴影，让系统识别当前的缩放能力。
 
     Args:
         hwnd: 窗口句柄。
         shadow: 是否开启系统阴影（透明窗口默认没有阴影，系统模式的不透明窗口自带）。
+        resizable: 是否允许系统缩放、最大化和贴靠。
+        reset_shadow_policy: 是否在启用阴影前先关闭非客户区渲染。
 
     Returns:
-        True 表示本次确实改了样式。已齐全时不改样式（阴影每次都会重做）。
+        本次是否改了原生窗口样式。
     """
     style = _get_style(hwnd, _GWL_STYLE)
-    changed = style & _REQUIRED_STYLES != _REQUIRED_STYLES
+    target = style | _REQUIRED_STYLES
+    if not resizable:
+        target &= ~_RESIZE_STYLES
+    changed = target != style
     if changed:
-        _set_style(hwnd, _GWL_STYLE, style | _REQUIRED_STYLES)
+        _set_style(hwnd, _GWL_STYLE, target)
         _user32.SetWindowPos(hwnd, None, 0, 0, 0, 0, _SWP_REFRESH)
     if shadow:
-        enable_shadow(hwnd)
+        enable_shadow(hwnd, reset_policy=reset_shadow_policy)
     return changed
 
 
@@ -411,6 +430,11 @@ def handle_message(host: NativeHost, event_type, message) -> tuple[bool, int] | 
     if code == WM_GETMINMAXINFO:
         _fill_minmaxinfo(host, msg.hWnd, msg.lParam)
         return True, 0
+
+    if code == WM_SYSCOMMAND:
+        command = msg.wParam & 0xFFF0
+        if command in (_SC_SIZE, _SC_MAXIMIZE) and not host.native_can_resize():
+            return True, 0
 
     if code == WM_NCHITTEST:
         # lParam 是屏幕物理像素坐标：换成相对窗口左上角的偏移再交给窗口，不依赖 QCursor

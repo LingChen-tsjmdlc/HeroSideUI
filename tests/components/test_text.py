@@ -218,6 +218,11 @@ class TestTextColor:
         # primary-700 = #004493
         assert _stylesheet_color(t) == "#004493"
 
+    def test_token_with_950_shade(self, qtbot):
+        t = Text("Hi", color="primary-950", theme="light")
+        qtbot.addWidget(t)
+        assert _stylesheet_color(t) == "#000c19"
+
     def test_token_default_700(self, qtbot):
         t = Text("Hi", color="default-700", theme="light")
         qtbot.addWidget(t)

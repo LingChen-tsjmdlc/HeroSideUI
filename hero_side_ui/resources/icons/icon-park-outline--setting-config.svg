@@ -1,0 +1,10 @@
+<!--
+IconPark · SettingConfig（Outline）
+Copyright 2019-present Bytedance Inc.
+SPDX-License-Identifier: Apache-2.0
+详见同目录的 LICENSE-IconPark.txt。为库内资源统一了 SVG 的宽高单位。
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 48 48">
+	<path d="M0 0h48v48H0z" fill="none" />
+	<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="4" d="M41.5 10h-6m-8-4v8m0-4h-22m8 14h-8m16-4v8m22-4h-22m20 14h-6m-8-4v8m0-4h-22" />
+</svg>

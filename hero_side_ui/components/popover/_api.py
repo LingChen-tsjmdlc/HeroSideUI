@@ -22,12 +22,21 @@ class _PopoverApiMixin:
         """
         return self._is_open
 
+    def is_closing(self) -> bool:
+        """返回弹层是否正在播放收起动画。"""
+        return self._closing
+
     def toggle(self):
         """根据当前打开状态切换 popover：开则关、关则开。"""
         if self._is_open:
             self.close()
         else:
             self.open()
+
+    def reposition(self) -> None:
+        """内容布局变化后重新测量并定位已打开的弹层。"""
+        if self._is_open:
+            self._request_full_reposition()
 
     def frame_margins(self) -> tuple:
         """返回内容四周为阴影与箭头预留的边距。

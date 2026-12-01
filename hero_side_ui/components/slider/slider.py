@@ -164,6 +164,9 @@ class Slider(_SliderAPIMixin, _SliderTooltipMixin, QWidget):
 
         # ---- 视觉参数 ----
         self._label_text = label
+        self._track_colors = ()
+        self._track_checkerboard = False
+        self._track_thickness: int | None = None
         self._color = color
         self._size = size
         self._radius = radius
@@ -230,7 +233,10 @@ class Slider(_SliderAPIMixin, _SliderTooltipMixin, QWidget):
     # ============================================================
     def _cfg(self) -> dict:
         """返回当前尺寸档位对应的配置字典。"""
-        return SLIDER_SIZES.get(self._size, SLIDER_SIZES["md"])
+        config = SLIDER_SIZES.get(self._size, SLIDER_SIZES["md"])
+        if self._track_thickness is None:
+            return config
+        return {**config, "track_thickness": min(self._track_thickness, config["thumb"])}
 
     # ============================================================
     # UI 装配

@@ -1,6 +1,6 @@
 """基于 PySide6 复现 HeroUI v2 的桌面组件库。"""
 
-__version__ = "0.24.0"
+__version__ = "0.25.0"
 
 from importlib import import_module
 from typing import TYPE_CHECKING
@@ -46,6 +46,9 @@ if TYPE_CHECKING:
         CircularProgress,
         CodeBlock,
         CodeEditor,
+        ColorPalette,
+        ColorPicker,
+        ColorValue,
         ContextMenu,
         ContextMenuItem,
         ContextMenuSection,
@@ -78,6 +81,7 @@ if TYPE_CHECKING:
         RadioBase,
         RadioGroup,
         RangeCalendar,
+        ScreenColorPicker,
         ScrollShadow,
         Select,
         SelectItem,
@@ -148,6 +152,9 @@ __all__ = [
     "CircularProgress",
     "CodeBlock",
     "CodeEditor",
+    "ColorPalette",
+    "ColorPicker",
+    "ColorValue",
     "ContextMenu",
     "ContextMenuItem",
     "ContextMenuProvider",
@@ -182,6 +189,7 @@ __all__ = [
     "RadioBase",
     "RadioGroup",
     "RangeCalendar",
+    "ScreenColorPicker",
     "ScrollShadow",
     "ScrollStyle",
     "Select",

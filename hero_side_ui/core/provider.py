@@ -58,8 +58,9 @@ class HeroSideUIProvider:
             filter_libpng_warnings: 是否过滤 libpng 直接写到 fd=2 的
                 ``"libpng warning: iCCP: known incorrect sRGB profile"`` 噪声。
                 默认 True。这条警告来自 Qt 内置 PNG 资源，无害但会刷屏。
-            colors: 色板 {色名: 50~900 共 10 阶}；色名限 default/primary/secondary/
-                success/warning/danger，写哪个色就要写满 10 阶，改了色阶须同写 color_foreground。
+            colors: 色板 {色名: 色阶}，支持 50 到 950 共 11 档，也接受省略 950 的
+                十档色板。色名限 default、primary、secondary、success、warning、danger。
+                改色阶时须同时设置 color_foreground。
             color_foreground: 实色底上的文字色 {色名: "#hex" 或 {"light","dark"}}。
             radius: 三档圆角 {"sm","md","lg"}，整数 px，要求 sm <= md <= lg。
             background: 窗口底色 {"light","dark"}。

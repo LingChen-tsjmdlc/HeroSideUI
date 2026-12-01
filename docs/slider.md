@@ -123,6 +123,8 @@ s.change_end.connect(lambda v: print("released:", v))  # 鼠标抬起/键盘抬�
 
 ## 动态 API
 
+`set_track_colors(colors=(), checkerboard=False, thickness=None)` 设置从最小值到最大值的等距渐变色，传入空序列恢复语义色轨道。开启 `checkerboard` 可在含 Alpha 的渐变下显示透明底纹。渐变轨道带随颜色过渡的中性细边。`thickness` 可覆盖当前尺寸档位的轨道厚度，以逻辑像素计，上限为滑块直径。
+
 `set_value` / `set_range` / `set_step` / `set_label` / `set_color` / `set_size` / `set_radius` / `set_orientation` / `set_is_disabled` / `set_hide_value` / `set_hide_thumb` / `set_show_outline` / `set_disable_thumb_scale` / `set_disable_animation` / `set_show_steps` / `set_marks` / `set_value_formatter` / `set_fill_offset` / `set_show_tooltip` / `set_enable_wheel` / `set_start_content` / `set_end_content` / `set_theme`
 
 `set_start_content` / `set_end_content` / `set_top_end_content` / `set_bottom_start_content` 替换时：调用方传入的控件摘下归还、不销毁；由图标名字符串生成的内部图标由 Slider 销毁。
@@ -141,5 +143,5 @@ s.change_end.connect(lambda v: print("released:", v))  # 鼠标抬起/键盘抬�
 | token           | 位置                                 | 备注                                   |
 | --------------- | ------------------------------------ | -------------------------------------- |
 | `SLIDER_SIZES`  | `themes/component_presets/slider.py` | sm/md/lg 的 thumb/track/字号一组数值   |
-| `HEROUI_COLORS` | `themes/colors.py`                   | 颜色色阶 50–900                        |
+| `HEROUI_COLORS` | `themes/colors.py`                   | 颜色色阶 `50`–`950`                    |
 | `RADIUS`        | `themes/radius.py`                   | sm=4 / md=8 / lg=14（用于 thumb 圆角） |

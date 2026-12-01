@@ -78,6 +78,8 @@ p.attach(my_settings_button)
 - `popover.content()`：获取当前内容控件
 - `popover.open(near=None)` / `popover.close()` / `popover.toggle()`
 - `popover.is_open() -> bool`
+- `popover.is_closing() -> bool` 查询弹层是否正在播放收起动画
+- `popover.reposition()` 在内容布局变化后重新测量并定位已打开的弹层
 - `popover.frame_margins() -> (left, top, right, bottom)`：内容四周为阴影与箭头预留的边距
 - `popover.set_fade_durations(duration_in, duration_out)`：设置打开与关闭过渡的毫秒数
 - 信号：`opened` / `closed`

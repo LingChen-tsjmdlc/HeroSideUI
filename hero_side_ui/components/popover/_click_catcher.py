@@ -6,7 +6,10 @@
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QEvent, QObject, QPoint
+from PySide6.QtWidgets import QApplication, QWidget
 from shiboken6 import isValid
+
+from ..._shared.overlays.bounds import is_overlay_descendant
 
 if TYPE_CHECKING:
     from .popover import Popover
@@ -57,9 +60,12 @@ class _GlobalClickCatcher(QObject):
             # 点到 popover 可见主体 → 保持打开（阴影留白不算）
             if owner._body_global().contains(gp):
                 return False
+            target = obj if isinstance(obj, QWidget) else QApplication.widgetAt(gp)
+            if target is not None and isValid(target) and is_overlay_descendant(target, owner):
+                return False
             # 点到 trigger → 也保持（让 trigger 的 click 逻辑走 toggle，
             # 否则这里先关一次，用户点击再开一次，体感还是"点两次")
-            trigger = owner._trigger
+            trigger = owner._near or owner._trigger
             if trigger is not None and isValid(trigger):
                 tr_top_left = trigger.mapToGlobal(QPoint(0, 0))
                 w = trigger.width()

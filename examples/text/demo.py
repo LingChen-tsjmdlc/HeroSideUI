@@ -12,6 +12,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
 from hero_side_ui import Body, Caption, Subtitle, Text, Title
+from hero_side_ui.themes.theme_values import COLOR_STEPS
 
 
 class TextDemo(DemoBase):
@@ -98,15 +99,15 @@ class TextDemo(DemoBase):
         )
 
         # ============================================================
-        # 4) primary 色阶 50 ~ 900
+        # 4) primary 色阶 50 到 950
         # ============================================================
         shade_widgets = [
             Text(f"primary-{s}", size="md", weight="medium", color=f"primary-{s}")
-            for s in (50, 100, 200, 300, 400, 500, 600, 700, 800, 900)
+            for s in COLOR_STEPS
         ]
         self.add_section_grid(
             layout,
-            "primary 全色阶 (50 ~ 900)",
+            "primary 全色阶（50 到 950）",
             shade_widgets,
             labels_bag,
             cols=5,

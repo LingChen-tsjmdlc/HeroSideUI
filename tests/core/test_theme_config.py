@@ -37,20 +37,34 @@ def _errors(**kwargs) -> str:
 
 
 class TestColors:
-    def test_valid_ramp_as_list_and_dict(self):
+    @pytest.mark.parametrize("include_950", [False, True])
+    def test_valid_ramp_as_list_and_dict(self, include_950):
+        ramp = [*ROSE, "#21010b"] if include_950 else ROSE
         cfg = _theme_config.validate(
             colors={
-                "primary": ROSE,
-                "danger": dict(zip(theme_values.COLOR_STEPS, ROSE, strict=True)),
+                "primary": ramp,
+                "danger": dict(zip(theme_values.COLOR_STEPS[: len(ramp)], ramp, strict=True)),
             },
             color_foreground={"primary": "#FEFEFF", "danger": "#FEFEFF"},
         )
         assert cfg["colors"]["primary"][500] == "#e11d48"
         assert cfg["colors"]["danger"][900] == "#4c0519"
+        expected = "#21010b" if include_950 else "#26030d"
+        assert cfg["colors"]["primary"][950] == expected
+        assert cfg["colors"]["danger"][950] == expected
+
+    def test_legacy_default_900_keeps_the_built_in_950(self):
+        ramp = {shade: HEROUI_COLORS["default"][shade] for shade in theme_values.COLOR_STEPS[:-1]}
+        cfg = _theme_config.validate(
+            colors={"default": ramp},
+            color_foreground={"default": {"light": "#FEFEFF", "dark": "#D4D4D8"}},
+        )
+        assert cfg["colors"]["default"] == HEROUI_COLORS["default"]
+        assert cfg["warnings"] == []
 
     def test_wrong_length_unknown_name_and_bad_hex_are_reported_together(self):
         msg = _errors(colors={"primary": ["#fff"] * 3, "pink": ROSE, "danger": ["red"] * 10})
-        assert "必须写满 10 阶" in msg
+        assert "必须提供 10 或 11 档" in msg
         assert "未知色名 'pink'" in msg
         assert "#RRGGBB" in msg
 
@@ -62,6 +76,12 @@ class TestColors:
             colors={"primary": list(reversed(ROSE))}, color_foreground={"primary": "#FEFEFF"}
         )
         assert any("从浅到深" in w for w in cfg["warnings"])
+
+    def test_950_participates_in_shade_order_validation(self):
+        cfg = _theme_config.validate(
+            colors={"primary": [*ROSE, "#ffffff"]}, color_foreground={"primary": "#FEFEFF"}
+        )
+        assert any("从浅到深" in warning for warning in cfg["warnings"])
 
     def test_unchanged_defaults_do_not_warn(self):
         cfg = _theme_config.validate(

@@ -6,10 +6,20 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QFontMetrics, QPainter, QPainterPath
+from PySide6.QtGui import (
+    QBrush,
+    QColor,
+    QFontMetrics,
+    QLinearGradient,
+    QPainter,
+    QPainterPath,
+    QPen,
+)
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
+from ..._shared.color_paint import paint_checkerboard
 from ...core import make_text_qfont
+from ...themes import HEROUI_COLORS
 from ...themes.shadow import SHADOW_COLOR
 from ...themes.theme_values import get_foreground
 from . import _palette as palette
@@ -103,7 +113,42 @@ class _SliderCanvas(QWidget):
         # ---- 1) track 背景（用 track_vis：两端延伸到 thumb 外缘，避免与圆形 thumb 产生尖缝隙）----
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(palette.track_bg_color(theme))
+        if owner._track_colors:
+            if owner._track_checkerboard:
+                clip = QPainterPath()
+                clip.addRoundedRect(track_vis, track_radius, track_radius)
+                painter.save()
+                painter.setClipPath(clip)
+                paint_checkerboard(painter, track_vis, theme)
+                painter.restore()
+            start = track_vis.bottomLeft() if is_v else track_vis.topLeft()
+            end = track_vis.topLeft() if is_v else track_vis.topRight()
+            gradient = QLinearGradient(start, end)
+            outline = QLinearGradient(start, end)
+            tones = HEROUI_COLORS["default"]
+            base = QColor(tones[800 if theme == "dark" else 100])
+            edge = QColor(tones[400 if theme == "dark" else 500])
+            for index, color in enumerate(owner._track_colors):
+                position = index / (len(owner._track_colors) - 1)
+                gradient.setColorAt(position, color)
+                # 描边先合成透明色，再混入中性色，随轨道由暗到亮过渡。
+                alpha = color.alphaF()
+                channels = (
+                    round((channel * alpha + background * (1 - alpha)) * 0.55 + neutral * 0.45)
+                    for channel, background, neutral in zip(
+                        color.getRgb()[:3], base.getRgb()[:3], edge.getRgb()[:3], strict=True
+                    )
+                )
+                outline.setColorAt(position, QColor(*channels))
+            painter.setBrush(gradient)
         painter.drawRoundedRect(track_vis, track_radius, track_radius)
+        if owner._track_colors:
+            painter.setPen(QPen(QBrush(outline), 1))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawRoundedRect(
+                track_vis.adjusted(0.5, 0.5, -0.5, -0.5), track_radius - 0.5, track_radius - 0.5
+            )
+            painter.setPen(Qt.PenStyle.NoPen)
 
         # ---- 2) filler ----
         if owner._is_range:
@@ -118,7 +163,7 @@ class _SliderCanvas(QWidget):
         r_lo = ratio_of(filler_lo, owner._min, owner._max)
         r_hi = ratio_of(filler_hi, owner._min, owner._max)
 
-        if r_hi > r_lo:
+        if r_hi > r_lo and not owner._track_colors:
             # 端点圆角策略——按“是否 thumb 端”判定，与几何贴边无关：
             #   - thumb 端：永远直角，且永远止于 thumb 圆心 (track 而非 track_vis)。
             #     thumb 是圆形且其外缘已经突出在 track 之外，
@@ -313,8 +358,16 @@ class _SliderCanvas(QWidget):
             radius,
         )
 
+        thumb = palette.thumb_color(owner._color, owner._theme)
+        center_color = palette.inner_dot_color(owner._theme)
+        if owner._track_colors and owner._color == "default":
+            tones = HEROUI_COLORS["default"]
+            dark = owner._theme == "dark"
+            thumb = QColor(tones[400 if dark else 500])
+            center_color = QColor(tones[700 if dark else 50])
+
         # 外圈 thumb (color)
-        painter.setBrush(palette.thumb_color(owner._color, owner._theme))
+        painter.setBrush(thumb)
         painter.drawRoundedRect(
             QRectF(
                 center.x() - thumb_size / 2,
@@ -327,7 +380,7 @@ class _SliderCanvas(QWidget):
         )
 
         # inner dot (bg-background)
-        painter.setBrush(palette.inner_dot_color(owner._theme))
+        painter.setBrush(center_color)
         painter.drawRoundedRect(
             QRectF(
                 center.x() - inner_size / 2,

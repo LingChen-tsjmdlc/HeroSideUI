@@ -40,6 +40,9 @@ SmoothScroll.opt_out(edit)
 | `lines_per_step` | `int`               | `3`        | 滚轮一格滚多少个 `singleStep`（适配各种 widget 的单位语义） |
 | `duration`       | `int`               | `300`      | 动画时长 ms。0 = 关闭动画                                   |
 | `easing`         | `QEasingCurve.Type` | `OutCubic` | 缓动曲线                                                    |
+| `wheel_to_horizontal` | `bool` | `False` | 将普通滚轮映射到水平滚动条。触控板按像素增量平滑滚动。 |
+
+`attach()` 返回的滚动控制器支持 `scroll_horizontal(steps)`，可从按钮或快捷键触发横向滚动。负数向左，正数向右。每步距离由 `lines_per_step` 和滚动条的 `singleStep()` 决定，和滚轮输入共用当前动画。
 
 > ⚠️ `lines_per_step` 不是像素！QScrollBar 的 value 单位由 widget 自己定义：
 >

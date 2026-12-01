@@ -154,8 +154,8 @@ class FadeScaleAnimation(QObject):
 
     def _on_finished(self):
         """按方向发出入场或退场完成信号。"""
-        if self._direction == "in":
+        direction, self._direction = self._direction, None
+        if direction == "in":
             self.finished_in.emit()
-        elif self._direction == "out":
+        elif direction == "out":
             self.finished_out.emit()
-        self._direction = None

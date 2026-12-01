@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QPoint, QRect, Qt, QTimer
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtGui import QGuiApplication, QSurface
 
 from ...themes import WINDOW_SPEC
 from . import _native
@@ -197,10 +197,17 @@ class _PlatformMixin:
             self._was_maximized = maximized
             self.maximized_changed.emit(maximized)
 
-    def _ensure_native_styles(self):
+    def _ensure_native_styles(self, *, refresh_shadow: bool = True):
         """补齐系统窗口样式（重建窗口 / 退出全屏后样式可能丢失）；需要时顺带开阴影。"""
-        if self._native and self.windowHandle() is not None:
-            _native.ensure_styles(int(self.winId()), shadow=self._beta or self._system_square())
+        handle = self.windowHandle() if self._native else None
+        if handle is not None:
+            direct3d = handle.surfaceType() == QSurface.SurfaceType.Direct3DSurface
+            _native.ensure_styles(
+                int(self.winId()),
+                shadow=refresh_shadow and (self._beta or self._system_square()),
+                resizable=self._can_resize(),
+                reset_shadow_policy=not (self._beta and direct3d),
+            )
             self._sync_system_frame()
 
     def _system_square(self) -> bool:
@@ -238,7 +245,7 @@ class _PlatformMixin:
             pos: 窗口坐标系下的点。
         """
         w, h = self.width(), self.height()
-        if self._flag("resizable") and not self._is_expanded():
+        if self._can_resize() and not self._is_expanded():
             e = WINDOW_SPEC["resize_edge"]
             key = (pos.x() < e, pos.x() >= w - e, pos.y() < e, pos.y() >= h - e)
             hit = _EDGE_HITS.get(key)
@@ -267,6 +274,10 @@ class _PlatformMixin:
     def native_can_maximize(self) -> bool:
         """（原生层回调）是否放行系统的双击最大化。"""
         return self._can_maximize()
+
+    def native_can_resize(self) -> bool:
+        """返回系统能否调整当前窗口的尺寸。"""
+        return self._can_resize()
 
     def native_max_state(self, hover: bool, down: bool):
         """（原生层回调）最大化按钮在非客户区的悬停 / 按下态。"""

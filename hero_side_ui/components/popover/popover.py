@@ -338,7 +338,6 @@ class Popover(
         target = near or self._trigger
         if target is None:
             return
-        self._near = target
 
         # 三种入场情况：
         #   A) 完全关闭（_is_open=False）→ 标准首次打开
@@ -347,8 +346,8 @@ class Popover(
         if self._is_open and not self._closing:
             return  # 情况 C
 
+        self._near = target
         reopening = self._is_open and self._closing  # 情况 B
-        # 取消"关闭中"标记；scroll watchers / global filter 在 reopening 路径下仍连着，无需重连
         self._closing = False
 
         # reopening 时必须先 end 旧 scale_proxy：_do_close 已 begin 截图 + hide content，
@@ -406,19 +405,21 @@ class Popover(
             # 4) 监听 popover 自己的 Enter/Leave（hover 模式用）
             self.installEventFilter(self)
 
-            # 5) 全局点击监听（代替 Qt.Popup 的自动外部点击关闭）
-            app = QApplication.instance()
-            if app is not None:
-                app.installEventFilter(self._global_filter)
+        # close() 会卸载外部点击监听，淡出期间重开也要重新安装。
+        app = QApplication.instance()
+        if app is not None:
+            app.installEventFilter(self._global_filter)
+        self._connect_scroll_watchers(target)
 
-            # 5b) 滚动跟随：监听 trigger 祖先链上的所有 QAbstractScrollArea
-            self._connect_scroll_watchers(target)
-
-            # 6) 显示
+        if not reopening:
             self.show()
             self.raise_()
             self._is_open = True
             self.opened.emit()
+        else:
+            self._update_clip()
+        if not self._is_open or self._closing:
+            return
 
         # 动画分支:
         #   - 纯文字 popover: pixmap_scale + fade(整体感更强,字会被光栅化但短暂可接受)
@@ -441,7 +442,7 @@ class Popover(
 
     def close(self):
         """关闭 popover（标记 closing 并播放 fade-out，结束后 finalize）。"""
-        if not self._is_open:
+        if not self._is_open or self._closing:
             return
 
         if self._trigger_scale and self._trigger is not None:
@@ -484,21 +485,25 @@ class Popover(
         # 说明 finished_out 是"已被 play_in 抢占后的尾声"——不该真的关闭
         if not self._closing:
             return
-        self._closing = False
+        self._clear_open_state()
         self.hide()
+        self.closed.emit()
+
+    def _clear_open_state(self) -> None:
+        """在发出关闭信号前完成状态、动画代理和监听清理。"""
+        self._is_open = False
+        self._closing = False
+        self._near = None
+        self._just_closed.start()
         # squeeze 复位到展开(base margins),避免 popover 再次被 set_content/
         # adjustSize 时 layout 残留收起态影响 sizeHint 计算。
         self._squeeze.set_immediate(True)
-        # backdrop 的 hide 已由它自己的 fade 动画完成触发，这里只需 delete
         if self._backdrop is not None:
+            self._backdrop.hide()
             self._backdrop.deleteLater()
             self._backdrop = None
-        self._is_open = False
-        self._near = None
-        self._just_closed.start()
         self._disconnect_scroll_watchers()
         self._scale_proxy.end()
-        self.closed.emit()
 
     # ============================================================
     # 缩放动画辅助
@@ -559,6 +564,7 @@ class Popover(
         """
         suppress_native_frame(self)
         super().showEvent(event)
+        self._update_clip()
 
     def resizeEvent(self, event):
         """尺寸变化后重算裁剪区域。"""
@@ -578,16 +584,9 @@ class Popover(
         app = QApplication.instance()
         if app is not None:
             app.removeEventFilter(self._global_filter)
-        if self._is_open:
-            # 可能是 Qt 自动 hide（如切到其他应用），同步状态
-            self._is_open = False
-            self._closing = False
-            self._just_closed.start()
-            if self._backdrop is not None:
-                self._backdrop.hide()
-                self._backdrop.deleteLater()
-                self._backdrop = None
-            self._disconnect_scroll_watchers()
-            self._scale_proxy.end()
-            self.closed.emit()
+        was_open = self._is_open
+        if was_open:
+            self._clear_open_state()
         super().hideEvent(event)
+        if was_open:
+            self.closed.emit()

@@ -37,6 +37,7 @@ class _SmoothScrollFilter(QObject):
         lines_per_step: int = 3,
         duration: int = 300,
         easing: QEasingCurve.Type = QEasingCurve.Type.OutCubic,
+        wheel_to_horizontal: bool = False,
     ):
         """初始化过滤器并把事件过滤器装到 viewport 与 area。
 
@@ -45,12 +46,15 @@ class _SmoothScrollFilter(QObject):
             lines_per_step: 每格滚轮滚动的 singleStep 倍数。
             duration: 动画时长（ms）。
             easing: 缓动曲线。
+            wheel_to_horizontal: 将滚轮的单轴增量转到水平滚动条。
         """
         super().__init__(area)
         self._area = area
         self._lines_per_step = lines_per_step
         self._duration = duration
         self._easing = easing
+        self._wheel_to_horizontal = wheel_to_horizontal
+        self._horizontal_driver: _SmoothScrollFilter | None = None
 
         self._v_anim: QPropertyAnimation | None = None
         self._h_anim: QPropertyAnimation | None = None
@@ -74,6 +78,26 @@ class _SmoothScrollFilter(QObject):
         """设置动画缓动曲线。"""
         self._easing = curve
 
+    def scroll_horizontal(self, steps: int) -> None:
+        """按滚轮配置向左或向右滚动，续接当前动画。
+
+        Args:
+            steps: 滚轮步数。负数向左，正数向右。
+        """
+        driver = self._horizontal_driver or self
+        bar = driver._area.horizontalScrollBar()
+        if bar is not None and bar.maximum() > bar.minimum():
+            distance = max(1, bar.singleStep()) * self._lines_per_step
+            driver._scroll_to(bar, axis="h", delta=steps * distance)
+
+    def set_horizontal_driver(self, driver: _SmoothScrollFilter) -> None:
+        """让当前滚动区的横向输入使用同组滚动区的控制器。
+
+        Args:
+            driver: 管理共享横向动画与目标位置的控制器。
+        """
+        self._horizontal_driver = driver
+
     # ============================================================
     # eventFilter
     # ============================================================
@@ -96,6 +120,22 @@ class _SmoothScrollFilter(QObject):
 
         v_bar = self._area.verticalScrollBar()
         h_bar = self._area.horizontalScrollBar()
+
+        if self._wheel_to_horizontal:
+            if h_bar is None or h_bar.maximum() <= 0:
+                return False
+            pixels = event.pixelDelta()
+            step = max(1, h_bar.singleStep()) * self._lines_per_step
+            delta = pixels.x() or pixels.y() or round((dx or dy) * step / 120)
+            if not delta:
+                return False
+            driver = self._horizontal_driver or self
+            target = driver._area.horizontalScrollBar()
+            if target is None or target.maximum() <= target.minimum():
+                return False
+            driver._scroll_to(target, axis="h", delta=-delta)
+            event.accept()
+            return True
 
         consumed = False
 
@@ -143,9 +183,7 @@ class _SmoothScrollFilter(QObject):
         new_target = base + delta
         new_target = max(bar.minimum(), min(bar.maximum(), new_target))
 
-        if new_target == bar.value() and (
-            cur_anim is None or cur_anim.state() != QPropertyAnimation.State.Running
-        ):
+        if new_target == base:
             return
 
         if self._duration <= 0:
@@ -221,14 +259,16 @@ class SmoothScroll:
         lines_per_step: int | None = None,
         duration: int | None = None,
         easing: QEasingCurve.Type | None = None,
+        wheel_to_horizontal: bool = False,
     ) -> _SmoothScrollFilter | None:
         """给一个 QAbstractScrollArea 挂上平滑滚动
 
         Args:
             area: 目标 QAbstractScrollArea
             lines_per_step: 滚轮一格滚动多少个 singleStep（默认 3）
-            duration: 动画时长 ms（默认 200）
+            duration: 动画时长（毫秒），省略时使用全局默认值。
             easing: 缓动曲线（默认 OutCubic）
+            wheel_to_horizontal: 将普通滚轮映射为水平滚动，触控板沿用像素步进。
 
         Returns:
             创建的 filter 实例（已挂到 area 上）；若已挂过则返回已有 filter
@@ -251,6 +291,7 @@ class SmoothScroll:
             ),
             duration=duration if duration is not None else cls._default_duration,
             easing=easing if easing is not None else cls._default_easing,
+            wheel_to_horizontal=wheel_to_horizontal,
         )
         _ATTACHED[area] = filt
         return filt

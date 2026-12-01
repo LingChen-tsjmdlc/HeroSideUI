@@ -23,6 +23,8 @@ if TYPE_CHECKING:
     from .chip import Chip
     from .code_block import CodeBlock
     from .code_editor import CodeEditor
+    from .color_palette import ColorPalette
+    from .color_picker import ColorPicker, ColorValue
     from .context_menu import ContextMenu, ContextMenuItem, ContextMenuSection
     from .date_input import (
         DateInput,
@@ -52,6 +54,7 @@ if TYPE_CHECKING:
     from .popover import Popover, PopoverContent
     from .progress import CircularProgress, Progress
     from .radio import Radio, RadioBase, RadioGroup
+    from .screen_color_picker import ScreenColorPicker
     from .scroll_shadow import ScrollShadow
     from .select import Select, SelectItem, SelectSection
     from .skeleton import Skeleton
@@ -108,6 +111,9 @@ _EXPORTS = {
     "CircularProgress": ".progress",
     "CodeBlock": ".code_block",
     "CodeEditor": ".code_editor",
+    "ColorPalette": ".color_palette",
+    "ColorPicker": ".color_picker",
+    "ColorValue": ".color_picker",
     "ContextMenu": ".context_menu",
     "ContextMenuItem": ".context_menu",
     "ContextMenuSection": ".context_menu",
@@ -140,6 +146,7 @@ _EXPORTS = {
     "RadioBase": ".radio",
     "RadioGroup": ".radio",
     "RangeCalendar": ".calendar",
+    "ScreenColorPicker": ".screen_color_picker",
     "ScrollShadow": ".scroll_shadow",
     "Select": ".select",
     "SelectItem": ".select",
@@ -207,6 +214,9 @@ __all__ = [
     "CircularProgress",
     "CodeBlock",
     "CodeEditor",
+    "ColorPalette",
+    "ColorPicker",
+    "ColorValue",
     "ContextMenu",
     "ContextMenuItem",
     "ContextMenuSection",
@@ -239,6 +249,7 @@ __all__ = [
     "RadioBase",
     "RadioGroup",
     "RangeCalendar",
+    "ScreenColorPicker",
     "ScrollShadow",
     "Select",
     "SelectItem",

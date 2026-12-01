@@ -14,7 +14,7 @@ from .foreground_spec import DEFAULT_SLOTS, STATE_PRIORITY
 from .radius import RADIUS
 from .shadow import DEFAULT_SHADOW, SHADOW_TIERS
 
-COLOR_STEPS = (50, 100, 200, 300, 400, 500, 600, 700, 800, 900)
+COLOR_STEPS = (50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950)
 COLOR_NAMES = ("default", "primary", "secondary", "success", "warning", "danger")
 FONT_TIERS = ("xs", "sm", "md", "lg", "xl")
 

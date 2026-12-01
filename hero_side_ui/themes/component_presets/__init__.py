@@ -49,6 +49,7 @@ from .chip import (
 )
 from .code_block import CODE_BLOCK_SPEC, CODE_BLOCK_SYNTAX
 from .code_editor import CODE_EDITOR_LINE, CODE_EDITOR_SPEC, CODE_EDITOR_SYNTAX
+from .color_palette import get_default_color_palette
 from .date_input import (
     DATE_INPUT_SIZES,
     VALID_DATE_INPUT_LABEL_PLACEMENTS,
@@ -256,4 +257,5 @@ __all__ = [
     "WINDOW_RADII",
     "WINDOW_SPEC",
     "WINDOW_TITLE_BAR_HEIGHTS",
+    "get_default_color_palette",
 ]

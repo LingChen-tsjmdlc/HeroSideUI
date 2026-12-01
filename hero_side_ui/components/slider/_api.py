@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QWidget
 
 from ...core import ThemeProvider
@@ -42,6 +43,33 @@ class _SliderAPIMixin:
     def value(self):
         """返回当前滑块值。"""
         return self._value
+
+    def set_track_colors(
+        self,
+        colors: Sequence[QColor | str] = (),
+        *,
+        checkerboard: bool = False,
+        thickness: int | None = None,
+    ) -> None:
+        """设置从最小值到最大值的轨道渐变。
+
+        Args:
+            colors: 按顺序等距排列的颜色。清空时恢复语义色轨道和填充。
+            checkerboard: 是否在渐变底下绘制透明底纹。
+            thickness: 渐变轨道的逻辑像素厚度，None 跟随尺寸档位，上限为滑块直径。
+
+        Raises:
+            ValueError: 颜色无效、数量不足两个或厚度小于 1。
+        """
+        stops = tuple(QColor(color) for color in colors)
+        if stops and (len(stops) < 2 or not all(stop.isValid() for stop in stops)):
+            raise ValueError("渐变轨道至少需要两个有效颜色")
+        if thickness is not None and thickness < 1:
+            raise ValueError("渐变轨道厚度必须大于 0")
+        self._track_colors = stops
+        self._track_checkerboard = bool(checkerboard)
+        self._track_thickness = thickness if stops else None
+        self._canvas.update()
 
     def set_value(self, value):
         """设置滑块值，按范围与步长归一化后刷新并派发 value_changed。

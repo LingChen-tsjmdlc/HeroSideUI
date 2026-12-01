@@ -286,8 +286,7 @@ class MenuChain(QObject):
         self.refresh_arrows()
         owner.opened.emit()
 
-    @staticmethod
-    def _bind_host(window, host):
+    def _bind_host(self, window, host):
         """绑定会话来源登记与原生临时宿主。
 
         Args:
@@ -300,7 +299,7 @@ class MenuChain(QObject):
             unregister_host(window)
         else:
             window.winId()
-            register_host(window, host, borrowed=True)
+            register_host(window, self.source() or host, borrowed=True)
         handle = window.windowHandle()
         if handle is not None and isValid(handle):
             handle.setTransientParent(host.windowHandle() if host is not None else None)

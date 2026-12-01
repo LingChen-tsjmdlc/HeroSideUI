@@ -71,6 +71,7 @@ class TestApplyAndReset:
         before = dict(HEROUI_COLORS["primary"])
         theme_values.apply({"colors": {"primary": ramp}})
         assert HEROUI_COLORS["primary"][500] == "#123456"
+        assert HEROUI_COLORS["primary"][950] == "#123456"
         theme_values.reset()
         assert HEROUI_COLORS["primary"] == before
 

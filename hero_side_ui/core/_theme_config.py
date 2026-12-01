@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import re
 import warnings
+from itertools import pairwise
 from pathlib import Path
 
 from ..themes import theme_values
@@ -34,12 +35,31 @@ def _is_mapping(v) -> bool:
 # ---------------------------------------------------------------- 各参数
 
 
+def _fallback_950(name: str, shade_900: str) -> str:
+    """为十档色板补齐最深色阶。
+
+    Args:
+        name: HeroSide 语义色名。
+        shade_900: 已校验的 900 色值。
+
+    Returns:
+        内置的 950 色值，或根据自定义 900 加深得到的色值。
+    """
+    default = theme_values.DEFAULT_COLORS[name]
+    if shade_900.lower() == default[900].lower():
+        return default[950]
+    channels = (int(shade_900[offset : offset + 2], 16) for offset in (1, 3, 5))
+    return "#" + "".join(f"{(channel + 1) // 2:02x}" for channel in channels)
+
+
 def _check_colors(value, errors: list, warns: list) -> dict:
     """校验色板，返回 {色名: {档位: hex}}。"""
     out: dict = {}
     if not _is_mapping(value):
-        errors.append("colors：必须是 {色名: 10 阶色值} 字典")
+        errors.append("colors：必须是 {色名: 色阶} 字典")
         return out
+    steps = theme_values.COLOR_STEPS
+    legacy_steps = steps[:-1]
     for name, ramp in value.items():
         if name not in theme_values.COLOR_NAMES:
             errors.append(
@@ -47,26 +67,32 @@ def _check_colors(value, errors: list, warns: list) -> dict:
             )
             continue
         if _is_mapping(ramp):
-            if sorted(ramp) != sorted(theme_values.COLOR_STEPS):
-                errors.append(f"colors[{name!r}]：字典键必须是 50, 100 … 900 共 10 个")
+            if ramp.keys() == set(steps):
+                keys = steps
+            elif ramp.keys() == set(legacy_steps):
+                keys = legacy_steps
+            else:
+                errors.append(f"colors[{name!r}]：字典须包含 50 到 900 的 10 档，可另写 950")
                 continue
-            vals = [ramp[k] for k in theme_values.COLOR_STEPS]
+            vals = [ramp[k] for k in keys]
         elif isinstance(ramp, (list, tuple)):
-            if len(ramp) != 10:
-                errors.append(f"colors[{name!r}]：必须写满 10 阶，当前 {len(ramp)} 个")
+            if len(ramp) not in (len(legacy_steps), len(steps)):
+                errors.append(f"colors[{name!r}]：必须提供 10 或 11 档，当前 {len(ramp)} 个")
                 continue
             vals = list(ramp)
         else:
-            errors.append(f"colors[{name!r}]：必须是 10 个色值的列表或字典")
+            errors.append(f"colors[{name!r}]：必须是包含色阶的列表、元组或字典")
             continue
         bad = [v for v in vals if not _is_hex(v)]
         if bad:
             errors.append(f"colors[{name!r}]：色值必须是 #RRGGBB，非法：{bad}")
             continue
+        if len(vals) == len(legacy_steps):
+            vals.append(_fallback_950(name, vals[-1]))
         lums = [_lum(v) for v in vals]
-        if any(lums[i] < lums[i + 1] for i in range(9)):
-            warns.append(f"colors[{name!r}]：色阶应从浅到深排列，否则暗色下镜像取色会反相")
-        out[name] = dict(zip(theme_values.COLOR_STEPS, vals, strict=True))
+        if any(lighter < darker for lighter, darker in pairwise(lums)):
+            warns.append(f"colors[{name!r}]：色阶应从浅到深排列")
+        out[name] = dict(zip(steps, vals, strict=True))
     return out
 
 
@@ -210,7 +236,7 @@ def validate(
     """校验全部新参数并产出可应用的配置。
 
     Args:
-        colors: 色板，{色名: 10 阶}。
+        colors: 色板，{色名: 色阶}。支持 11 档或省略 950 的旧版 10 档。
         color_foreground: 实色上的字色。
         radius: 三档圆角。
         background: 窗口底色 {light, dark}。

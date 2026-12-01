@@ -214,7 +214,7 @@ Text("Hi", size="2xl", weight="bold", color="primary")
 
 - 全 13 档字号
 - 6 档物理字重（与 VF 原生 instance 一一对应）
-- HeroUI 7 套语义色 × 10 色阶
+- HeroSide 6 套语义色 × 11 色阶，支持 `primary-950` 等颜色令牌
 - HEX / RGBA / 自定义色
 - 透明度滑梯
 - 主题感知与 hard-lock

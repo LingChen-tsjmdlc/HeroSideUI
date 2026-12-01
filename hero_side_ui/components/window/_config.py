@@ -95,13 +95,17 @@ class _ConfigMixin:
             and self._user_min[1] >= my
         )
 
+    def _can_resize(self) -> bool:
+        """是否允许用户调整窗口尺寸，包括系统贴靠。"""
+        return self._flag("resizable") and not self._is_fixed_size()
+
     def _can_maximize(self) -> bool:
         """最大化是否可用：按钮开启、可缩放、且不是固定尺寸。
 
         Note:
             设了最大尺寸不会禁用最大化：点击时按屏幕工作区与最大尺寸算目标，见 _maximize_target。
         """
-        return self._flag("show_maximize") and self._flag("resizable") and not self._is_fixed_size()
+        return self._flag("show_maximize") and self._can_resize()
 
     def _visible_buttons(self) -> dict[str, bool]:
         """三个控制按钮最终是否可见。"""

@@ -156,10 +156,10 @@ class _PopoverScrollMixin:
             sizeHint 退化造成的几何错位。
         """
         self._scroll_reposition_pending = False
-        if not self._is_open or self._trigger is None:
+        anchor = self._near or self._trigger
+        if not self._is_open or anchor is None:
             return
         try:
-            anchor = self._near or self._trigger
             tr_global = anchor.mapToGlobal(QPoint(0, 0))
         except RuntimeError:
             # trigger C++ 对象已销毁
@@ -202,10 +202,10 @@ class _PopoverScrollMixin:
     def _do_full_reposition(self):
         """完整重算路径：走 _calc_position 按 placement 重新对齐 trigger。"""
         self._full_reposition_pending = False
-        if not self._is_open or self._trigger is None:
+        anchor = self._near or self._trigger
+        if not self._is_open or anchor is None:
             return
         try:
-            anchor = self._near or self._trigger
             self.adjustSize()
             self.resize(self.sizeHint())
             pos = self._calc_position(anchor)

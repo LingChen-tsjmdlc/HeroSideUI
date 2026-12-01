@@ -205,17 +205,19 @@ class Window(_ConfigMixin, _SizeMixin, _PlatformMixin, QWidget):
         system = self.resolved_system()
         tbh = self.resolved_title_bar_height()
         visible = self._visible_buttons()
+        resizable = self._can_resize()
         snap = (
             system,
             self._radius,
             tbh,
             tuple(visible.values()),
-            self._flag("resizable"),
+            resizable,
             self._theme,
         )
         if snap == self._applied:
             return
         old_system = self._applied[0] if self._applied else None
+        old_resizable = self._applied[4] if self._applied else None
         self._applied = snap
 
         self._title_bar.configure(system, self._theme, tbh, visible)
@@ -225,6 +227,8 @@ class Window(_ConfigMixin, _SizeMixin, _PlatformMixin, QWidget):
         self._apply_min_size()
         self._sync_frame()
         self._sync_grips()
+        if old_resizable != resizable and not self.isFullScreen():
+            self._ensure_native_styles(refresh_shadow=False)
         if old_system is not None and old_system != system:
             self.system_changed.emit(system)
 
@@ -251,7 +255,7 @@ class Window(_ConfigMixin, _SizeMixin, _PlatformMixin, QWidget):
 
     def _sync_grips(self):
         """非原生平台：按可缩放与否启停 8 个缩放热区。"""
-        active = (not self._native) and self._flag("resizable") and not self._is_expanded()
+        active = (not self._native) and self._can_resize() and not self._is_expanded()
         self._grips.set_active(active)
         self._grips.relayout(self.width(), self.height(), WINDOW_SPEC["resize_edge"])
 

@@ -1,4 +1,4 @@
-"""字色调色板窗口：点色块、输入 hex 或打开系统取色器，把选中的颜色发给主窗口。
+"""字色调色板窗口：点色块、输入 HEX 或用颜色选择器精确调色。
 
 窗口本身用的是库里的 Window 组件（子窗口）。
 """
@@ -7,10 +7,8 @@ from __future__ import annotations
 
 import re
 
-from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtGui import QColor
+from PySide6.QtCore import QSignalBlocker, QSize, Qt, Signal
 from PySide6.QtWidgets import (
-    QColorDialog,
     QHBoxLayout,
     QPushButton,
     QScrollArea,
@@ -18,7 +16,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from hero_side_ui import Body, Button, Caption, Divider, Input, Subtitle, Window
+from hero_side_ui import Body, Button, Caption, ColorPicker, Divider, Input, Subtitle, Window
 from hero_side_ui.core._foreground_config import contrast
 from hero_side_ui.themes import HEROUI_COLORS
 
@@ -80,11 +78,13 @@ class PaletteWindow(Window):
         self._hex.returned.connect(self._apply_hex)
         apply_btn = Button("应用", size="md", color="primary")
         apply_btn.clicked.connect(lambda *_: self._apply_hex())
-        dialog_btn = Button("系统取色器…", size="md", variant="bordered")
-        dialog_btn.clicked.connect(lambda *_: self._open_dialog())
+        self._picker = ColorPicker(
+            self._current, text="精确选色…", title="选择字色", presentation="window"
+        )
+        self._picker.color_selected.connect(lambda color: self._pick(color.get_HEX("rgb")))
         row.addWidget(self._hex)
         row.addWidget(apply_btn)
-        row.addWidget(dialog_btn)
+        row.addWidget(self._picker)
         row.addStretch()
         root.addLayout(row)
 
@@ -131,6 +131,7 @@ class PaletteWindow(Window):
         self._target.setText(f"正在编辑：{text}")
         self._refs = refs
         self._current = current or self._current
+        self._sync_picker()
         self._hex.set_text(current or "")
         self._refresh_contrast(self._current)
 
@@ -163,6 +164,7 @@ class PaletteWindow(Window):
 
     def _pick(self, color: str):
         self._current = color
+        self._sync_picker()
         self._hex.set_text(color)
         self._remember(color)
         self._refresh_contrast(color)
@@ -194,10 +196,10 @@ class PaletteWindow(Window):
         else:
             self._hint.setText(f"{text!r} 不是 #RRGGBB / is not #RRGGBB")
 
-    def _open_dialog(self):
-        color = QColorDialog.getColor(QColor(self._current), self, "选择字色")
-        if color.isValid():
-            self._pick(color.name().upper())
+    def _sync_picker(self) -> None:
+        """更新选择器的初始值，避免由界面同步触发应用。"""
+        with QSignalBlocker(self._picker):
+            self._picker.set_value(self._current)
 
     def _refresh_contrast(self, color: str):
         """用 color 对每个参考底色算对比度并列出。"""

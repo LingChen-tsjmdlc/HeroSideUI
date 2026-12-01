@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+import ctypes
+from ctypes import wintypes
+from types import SimpleNamespace
+
 import pytest
 from PySide6.QtCore import QPoint
+from PySide6.QtGui import QSurface
 from PySide6.QtWidgets import QLineEdit, QPushButton, QWidget
 
 from hero_side_ui import ThemeProvider, Window
@@ -432,6 +437,104 @@ class TestRadiusModes:
         w = _make(qtbot, radius="lg")
         w.showFullScreen()
         assert w._radius_px() == 0
+
+
+@pytest.mark.parametrize(
+    "surface, policies",
+    [
+        (QSurface.SurfaceType.Direct3DSurface, [2]),
+        (QSurface.SurfaceType.RasterSurface, [1, 2]),
+    ],
+)
+def test_custom_radius_uses_dwm_shadow_policy_for_actual_surface(
+    qtbot, monkeypatch, surface, policies
+):
+    """Direct3D 保持阴影开启，软件绘制仍刷新非客户区。"""
+    window = _make(qtbot, radius=13)
+    hwnd = 0x123456789
+    applied = []
+    extensions = []
+
+    def set_attribute(handle, attribute, setting, size):
+        assert (handle.value, attribute, size) == (hwnd, 2, ctypes.sizeof(ctypes.c_int))
+        policy = ctypes.cast(setting, ctypes.POINTER(ctypes.c_int)).contents.value
+        applied.append(policy)
+
+    def extend_frame(handle, margins):
+        assert handle.value == hwnd
+        margin = ctypes.cast(margins, ctypes.POINTER(_native._MARGINS)).contents
+        extensions.append((margin.left, margin.right, margin.top, margin.bottom))
+
+    dwm = SimpleNamespace(
+        DwmSetWindowAttribute=set_attribute,
+        DwmExtendFrameIntoClientArea=extend_frame,
+    )
+    monkeypatch.setattr(window, "_native", True)
+    monkeypatch.setattr(
+        window, "windowHandle", lambda: SimpleNamespace(surfaceType=lambda: surface)
+    )
+    monkeypatch.setattr(window, "winId", lambda: hwnd)
+    monkeypatch.setattr(_native, "_get_style", lambda *_: _native._REQUIRED_STYLES)
+    monkeypatch.setattr(ctypes, "WinDLL", lambda _: dwm, raising=False)
+
+    window._ensure_native_styles()
+
+    assert applied == policies
+    assert extensions == [(1, 1, 1, 1)]
+
+
+def test_native_resize_styles_follow_resizable_and_fixed_size(qtbot, monkeypatch):
+    """配置变化立即同步原生能力，固定尺寸时关闭贴靠所需的样式。"""
+    window = _make(qtbot)
+    hwnd = 0x123456789
+    active_style = _native._REQUIRED_STYLES | 0x80000000
+    changes = []
+
+    def set_style(_hwnd, _index, style):
+        nonlocal active_style
+        active_style = style
+        changes.append(style)
+
+    monkeypatch.setattr(window, "_native", True)
+    monkeypatch.setattr(
+        window,
+        "windowHandle",
+        lambda: SimpleNamespace(surfaceType=lambda: QSurface.SurfaceType.RasterSurface),
+    )
+    monkeypatch.setattr(window, "winId", lambda: hwnd)
+    monkeypatch.setattr(_native, "_get_style", lambda *_: active_style)
+    monkeypatch.setattr(_native, "_set_style", set_style)
+    monkeypatch.setattr(_native, "_user32", SimpleNamespace(SetWindowPos=lambda *_: None))
+    monkeypatch.setattr(_native, "is_zoomed", lambda _: False)
+    monkeypatch.setattr(_native, "window_overhang", lambda _: (0, 0, 0, 0))
+    monkeypatch.setattr(_native, "apply_system_frame", lambda *_: None)
+
+    window.set_resizable(False)
+    locked_style = (_native._REQUIRED_STYLES & ~_native._RESIZE_STYLES) | 0x80000000
+    assert active_style == locked_style
+    window.resize(520, 410)
+    assert (window.width(), window.height()) == (520, 410)
+    window.set_resizable(True)
+    restored_style = _native._REQUIRED_STYLES | 0x80000000
+    assert active_style == restored_style
+    window.setFixedSize(520, 410)
+    assert active_style == locked_style
+    assert changes == [locked_style, restored_style, locked_style]
+
+
+@pytest.mark.parametrize("command", [0xF001, 0xF030])
+def test_native_size_commands_respect_resizable(qtbot, command):
+    """拒绝用户发起的系统缩放和最大化命令。"""
+    window = _make(qtbot, resizable=False)
+    message = wintypes.MSG()
+    message.message = _native.WM_SYSCOMMAND
+    message.wParam = command
+    assert _native.handle_message(window, b"windows_generic_MSG", ctypes.addressof(message)) == (
+        True,
+        0,
+    )
+    window.set_resizable(True)
+    assert _native.handle_message(window, b"windows_generic_MSG", ctypes.addressof(message)) is None
 
 
 class TestRoundedPath:

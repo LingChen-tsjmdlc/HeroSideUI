@@ -50,6 +50,19 @@ def overlay_anchor(widget: QWidget) -> QWidget | None:
     return anchor if anchor is not None and shiboken6.isValid(anchor) else None
 
 
+def is_overlay_descendant(widget: QWidget, ancestor: QWidget) -> bool:
+    """判断目标是否位于从指定浮层内部打开的下级浮层。"""
+    target = widget
+    for _ in range(_MAX_HOST_HOPS):
+        anchor = overlay_anchor(target)
+        if anchor is None or anchor is target:
+            break
+        if anchor.window() is ancestor:
+            return True
+        target = anchor
+    return False
+
+
 def screen_rect_at(pos: QPoint, fallback: QWidget | None = None) -> QRect:
     """获取全局坐标所在屏幕的可用区域。
 
