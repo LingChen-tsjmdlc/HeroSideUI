@@ -37,7 +37,12 @@ class DemoBase(QMainWindow):
 
     component_name: str = "Component"
 
-    def __init__(self):
+    def __init__(self, *, show_header: bool = True):
+        """构建可独立运行或嵌入展厅的示例窗口。
+
+        Args:
+            show_header: 是否显示示例标题与主题切换入口。
+        """
         super().__init__()
         self.setWindowTitle(f"{self.component_name} 示例")
         self.resize(1100, 820)
@@ -52,14 +57,14 @@ class DemoBase(QMainWindow):
         layout.setSpacing(8)
         layout.setContentsMargins(40, 24, 40, 30)
 
-        # 顶栏: 左 Title + 右 ThemeSwitcher
-        header = QHBoxLayout()
-        title_widget = Title(self.component_name, level=1)
-        title_widget.set_color("#006FEE")  # 装饰性主品牌蓝
-        header.addWidget(title_widget)
-        header.addStretch()
-        header.addWidget(ThemeSwitcher(size="md"))
-        layout.addLayout(header)
+        if show_header:
+            header = QHBoxLayout()
+            title_widget = Title(self.component_name, level=1)
+            title_widget.set_color("#006FEE")
+            header.addWidget(title_widget)
+            header.addStretch()
+            header.addWidget(ThemeSwitcher(size="md"))
+            layout.addLayout(header)
 
         # 内容（子类填充）
         labels_bag: list = []  # 仅向后兼容

@@ -249,10 +249,13 @@ class ContextMenuProvider(QObject):
         if policy == "disabled":
             event.accept()
             return True
-        if self._factory is None:
-            return False
         if self._renderer is None:
-            self._renderer = type(self)._factory(self, options=dict(self._options))
+            factory = type(self)._factory
+            if factory is None:
+                from .._text_context_menu import TextContextMenu
+
+                factory = TextContextMenu
+            self._renderer = factory(self, options=dict(self._options))
         keyboard = keyboard or event.reason() == event.Reason.Keyboard
         if not (keyboard and self._renderer.is_open(source)):
             pos = self._keyboard_pos(source) if keyboard else event.globalPos()

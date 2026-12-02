@@ -1,0 +1,79 @@
+{
+  "基础与展示": [
+    ["Button", "按钮", "button"],
+    ["ButtonGroup", "按钮组", "button_group"],
+    ["Card", "卡片", "card"],
+    ["Text", "文字", "text"],
+    ["Divider", "分割线", "divider"],
+    ["Spacer", "间距填充器", "spacer"],
+    ["Icon", "图标", "icon"],
+    ["Image", "图片", "image"],
+    ["Avatar", "头像", "avatar"],
+    ["AvatarGroup", "头像组", "avatar"],
+    ["Badge", "徽章", "badge"],
+    ["Chip", "标签", "chip"],
+    ["Kbd", "键盘按键", "kbd"],
+    ["Link", "链接", "link"],
+    ["ThemeSwitcher", "主题切换", "theme_toggle"]
+  ],
+  "表单与输入": [
+    ["Input", "输入框", "input"],
+    ["Textarea", "多行输入框", "textarea"],
+    ["NumberInput", "数字输入框", "number_input"],
+    ["InputOtp", "验证码输入框", "input_otp"],
+    ["Select", "下拉选择框", "select"],
+    ["Autocomplete", "自动补全", "autocomplete"],
+    ["Checkbox", "复选框", "checkbox"],
+    ["CheckboxGroup", "复选框组", "checkbox"],
+    ["Radio", "单选按钮", "radio"],
+    ["RadioGroup", "单选按钮组", "radio"],
+    ["Switch", "开关", "switch"],
+    ["Slider", "滑块", "slider"],
+    ["DateInput", "日期输入框", "date_input"],
+    ["TimeInput", "时间输入框", "time_input"],
+    ["DatePicker", "日期选择器", "date_picker"],
+    ["DateRangePicker", "日期范围选择器", "date_picker"]
+  ],
+  "导航与布局": [
+    ["Tabs", "标签页", "tabs"],
+    ["Breadcrumbs", "面包屑导航", "breadcrumbs"],
+    ["Listbox", "列表选择框", "listbox"],
+    ["Pagination", "分页器", "pagination"],
+    ["Accordion", "手风琴", "accordion"],
+    ["FlowLayout", "流式布局", "flow_layout"],
+    ["SplitView", "分割面板", "split_view"],
+    ["ScrollShadow", "滚动阴影", "scroll_shadow"],
+    ["Carousel", "轮播", "carousel"]
+  ],
+  "浮层与反馈": [
+    ["Alert", "警告提示", "alert"],
+    ["Toast", "轻提示", "toast"],
+    ["Progress", "进度条", "progress"],
+    ["CircularProgress", "环形进度", "progress"],
+    ["Spinner", "加载指示器", "spinner"],
+    ["Skeleton", "骨架屏", "skeleton"],
+    ["Popover", "弹出层", "popover"],
+    ["Tooltip", "工具提示", "tooltip"],
+    ["Dropdown", "下拉菜单", "dropdown"],
+    ["ContextMenu", "右键菜单", "context_menu"],
+    ["Dialog", "对话框", "dialog"],
+    ["Drawer", "抽屉", "drawer"]
+  ],
+  "数据与内容": [
+    ["Table", "表格", "table"],
+    ["Tree", "树形控件", "tree"],
+    ["Calendar", "日历", "calendar"],
+    ["RangeCalendar", "范围日历", "calendar"],
+    ["CodeBlock", "代码块", "code_block"],
+    ["CodeEditor", "代码编辑器", "code_editor"],
+    ["Markdown", "Markdown 渲染器", "markdown"]
+  ],
+  "桌面工具": [
+    ["Window", "桌面窗口", "window"],
+    ["SplashScreen", "启动画面", "splash_screen"],
+    ["ShortcutEditor", "快捷键编辑器", "shortcut_editor"],
+    ["ColorPicker", "颜色选择器", "color_picker"],
+    ["ColorPalette", "预设色板", "color_picker"],
+    ["ScreenColorPicker", "屏幕取色器", "color_picker"]
+  ]
+}

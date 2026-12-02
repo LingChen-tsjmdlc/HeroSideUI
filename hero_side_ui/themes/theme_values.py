@@ -9,6 +9,7 @@ from __future__ import annotations
 import copy
 import re
 
+from .._shared.theme_surfaces import DEFAULT_SURFACES
 from .colors import HEROUI_COLORS
 from .foreground_spec import DEFAULT_SLOTS, STATE_PRIORITY
 from .radius import RADIUS
@@ -18,12 +19,6 @@ COLOR_STEPS = (50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950)
 COLOR_NAMES = ("default", "primary", "secondary", "success", "warning", "danger")
 FONT_TIERS = ("xs", "sm", "md", "lg", "xl")
 
-DEFAULT_SURFACES: dict = {
-    "background": {"light": "#FAFBFD", "dark": "#0D0D0F"},
-    "foreground": {"light": "#11181C", "dark": "#ECEDEE"},
-    "content_background": {"light": "#FEFEFF", "dark": "#18181B"},
-    "popup_background": {"light": "#FEFEFF", "dark": "#27272A"},
-}
 DEFAULT_COLOR_FOREGROUND: dict = {
     "default": {"light": "#FEFEFF", "dark": "#D4D4D8"},
     "primary": {"light": "#FEFEFF", "dark": "#FEFEFF"},
@@ -99,13 +94,17 @@ def get_foreground(theme: str, *, mark: bool = True) -> str:
     return _surface("foreground", theme, mark)
 
 
-def get_content_background(theme: str) -> str:
+def get_content_background(theme: str, *, mark: bool = True) -> str:
     """内容面底色（Card 等）。
 
     Args:
         theme: "light" 或 "dark"。
+        mark: 是否记录一次组件主题读取。
+
+    Returns:
+        适用于该主题的内容面颜色。
     """
-    return _surface("content_background", theme)
+    return _surface("content_background", theme, mark)
 
 
 def get_popup_background(theme: str) -> str:

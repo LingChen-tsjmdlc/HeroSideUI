@@ -64,6 +64,7 @@ if TYPE_CHECKING:
     from .slider import Slider
     from .spacer import Spacer
     from .spinner import Spinner
+    from .splash_screen import SplashScreen
     from .split_view import SplitView
     from .switch import Switch
     from .table import Table
@@ -164,6 +165,7 @@ _EXPORTS = {
     "Slider": ".slider",
     "Spacer": ".spacer",
     "Spinner": ".spinner",
+    "SplashScreen": ".splash_screen",
     "SplitView": ".split_view",
     "Subtitle": ".text",
     "Switch": ".switch",
@@ -273,6 +275,7 @@ __all__ = [
     "Slider",
     "Spacer",
     "Spinner",
+    "SplashScreen",
     "SplitView",
     "Subtitle",
     "Switch",

@@ -1,21 +1,9 @@
 """基于 PySide6 复现 HeroUI v2 的桌面组件库。"""
 
-__version__ = "0.27.0"
+__version__ = "0.28.0"
 
 from importlib import import_module
 from typing import TYPE_CHECKING
-
-from ._text_context_menu import TextContextMenu as _TextContextMenu
-from .core import (
-    ContextMenuProvider,
-    HeroSideUIProvider,
-    ScrollStyle,
-    SmoothScroll,
-    StatePalette,
-    ThemeProvider,
-)
-
-ContextMenuProvider._factory = _TextContextMenu
 
 if TYPE_CHECKING:
     from .components import (
@@ -96,6 +84,7 @@ if TYPE_CHECKING:
         Slider,
         Spacer,
         Spinner,
+        SplashScreen,
         SplitView,
         Subtitle,
         Switch,
@@ -126,9 +115,25 @@ if TYPE_CHECKING:
         parse_zoned_datetime,
         today,
     )
+    from .core import (
+        ContextMenuProvider,
+        HeroSideUIProvider,
+        ScrollStyle,
+        SmoothScroll,
+        StatePalette,
+        ThemeProvider,
+    )
 
 # 组件名称按需从 components 加载，导入本包不会加载全部组件。
 _COMPONENT_NAMES = frozenset(import_module(".components", __name__).__all__)
+_CORE_NAMES = {
+    "ContextMenuProvider",
+    "HeroSideUIProvider",
+    "ScrollStyle",
+    "SmoothScroll",
+    "StatePalette",
+    "ThemeProvider",
+}
 
 __all__ = [
     "Accordion",
@@ -212,6 +217,7 @@ __all__ = [
     "SmoothScroll",
     "Spacer",
     "Spinner",
+    "SplashScreen",
     "SplitView",
     "StatePalette",
     "Subtitle",
@@ -258,9 +264,13 @@ def __getattr__(name: str):
     Raises:
         AttributeError: 名称不是公开导出。
     """
-    if name not in _COMPONENT_NAMES:
+    if name in _CORE_NAMES:
+        module = ".core"
+    elif name in _COMPONENT_NAMES:
+        module = ".components"
+    else:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-    value = getattr(import_module(".components", __name__), name)
+    value = getattr(import_module(module, __name__), name)
     globals()[name] = value
     return value
 
