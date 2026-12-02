@@ -17,7 +17,6 @@ Git post-commit 钩子：根据提交消息自动递增版本号
 import os
 import re
 import subprocess
-import sys
 from pathlib import Path
 
 # 防止 --amend 触发自身导致无限循环
@@ -34,9 +33,9 @@ def get_current_version(root: Path) -> str:
 def detect_bump_type(message: str) -> str:
     """根据提交消息末尾标记判断版本递增类型"""
     msg = message.rstrip()
-    if re.search(r'[（(]\s*[xX]\s*[）)]$', msg):
+    if re.search(r"[（(]\s*[xX]\s*[）)]$", msg):
         return "major"
-    if re.search(r'[（(]\s*[yY]\s*[）)]$', msg):
+    if re.search(r"[（(]\s*[yY]\s*[）)]$", msg):
         return "minor"
     return "patch"
 
@@ -65,10 +64,12 @@ def main():
         return
 
     # 获取项目根目录
-    root = Path(subprocess.check_output(
-        ["git", "rev-parse", "--show-toplevel"],
-        encoding="utf-8",
-    ).strip())
+    root = Path(
+        subprocess.check_output(
+            ["git", "rev-parse", "--show-toplevel"],
+            encoding="utf-8",
+        ).strip()
+    )
 
     # 读取最新一次 commit 的 message
     message = subprocess.check_output(

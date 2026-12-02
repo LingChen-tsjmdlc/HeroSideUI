@@ -19,6 +19,14 @@ from tests._waits import flush, until
 
 @pytest.fixture
 def host(qtbot):
+    """创建按压缩放测试使用的按钮。
+
+    Args:
+        qtbot: 用于回收按钮的 pytest-qt 夹具。
+
+    Returns:
+        已显示的原生 Qt 按钮。
+    """
     btn = QPushButton("X")
     qtbot.addWidget(btn)
     btn.resize(120, 36)
@@ -27,13 +35,20 @@ def host(qtbot):
 
 
 class TestInitialState:
+    """验证按压效果的初始状态。"""
+
     def test_initial_scale_is_one(self, qtbot, host):
+        """验证初始比例为 1，图形效果处于禁用状态。"""
         effect = PressScaleEffect(host)
         assert effect._get_scale() == pytest.approx(1.0, abs=0.001)
+        assert not host.graphicsEffect().isEnabled()
 
 
 class TestPressRelease:
+    """验证按下和松手时的缩放变化。"""
+
     def test_press_animates_to_scale_factor(self, qtbot, host):
+        """验证按下时逐步缩小到默认比例。"""
         effect = PressScaleEffect(host, press_duration=60)
         effect.press()
         qtbot.waitUntil(lambda: abs(effect._get_scale() - 0.97) < 0.01, timeout=5000)
@@ -41,15 +56,19 @@ class TestPressRelease:
         assert effect._get_scale() == pytest.approx(0.97, abs=0.01)
 
     def test_release_returns_to_one(self, qtbot, host):
+        """验证松手后恢复原尺寸并停用图形效果。"""
         effect = PressScaleEffect(host, press_duration=60, release_duration=80)
         effect.press()
         qtbot.waitUntil(lambda: effect._get_scale() < 1.0, timeout=5000)
         assert effect._get_scale() < 1.0
+        until(qtbot, host.graphicsEffect().isEnabled)
         effect.release()
         qtbot.waitUntil(lambda: abs(effect._get_scale() - 1.0) < 0.001, timeout=5000)
         assert effect._get_scale() == pytest.approx(1.0, abs=0.001)
+        assert not host.graphicsEffect().isEnabled()
 
     def test_custom_scale_factor(self, qtbot, host):
+        """验证按下时采用自定义的缩放比例。"""
         effect = PressScaleEffect(host, scale_factor=0.85, press_duration=60)
         effect.press()
         qtbot.waitUntil(lambda: abs(effect._get_scale() - 0.85) < 0.01, timeout=5000)
@@ -57,9 +76,10 @@ class TestPressRelease:
 
 
 class TestRapidToggle:
-    """快速来回 press/release 不应崩；最终 release 一次后应能回到 1.0。"""
+    """验证快速连续按压和松手。"""
 
     def test_rapid_press_release(self, qtbot, host):
+        """验证快速按压后松手仍会恢复原尺寸。"""
         effect = PressScaleEffect(host, press_duration=40, release_duration=40)
         for _ in range(5):
             effect.press()

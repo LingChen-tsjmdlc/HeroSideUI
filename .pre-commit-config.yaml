@@ -7,13 +7,20 @@ repos:
 
   # 铁律 8（口径见 REFACTORING.md 13.7）：单文件物理行数 ≤ 1000
   # 仅在本地提交阶段拦截，CI 不重复检查
+  # 本地 Python 检查使用项目解释器，并隔离编辑器传入的 Python 环境。
   - repo: local
     hooks:
       - id: check-file-lines
         name: File Lines | 单文件行数上限检查
-        entry: python .hooks/check_file_lines.py
+        entry: uv run --no-sync python -I -X utf8 .hooks/check_file_lines.py
         language: system
         types: [python]
+        pass_filenames: true
+      - id: check-docstrings
+        name: Docstrings | Google 风格检查
+        entry: uv run --no-sync python -I -X utf8 .hooks/check_docstrings.py
+        language: system
+        types_or: [python, pyi]
         pass_filenames: true
 
   # ============================================================

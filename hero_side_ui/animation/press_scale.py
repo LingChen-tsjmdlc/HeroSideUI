@@ -23,24 +23,42 @@ class _ScaleEffect(QGraphicsEffect):
         """
         super().__init__(parent)
         self._scale = 1.0
+        self.setEnabled(False)
 
     def scale(self) -> float:
-        """返回当前缩放比例。"""
+        """查询源图当前的缩放比例。
+
+        Returns:
+            源图相对原尺寸的比例。
+        """
         return self._scale
 
     def setScale(self, value: float):
-        """设置缩放比例并请求重绘。"""
+        """设置缩放比例，静止时让 Qt 直接绘制控件。
+
+        Args:
+            value: 相对控件原始尺寸的缩放比例。
+        """
         self._scale = value
-        self.update()
+        scaled = value < 0.999
+        if scaled != self.isEnabled():
+            self.setEnabled(scaled)
+        elif scaled:
+            self.update()
 
     def draw(self, painter: QPainter):
-        """将源图像按缩放比例居中绘制。"""
-        if self._scale >= 0.999:
-            self.drawSource(painter)
+        """将源图像按缩放比例居中绘制。
+
+        Args:
+            painter: Qt 提供的目标画笔。
+        """
+        if not painter.isActive():
             return
 
+        # 源控件单独栅格化，避免嵌套控件在同一个设备上再次开启 QPainter。
         offset = QPoint()
-        pixmap = self.sourcePixmap(Qt.CoordinateSystem.LogicalCoordinates, offset)
+        mode = Qt.CoordinateSystem.LogicalCoordinates
+        pixmap = self.sourcePixmap(mode, offset)
         if pixmap.isNull():
             return
 
@@ -48,7 +66,7 @@ class _ScaleEffect(QGraphicsEffect):
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
 
         # 截图宽高是物理像素；围绕逻辑边界缩放画布，由 Qt 处理截图的 DPR。
-        center = self.sourceBoundingRect(Qt.CoordinateSystem.LogicalCoordinates).center()
+        center = self.sourceBoundingRect(mode).center()
         painter.translate(center)
         painter.scale(self._scale, self._scale)
         painter.translate(-center)
@@ -91,15 +109,22 @@ class PressScaleEffect(QObject):
         self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
 
     def _get_scale(self) -> float:
-        """返回当前缩放比例。"""
+        """读取动画属性对应的比例。
+
+        Returns:
+            当前缩放比例，图形效果已销毁时返回 1.0。
+        """
         try:
             return self._effect.scale()
         except RuntimeError:
             return 1.0
 
     def _set_scale(self, value: float):
-        """设置缩放比例。"""
+        """更新动画属性对应的缩放比例。
 
+        Args:
+            value: 相对控件原尺寸的比例。
+        """
         try:
             self._effect.setScale(value)
         except RuntimeError:

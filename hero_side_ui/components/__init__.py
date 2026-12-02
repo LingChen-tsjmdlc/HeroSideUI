@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from .button import Button, ButtonGroup
     from .calendar import Calendar, CalendarDate, RangeCalendar
     from .card import Card, CardBody, CardFooter, CardHeader
+    from .carousel import Carousel, CarouselTransitionFrame
     from .checkbox import Checkbox, CheckboxGroup
     from .chip import Chip
     from .code_block import CodeBlock
@@ -107,6 +108,8 @@ _EXPORTS = {
     "CardBody": ".card",
     "CardFooter": ".card",
     "CardHeader": ".card",
+    "Carousel": ".carousel",
+    "CarouselTransitionFrame": ".carousel",
     "Checkbox": ".checkbox",
     "CheckboxGroup": ".checkbox",
     "Chip": ".chip",
@@ -214,6 +217,8 @@ __all__ = [
     "CardBody",
     "CardFooter",
     "CardHeader",
+    "Carousel",
+    "CarouselTransitionFrame",
     "Checkbox",
     "CheckboxGroup",
     "Chip",

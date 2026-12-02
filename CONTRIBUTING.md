@@ -119,8 +119,9 @@ uvx ruff format hero_side_ui/ examples/ tests/
 
 ## 代码风格
 
-- 代码注释和文档字符串统一使用中文；文档字符串采用 Google 风格，按需使用 `Args`、`Returns`、`Raises`、`Yields` 等标准小节。API、参数名及标准小节名称保持原样。
+- 代码注释和文档字符串可使用中文或英文。文档字符串采用 Google 风格，按需使用 `Args`、`Returns`、`Raises`、`Yields` 等标准小节。API、参数名及标准小节名称保持原样。
 - 注释只写“做什么”，要简短；函数首行摘要不超过 40 字，参数、返回值和异常说明放入对应小节。详细设计写进 `docs/` 下与组件同名的 md。
+- `check-docstrings` 提交钩子检查新增的 Python 定义，以及签名或文档字符串发生变化的定义。它验证摘要格式、Google 小节缩进，以及参数、返回值和产出值的说明。可以用 `uv run pre-commit run check-docstrings --files 路径.py` 单独检查。异常语义仍需人工复核。
 - 文件顶部的模块说明不超过 15 行；类和函数文档只保留接口与使用所需的信息。
 - 不要把调试经过、踩坑记录写进注释，这是开源项目，注释只面向使用者与读代码的人。
 - 不要手动修改版本号。`.hooks/commit_msg_bump.py` 会在提交后自动递增，提交信息末尾加 `(y)` 升次版本、加 `(x)` 升主版本。

@@ -441,11 +441,14 @@ class Button(ButtonConfigMixin, ButtonVisualMixin, QPushButton):
 
     @staticmethod
     def _swap_text_color(css: str, color: str) -> str:
-        """把一段 QSS 里的文字色（不是 background-color / border-color）换成指定颜色。
+        """替换 QSS 里的文字颜色。
 
         Args:
             css: 含 ``color: xxx;`` 的 QSS 片段。
             color: 新的文字色。
+
+        Returns:
+            替换首个文字颜色声明后的 QSS 片段。
         """
         return re.sub(r"(?<![-\w])color:\s*[^;]+;", f"color: {color};", css, count=1)
 
@@ -507,10 +510,13 @@ class Button(ButtonConfigMixin, ButtonVisualMixin, QPushButton):
     # ============================================================
 
     def _resolve_icon_color(self) -> str:
-        """计算 icon 颜色（HEX），与变体前景色对齐。
+        """按按钮状态确定图标的前景色。
 
         规则：显式 icon_color 优先；solid 用实底对比色；ghost 未 hover 用
         主色、hover 用对比色；其余变体与文字色一致。
+
+        Returns:
+            当前按钮状态对应的图标颜色。
         """
         # 用户显式指定 → 直接用
         if self._icon_color_override is not None:
@@ -577,13 +583,25 @@ class Button(ButtonConfigMixin, ButtonVisualMixin, QPushButton):
             icon_size = font_size + 2
 
         color_str = self._resolve_icon_color()
-        pixmap = load_svg_icon(self._icon_src, size=icon_size, color=color_str)
+        icon = self._render_icon(icon_size, color_str)
         # 直接调 QPushButton 原生 setIcon，避开我们重写的 setIcon（会把 _icon_src 清空）
-        QPushButton.setIcon(self, QIcon(pixmap))
+        QPushButton.setIcon(self, icon)
         self.setIconSize(QSize(icon_size, icon_size))
 
+    def _render_icon(self, size: int, color: str) -> QIcon:
+        """使用当前按钮状态选定的尺寸和颜色渲染图标。
+
+        Args:
+            size: 图标边长，单位为逻辑像素。
+            color: 按钮当前状态使用的前景色。
+
+        Returns:
+            适用于按钮当前状态的图标。
+        """
+        return QIcon(load_svg_icon(self._icon_src, size=size, color=color))
+
     def enterEvent(self, event):
-        """hover 进入：置位并刷新 icon（ghost 变体需换色）。
+        """记录悬停状态并刷新图标颜色。
 
         Args:
             event: Qt 进入事件。
@@ -594,7 +612,7 @@ class Button(ButtonConfigMixin, ButtonVisualMixin, QPushButton):
         super().enterEvent(event)
 
     def leaveEvent(self, event):
-        """hover 离开：复位并刷新 icon。
+        """清除悬停状态并恢复图标颜色。
 
         Args:
             event: Qt 离开事件。

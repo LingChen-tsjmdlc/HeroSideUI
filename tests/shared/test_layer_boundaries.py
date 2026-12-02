@@ -81,3 +81,19 @@ def test_default_icon_color_does_not_create_the_theme_provider():
         """
     )
     assert out == "True"
+
+
+def test_legacy_flow_layout_import_does_not_load_components():
+    """从旧工具入口导入布局时，不提前加载任何组件实现。"""
+    out = _run(
+        """
+        import sys
+
+        from hero_side_ui.utils import FlowLayout
+        from hero_side_ui.utils.flow_layout import FlowLayout as LegacyFlowLayout
+
+        assert FlowLayout is LegacyFlowLayout
+        print(not any(name.startswith("hero_side_ui.components.") for name in sys.modules))
+        """
+    )
+    assert out == "True"

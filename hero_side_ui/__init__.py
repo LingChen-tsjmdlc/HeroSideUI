@@ -1,6 +1,6 @@
 """基于 PySide6 复现 HeroUI v2 的桌面组件库。"""
 
-__version__ = "0.26.1"
+__version__ = "0.27.0"
 
 from importlib import import_module
 from typing import TYPE_CHECKING
@@ -40,6 +40,8 @@ if TYPE_CHECKING:
         CardBody,
         CardFooter,
         CardHeader,
+        Carousel,
+        CarouselTransitionFrame,
         Checkbox,
         CheckboxGroup,
         Chip,
@@ -150,6 +152,8 @@ __all__ = [
     "CardBody",
     "CardFooter",
     "CardHeader",
+    "Carousel",
+    "CarouselTransitionFrame",
     "Checkbox",
     "CheckboxGroup",
     "Chip",

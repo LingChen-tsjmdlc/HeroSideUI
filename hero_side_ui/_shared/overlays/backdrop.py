@@ -3,24 +3,23 @@
 from collections.abc import Callable
 from typing import ClassVar
 
-from PySide6.QtCore import QEvent, QRect, QRectF, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QRect, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QPixmap
-from PySide6.QtWidgets import (
-    QGraphicsBlurEffect,
-    QGraphicsPixmapItem,
-    QGraphicsScene,
-    QWidget,
-)
+from PySide6.QtWidgets import QWidget
 
 from ...animation import BackdropFade
 from ...themes.shadow import SHADOW_COLOR
+from .blur import gaussian_blur
 
 
 def _scrim(alpha: int) -> QColor:
-    """遮罩色：近黑加透明度。
+    """生成带透明度的遮罩色。
 
     Args:
         alpha: 不透明度 0~255。
+
+    Returns:
+        具有指定不透明度的近黑色。
     """
     c = QColor(SHADOW_COLOR)
     c.setAlpha(alpha)
@@ -91,7 +90,11 @@ class Backdrop(QWidget):
             host.installEventFilter(self)
 
     def cover_rect(self) -> QRect:
-        """遮罩应覆盖的区域（宿主坐标系）。"""
+        """获取遮罩的覆盖区域。
+
+        Returns:
+            自定义区域或整个宿主的客户区，使用宿主坐标。
+        """
         if self._region is not None:
             return self._region()
         return QRect(0, 0, self._host.width(), self._host.height())
@@ -101,7 +104,15 @@ class Backdrop(QWidget):
         self.setGeometry(self.cover_rect())
 
     def eventFilter(self, obj, event):
-        """跟随宿主尺寸变化同步几何，并在 blur 模式下节流重抓快照。"""
+        """跟随宿主尺寸更新遮罩，并节流刷新模糊快照。
+
+        Args:
+            obj: 发送事件的 Qt 对象。
+            event: 收到的 Qt 事件。
+
+        Returns:
+            Qt 基类对事件的过滤结果。
+        """
         if obj is self._host and event.type() == QEvent.Type.Resize:
             try:
                 self.sync_geometry()
@@ -230,28 +241,7 @@ class Backdrop(QWidget):
         Returns:
             与原尺寸一致的模糊图。
         """
-        scene = QGraphicsScene()
-        item = QGraphicsPixmapItem(pm)
-        effect = QGraphicsBlurEffect()
-        dpr = pm.devicePixelRatioF()
-        # Qt 模糊半径采用设备坐标，按 DPR 换算以保持各显示器上的视觉强度。
-        effect.setBlurRadius(16 * dpr)
-        effect.setBlurHints(QGraphicsBlurEffect.BlurHint.QualityHint)
-        item.setGraphicsEffect(effect)
-        scene.addItem(item)
-
-        blurred = QPixmap(pm.size())
-        blurred.setDevicePixelRatio(dpr)
-        blurred.fill(Qt.GlobalColor.transparent)
-        painter = QPainter(blurred)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
-        logical = QRectF(
-            0, 0, pm.deviceIndependentSize().width(), pm.deviceIndependentSize().height()
-        )
-        scene.render(painter, logical, logical)
-        painter.end()
-        return blurred
+        return gaussian_blur(pm)
 
     def paintEvent(self, event):
         """按 kind 绘制模糊快照或半透明黑色覆盖，透明度跟随淡入淡出进度。"""
