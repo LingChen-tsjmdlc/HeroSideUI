@@ -13,7 +13,7 @@ from PySide6.QtWidgets import QGraphicsEffect, QWidget
 
 
 class _ScaleEffect(QGraphicsEffect):
-    """居中缩放控件的源图像。"""
+    """将控件的缩放和透明度合并到同一张源图。"""
 
     def __init__(self, parent: QObject | None = None):
         """初始化缩放效果。
@@ -23,6 +23,7 @@ class _ScaleEffect(QGraphicsEffect):
         """
         super().__init__(parent)
         self._scale = 1.0
+        self._opacity = 1.0
         self.setEnabled(False)
 
     def scale(self) -> float:
@@ -40,10 +41,31 @@ class _ScaleEffect(QGraphicsEffect):
             value: 相对控件原始尺寸的缩放比例。
         """
         self._scale = value
-        scaled = value < 0.999
-        if scaled != self.isEnabled():
-            self.setEnabled(scaled)
-        elif scaled:
+        self._refresh()
+
+    def opacity(self) -> float:
+        """读取当前源图不透明度。
+
+        Returns:
+            0 到 1 之间的源图不透明度。
+        """
+        return self._opacity
+
+    def setOpacity(self, value: float) -> None:
+        """更新淡入淡出进度，与按压缩放共用同一个源图。
+
+        Args:
+            value: 源图的不透明度，范围为 0 到 1。
+        """
+        self._opacity = min(1.0, max(0.0, value))
+        self._refresh()
+
+    def _refresh(self) -> None:
+        """同步图形效果开关与重绘请求。"""
+        enabled = self._scale < 0.999 or self._opacity < 1.0
+        if enabled != self.isEnabled():
+            self.setEnabled(enabled)
+        elif enabled:
             self.update()
 
     def draw(self, painter: QPainter):
@@ -52,7 +74,7 @@ class _ScaleEffect(QGraphicsEffect):
         Args:
             painter: Qt 提供的目标画笔。
         """
-        if not painter.isActive():
+        if not painter.isActive() or self._opacity == 0.0:
             return
 
         # 源控件单独栅格化，避免嵌套控件在同一个设备上再次开启 QPainter。
@@ -63,6 +85,7 @@ class _ScaleEffect(QGraphicsEffect):
             return
 
         painter.save()
+        painter.setOpacity(painter.opacity() * self._opacity)
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
 
         # 截图宽高是物理像素；围绕逻辑边界缩放画布，由 Qt 处理截图的 DPR。
@@ -96,7 +119,6 @@ class PressScaleEffect(QObject):
             parent: Qt 父对象；省略时使用 target。
         """
         super().__init__(parent or target)
-        self._target = target
         self._scale_factor = scale_factor
         self._press_duration = press_duration
         self._release_duration = release_duration
@@ -105,7 +127,7 @@ class PressScaleEffect(QObject):
         self._effect = _ScaleEffect(target)
         target.setGraphicsEffect(self._effect)
 
-        self._anim = QPropertyAnimation(self, b"scale_value")
+        self._anim = QPropertyAnimation(self, b"scale_value", self)
         self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
 
     def _get_scale(self) -> float:

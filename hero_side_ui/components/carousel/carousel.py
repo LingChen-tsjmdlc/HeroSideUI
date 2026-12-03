@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import replace
 
-from PySide6.QtCore import QEvent, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, Qt, QTimer, Signal, Slot
 from PySide6.QtWidgets import QApplication, QVBoxLayout, QWidget
 from shiboken6 import isValid
 
@@ -160,7 +160,6 @@ class Carousel(_CarouselControls, _CarouselInput, _CarouselMotion, QWidget):
         QApplication.instance().focusChanged.connect(self._on_focus_changed)
 
         self._viewport = _Viewport(self)
-        self._watch_drag_widgets(self._viewport)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
@@ -458,12 +457,14 @@ class Carousel(_CarouselControls, _CarouselInput, _CarouselMotion, QWidget):
         host = _PageHost(self._viewport)
         self._page_hosts[widget] = host
         widget.setParent(host)
-        self._watch_drag_widgets(widget)
+        if self.isVisible():
+            self._watch_drag_widgets(widget)
         self._raise_controls()
         widget.destroyed.connect(self._schedule_prune)
 
+    @Slot()
     def _schedule_prune(self) -> None:
-        """在 Qt 销毁事件完成后清除失效页面。"""
+        """在页面销毁后排队清理，避免接收正在析构的对象。"""
         QTimer.singleShot(0, self, self._prune_deleted)
 
     def _prune_deleted(self) -> None:
@@ -788,12 +789,13 @@ class Carousel(_CarouselControls, _CarouselInput, _CarouselMotion, QWidget):
         super().leaveEvent(event)
 
     def showEvent(self, event) -> None:
-        """显示时检查自动播放。
+        """显示时监听页面事件并检查自动播放。
 
         Args:
             event: Qt 显示事件。
         """
         super().showEvent(event)
+        self._watch_page_events(True)
         self._schedule_glass()
         self._sync_autoplay()
 
@@ -804,6 +806,7 @@ class Carousel(_CarouselControls, _CarouselInput, _CarouselMotion, QWidget):
             event: Qt 隐藏事件。
         """
         self._timer.stop()
+        self._watch_page_events(False)
         self._hovered = False
         self._sync_hover_controls(instant=True)
         self._glass_timer.stop()

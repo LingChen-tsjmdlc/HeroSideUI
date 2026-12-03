@@ -108,3 +108,19 @@ def test_disable_stops_and_restores_active_press(host):
     assert effect.scale_value < 1
     effect.reset()
     assert effect.scale_value == 1
+
+
+def test_fading_and_pressing_share_the_widget_effect(host):
+    """按压恢复尺寸后，淡入淡出仍由同一个图形效果继续控制。"""
+    press = PressScaleEffect(host)
+    effect = host.graphicsEffect()
+    effect.setOpacity(0.4)
+    press.press()
+    press._anim.setCurrentTime(40)
+    assert press.scale_value < 1
+    press.reset()
+    assert host.graphicsEffect() is effect
+    assert effect.opacity() == 0.4
+    assert effect.isEnabled()
+    effect.setOpacity(1.0)
+    assert not effect.isEnabled()

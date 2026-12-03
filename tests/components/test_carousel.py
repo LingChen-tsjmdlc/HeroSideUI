@@ -52,6 +52,24 @@ class TestSlides:
         assert carousel.current_index() == 1
         assert changed == [0, 1, 0, 1]
         assert finished == [1, 0, 1]
+        assert not carousel._next.graphicsEffect().isEnabled()
+
+    def test_page_filters_follow_host_visibility(self, qtbot):
+        """隐藏时移除页面的事件过滤器，再显示后恢复拖动。"""
+        page = QWidget()
+        carousel = Carousel([page, QWidget()], disable_animation=True)
+        host = _show(qtbot, carousel)
+        host.hide()
+        child = QWidget(page)
+        child.setGeometry(10, 10, 180, 100)
+        child.show()
+        host.show()
+        flush(qtbot)
+        start = QPoint(150, 50)
+        _pointer(child, QEvent.Type.MouseButtonPress, start)
+        _pointer(child, QEvent.Type.MouseMove, start - QPoint(135, 0))
+        _pointer(child, QEvent.Type.MouseButtonRelease, start - QPoint(135, 0))
+        assert carousel.current_index() == 1
 
     def test_mutations_preserve_selected_page_and_return_detached_widget(self, qtbot):
         """验证增删页面保留选中项并交还取出的页面。"""
@@ -141,6 +159,7 @@ class TestOverlays:
         _hover(carousel, True)
         motion = carousel._arrows_motion
         assert motion.duration() == 300
+        assert carousel._next.graphicsEffect() is carousel._next._press_scale._effect
         motion.setCurrentTime(150)
         opacity = carousel._previous.graphicsEffect().opacity()
         assert 0 < opacity < 1

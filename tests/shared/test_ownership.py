@@ -429,6 +429,28 @@ print(window() == host_window)
 # ============================================================
 # libpng 过滤器的资源所有权
 # ============================================================
+def test_libpng_filter_does_not_replace_a_capture_file():
+    """stderr 被测试运行器替换时，保留原有文件描述符及寻址能力。"""
+    out = _run(
+        """
+        from contextlib import redirect_stderr
+        from tempfile import TemporaryFile
+        from hero_side_ui.core import _libpng_filter as f
+
+        with TemporaryFile(mode="w+", encoding="utf-8") as capture, redirect_stderr(capture):
+            f.install()
+            try:
+                assert f._active is None
+                print("captured", file=capture)
+                capture.seek(0)
+                print(capture.read().strip())
+            finally:
+                f.uninstall()
+        """
+    )
+    assert out == "captured"
+
+
 def test_libpng_filter_does_not_leak_descriptors_across_cycles():
     out = _run(
         """

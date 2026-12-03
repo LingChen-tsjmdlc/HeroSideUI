@@ -113,12 +113,26 @@ def test_demo_loads_catalog_then_opens_interactive_gallery(demo_module, qapp, qt
     from splash_screen import _catalog
     from splash_screen._gallery import ComponentGallery
 
-    from hero_side_ui import Button, Card
+    from hero_side_ui import Button, Card, SplashScreen
 
     calls = []
+    entrances = []
     open_calls = []
     gui_thread = threading.get_ident()
     read_catalog = _catalog.read_catalog
+    show_splash = SplashScreen.show
+
+    def observe_first_frame(splash):
+        """覆盖显示请求返回前就已收到首帧的情况。
+
+        Args:
+            splash: 即将显示的启动画面。
+        """
+        splash.first_frame_ready.connect(lambda: calls.append(("first", threading.get_ident())))
+        splash.entrance_finished.connect(lambda: entrances.append(True))
+        splash.failed.connect(failures.append)
+        with qtbot.waitSignal(splash.first_frame_ready, timeout=5000):
+            show_splash(splash)
 
     def record_read(path):
         """记录读取目录的线程，并执行实际文件读取。
@@ -153,14 +167,13 @@ def test_demo_loads_catalog_then_opens_interactive_gallery(demo_module, qapp, qt
         SimpleNamespace(startDetached=open_demo),
     )
     clock = [0.0]
+    failures = []
+    monkeypatch.setattr(SplashScreen, "show", observe_first_frame)
     controller = demo_module["LaunchDemo"]
     monkeypatch.setitem(controller.start.__globals__, "perf_counter", lambda: clock[0])
     demo = controller(qapp, animate=False)
     demo.start()
     splash = demo._splash
-    failures = []
-    splash.failed.connect(failures.append)
-    splash.first_frame_ready.connect(lambda: calls.append(("first", threading.get_ident())))
     qtbot.waitUntil(lambda: demo._window is not None or bool(failures), timeout=8000)
     assert not failures
 
@@ -204,10 +217,10 @@ def test_demo_loads_catalog_then_opens_interactive_gallery(demo_module, qapp, qt
         for button in gallery.tabs.panel_at(2).findChildren(Button)
         if button.text() == "模拟启动失败"
     )
+    calls.clear()
     failure.click()
     replay = demo._splash
-    with qtbot.waitSignal(replay.entrance_finished, timeout=5000):
-        pass
+    qtbot.waitUntil(lambda: len(entrances) == 2, timeout=5000)
     with qtbot.waitSignal(replay.failed, timeout=5000):
         clock[0] = 10.0
     back = next(button for button in replay.findChildren(Button) if button.text() == "返回展厅")
@@ -217,23 +230,35 @@ def test_demo_loads_catalog_then_opens_interactive_gallery(demo_module, qapp, qt
     assert window.isVisible()
     assert gallery.tabs.current_key() == "startup"
     assert gallery.search.text() == "button"
-    assert len(calls) == 2
+    assert calls == [("first", gui_thread)]
 
 
 def test_demo_reports_a_missing_catalog(demo_module, qapp, qtbot, monkeypatch, tmp_path):
     """真实的索引读取失败显示原因，并提供关闭启动画面的按钮。"""
-    from hero_side_ui import Button
+    from hero_side_ui import Button, SplashScreen
 
     controller = demo_module["LaunchDemo"]
     monkeypatch.setitem(controller.start.__globals__, "_CATALOG", tmp_path / "missing.json")
     quit_calls = []
+    errors = []
+    show_splash = SplashScreen.show
+
+    def observe_error(splash):
+        """在显示前记录后台加载可能立即报告的错误。
+
+        Args:
+            splash: 即将显示的启动画面。
+        """
+        splash.failed.connect(errors.append)
+        show_splash(splash)
+
+    monkeypatch.setattr(SplashScreen, "show", observe_error)
     monkeypatch.setattr(qapp, "quit", lambda: quit_calls.append(True))
     demo = controller(qapp, animate=False)
     demo.start()
     splash = demo._splash
-    with qtbot.waitSignal(splash.failed, timeout=5000) as failed:
-        pass
-    assert "missing.json" in failed.args[0]
+    qtbot.waitUntil(lambda: bool(errors), timeout=5000)
+    assert "missing.json" in errors[0]
     assert demo._window is None
     close = next(button for button in splash.findChildren(Button) if button.text() == "关闭示例")
     with qtbot.waitSignal(splash.closed, timeout=5000):

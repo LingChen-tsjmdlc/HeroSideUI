@@ -37,6 +37,20 @@ class _Drag:
 class _CarouselInput:
     """在手势成立后接管事件，保留页面内控件的点击和输入。"""
 
+    def _watch_page_events(self, watch: bool) -> None:
+        """在轮播显示期间监听视口与页面，隐藏时停止监听。
+
+        Args:
+            watch: 为 True 时安装监听，为 False 时移除。
+        """
+        if watch:
+            self._viewport.installEventFilter(self)
+        else:
+            self._viewport.removeEventFilter(self)
+        for page in self._slides:
+            if isValid(page):
+                self._watch_drag_widgets(page, watch=watch)
+
     def _watch_drag_widgets(self, root: QWidget, *, watch: bool = True) -> None:
         """为视口子树监听拖动和页面重绘。
 
@@ -83,7 +97,7 @@ class _CarouselInput:
             事件由轮播接管时返回 True。
         """
         kind = event.type()
-        if kind == QEvent.Type.ChildPolished:
+        if kind == QEvent.Type.ChildPolished and watched is not self._viewport:
             child = event.child()
             if isinstance(child, QWidget) and self._viewport.isAncestorOf(child):
                 self._watch_drag_widgets(child)

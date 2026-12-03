@@ -133,6 +133,20 @@ class StartupContent(QWidget):
             )
             self._place_children()
         self.set_custom(self._custom, self._ready)
+        if self._title or self._subtitle or show_status or show_progress:
+            from ...core import FontProvider
+
+            provider = FontProvider.instance()
+            if not provider.is_registered(self):
+                provider.register(self)
+                self._apply_font()
+
+    def _apply_font(self) -> None:
+        """首帧之后同步全局字体，供品牌文字和进度说明绘制。"""
+        from ...core import make_qfont
+
+        self.setFont(make_qfont(style_name=False))
+        self.update()
 
     def set_state(self, text: str, value: float | None) -> None:
         """同步内置状态行与进度值。

@@ -48,8 +48,9 @@ def _type_checking_names(path: Path) -> set[str]:
 def test_export_tables_match_public_names():
     assert set(components._EXPORTS) == set(components.__all__)
     assert _type_checking_names(ROOT / "components" / "__init__.py") == set(components.__all__)
-    assert set(hero_side_ui.__all__) == set(components.__all__) | CORE_NAMES
-    assert _type_checking_names(ROOT / "__init__.py") == set(components.__all__)
+    expected = set(components.__all__) | CORE_NAMES
+    assert set(hero_side_ui.__all__) == expected
+    assert _type_checking_names(ROOT / "__init__.py") == expected
 
 
 @pytest.mark.parametrize("package", [hero_side_ui, components])

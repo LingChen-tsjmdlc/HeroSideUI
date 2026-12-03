@@ -36,6 +36,13 @@ class _PageCounter(Text):
         self._elapsed = 0.0
         self._slots = 1
 
+    def _apply_font(self) -> None:
+        """沿用 Text 的字体注册，字形宽度变化时重新定位指示器。"""
+        previous = self.font()
+        super()._apply_font()
+        if self.font() != previous:
+            self.extent_changed.emit()
+
     def set_pages(self, page: int, total: int, *, animate: bool, direction: int = 0) -> None:
         """更新页码，快速切页时只保留最新目标。
 

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from PySide6.QtCore import QEasingCurve, QPoint, QSize, Qt, QTimer
 from PySide6.QtGui import QIcon, QPainter, QPixmap
-from PySide6.QtWidgets import QGraphicsOpacityEffect
 
 from ...animation import tween_value
 from ...core import ThemeProvider
@@ -94,7 +93,9 @@ class _CarouselControls(_CarouselGlass):
         )
         button.set_icon_only_side(_BUTTON_SIDE)
         button.set_icon_size(icon_size)
-        button.setGraphicsEffect(QGraphicsOpacityEffect(button, opacity=0))
+        if not self._disable_animation:
+            # QWidget 只能拥有一个图形效果，复用 Button 的按压效果。
+            button.graphicsEffect().setOpacity(0.0)
         button.hide()
         return button
 
@@ -250,9 +251,14 @@ class _CarouselControls(_CarouselGlass):
             available: 控件是否启用。
             instant: 是否立即应用最终可见性。
         """
+        target = available and self._hovered
+        if self._disable_animation:
+            for button in buttons:
+                button.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, not target)
+                button.setVisible(target)
+            return
         first = buttons[0]
         opacity = first.graphicsEffect().opacity()
-        target = available and self._hovered
         anim = getattr(self, channel)
         if anim is None and ((not target and first.isHidden()) or (target and opacity == 1.0)):
             return
@@ -286,7 +292,7 @@ class _CarouselControls(_CarouselGlass):
             step,
             duration=300,
             easing=QEasingCurve.Type.InOutCubic,
-            animated=available and not instant and not self._disable_animation and self.isVisible(),
+            animated=available and not instant and self.isVisible(),
             on_finished=finish,
         )
 

@@ -7,6 +7,7 @@ from hero_side_ui import (
     Breadcrumbs,
     Button,
     Calendar,
+    Carousel,
     Checkbox,
     DateInput,
     Divider,
@@ -17,6 +18,7 @@ from hero_side_ui import (
     Pagination,
     Radio,
     Slider,
+    SplashScreen,
     Switch,
     TabItem,
     Textarea,
@@ -132,6 +134,41 @@ def test_code_fonts_are_independent_of_the_global_family(qtbot):
     before = w._code_label.font().family()
     FontProvider.instance().set_family(CHANGED)
     assert w._code_label.font().family() == before
+
+
+def test_carousel_counter_remeasures_its_indicator_after_font_change(qtbot):
+    """轮播页码继承 Text 的全局字体，并在字体变化后更新指示器。"""
+    from PySide6.QtWidgets import QWidget
+
+    carousel = Carousel([QWidget(), QWidget()], indicator="counter", disable_animation=True)
+    qtbot.addWidget(carousel)
+    carousel.resize(400, 280)
+    carousel.show()
+    counter = carousel._counter
+    provider = FontProvider.instance()
+    assert provider.is_registered(counter)
+    with qtbot.waitSignal(counter.extent_changed):
+        provider.set_family(CHANGED)
+    assert counter.font().family() == CHANGED
+    assert carousel._indicator_surface.width() == counter.sizeHint().width() + 20
+
+
+def test_splash_registers_brand_font_after_first_frame(qtbot):
+    """启动画面首帧后才登记绘制品牌文字的字体更新。"""
+    provider = FontProvider.instance()
+    splash = SplashScreen(title="HeroSideUI", subtitle="启动示例")
+    qtbot.addWidget(splash)
+    contents = splash._startup
+    at_first_frame = []
+    splash.first_frame_ready.connect(
+        lambda: at_first_frame.append(provider.is_registered(contents))
+    )
+    with qtbot.waitSignal(splash.entrance_finished, timeout=3000):
+        splash.show()
+    assert at_first_frame == [False]
+    assert provider.is_registered(contents)
+    provider.set_family(CHANGED)
+    assert contents.font().family() == CHANGED
 
 
 # ============================================================

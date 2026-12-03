@@ -72,6 +72,12 @@ uvx ruff format hero_side_ui/ examples/ tests/
 
 提交时 pre-commit 会自动运行 Ruff、检查单文件行数（不超过 1000 行）等。CI 在 GitHub 上运行同样的检查，外加完整测试。
 
+新增组件、调整公开导出或引用共享层时，可先跑下面的架构断言。组件和示例测试使用 pytest 默认的文件描述符捕获，与 CI 一致。涉及窗口暴露、事件顺序和销毁的改动，在 macOS 原生 Qt 环境用 CI 的 Python 版本验证对应测试文件。
+
+```bash
+uv run --locked python -m pytest -q tests/shared/test_import_boundaries.py tests/shared/test_layer_boundaries.py tests/shared/test_lazy_exports.py tests/shared/test_font_contract.py::test_every_component_that_sets_a_font_registers_for_font_changes tests/animation/test_architecture.py
+```
+
 视觉效果和动画靠 `examples/` 下的示例人工确认，改动涉及外观时，请自己跑一下对应的示例。
 
 ## 项目结构

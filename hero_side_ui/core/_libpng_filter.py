@@ -78,10 +78,12 @@ def install() -> None:
     global _active
     if _active is not None:
         return
-    # 没有真实 stderr fd（部分 IDE / 嵌入解释器场景）→ 直接 bail
+    # 原生 libpng 写入 fd 2。测试捕获或宿主替换的流由其自身管理。
     try:
         target_fd = sys.stderr.fileno()
     except (AttributeError, OSError, ValueError):
+        return
+    if target_fd != 2:
         return
 
     opened: list[int] = []
