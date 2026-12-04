@@ -329,16 +329,20 @@ def test_enabled_entrance_settles_before_progress_is_created(qtbot):
 
 
 @pytest.mark.parametrize(
-    ("options", "duration"),
+    ("options", "duration", "ready_in_show"),
     [
-        ({}, 600),
-        ({"transition_duration": 250}, 250),
-        ({"disable_animation": True}, None),
-        ({"transition": "none"}, None),
+        pytest.param({}, 600, True, id="preview-ready-during-show"),
+        pytest.param({"transition_duration": 250}, 250, False, id="native-preview-notification"),
+        pytest.param({"disable_animation": True}, None, False, id="animation-disabled"),
+        pytest.param({"transition": "none"}, None, False, id="direct-handoff"),
     ],
 )
-def test_finish_uses_configured_geometry_and_emits_once(qtbot, monkeypatch, options, duration):
+def test_finish_uses_configured_geometry_and_emits_once(
+    qtbot, monkeypatch, options, duration, ready_in_show
+):
     """扩张跟随主窗口最终尺寸，关闭动画时直接交接。"""
+    from hero_side_ui.components.splash_screen._transition import Expansion
+
     splash = SplashScreen(
         transition_scale=0.84,
         blur_radius=4,
@@ -352,6 +356,8 @@ def test_finish_uses_configured_geometry_and_emits_once(qtbot, monkeypatch, opti
     events = []
     native_calls = []
     frameless_windows = []
+    start_expansion = splash._start_expansion
+    show_expansion = Expansion.show
 
     def suspend(widget):
         """记录系统显窗动画何时暂停与恢复。
@@ -366,10 +372,38 @@ def test_finish_uses_configured_geometry_and_emits_once(qtbot, monkeypatch, opti
         native_calls.append(("suspend", role, widget.isVisible()))
         return lambda: native_calls.append(("resume", role, widget.isVisible()))
 
+    def record_cover_show(cover):
+        """在转场窗口进入显示事件时记录源画面状态。
+
+        Args:
+            cover: 刚进入显示事件的转场窗口。
+        """
+        frameless_windows.append(
+            (cover, splash.geometry(), splash.windowOpacity(), splash._startup.isVisible())
+        )
+
+    def show_with_ready_frame(cover):
+        """让首帧信号在显示请求返回前到达，复现 Cocoa 的顺序。
+
+        Args:
+            cover: 准备显示的转场窗口。
+        """
+        with qtbot.waitSignal(cover.first_frame_ready, timeout=3000):
+            show_expansion(cover)
+
+    def start_paused():
+        """停在扩张起点，让测试逐帧控制动画。"""
+        start_expansion()
+        if splash._transition_animation is not None:
+            splash._transition_animation.pause()
+
+    if ready_in_show:
+        monkeypatch.setattr(Expansion, "show", show_with_ready_frame)
+    monkeypatch.setattr(splash, "_start_expansion", start_paused)
     monkeypatch.setattr(native_frame, "suspend_native_window_transitions", suspend)
     monkeypatch.setattr(
         "hero_side_ui.components.splash_screen._transition.suppress_native_frame",
-        frameless_windows.append,
+        record_cover_show,
     )
     splash.handoff_started.connect(lambda widget: events.append(("handoff", widget.isVisible())))
     splash.closed.connect(lambda reason: events.append(("closed", reason)))
@@ -385,12 +419,12 @@ def test_finish_uses_configured_geometry_and_emits_once(qtbot, monkeypatch, opti
             assert splash.geometry() == start
             cover = splash._expansion
             assert cover is not None
-            assert frameless_windows == [cover]
-            assert splash.windowOpacity() == 1.0
-            assert splash._startup.isVisible()
+            assert frameless_windows == [(cover, start, 1.0, True)]
             qtbot.waitUntil(lambda: splash._transition_animation is not None)
             animation = splash._transition_animation
             assert animation.duration() == duration
+            assert cover.isVisible() and not splash.isVisible()
+            assert not splash._handoff_timer.isActive()
             surface = start.united(expected)
             assert cover.geometry() == surface
             for frame_time in (75, 100, 150):
@@ -399,6 +433,8 @@ def test_finish_uses_configured_geometry_and_emits_once(qtbot, monkeypatch, opti
                 assert splash.geometry() == start
                 assert cover.geometry() == surface
             assert not main.isVisible()
+            animation.resume()
+            animation.setCurrentTime(duration)
     assert closed.args == ["finished"]
     assert events == [("handoff", True), ("closed", "finished")]
     assert not splash.isVisible()

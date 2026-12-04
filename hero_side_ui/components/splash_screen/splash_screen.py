@@ -614,9 +614,10 @@ class SplashScreen(QWidget):
         expansion.first_frame_ready.connect(self._start_expansion)
         # 临时窗口的生命周期仅覆盖本次交接，关闭前一直抑制系统显隐过渡。
         suspend_native_window_transitions(expansion)
-        expansion.show()
+        # Cocoa 可能在 show() 返回前通知首帧，计时器须提前启动供回调停止。
         self._handoff_clock.start()
         self._handoff_timer.start()
+        expansion.show()
 
     def _start_expansion(self) -> None:
         """转场窗口画出同一帧后移交可见画面。"""
