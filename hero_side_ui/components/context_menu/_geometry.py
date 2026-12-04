@@ -38,6 +38,33 @@ def root_rect(pos: QPoint, size: QSize, area: QRect) -> QRect:
     return clamp(chosen, area)
 
 
+def anchored_rect(anchor: QRect, size: QSize, area: QRect, side: str, *, centered=False, gap=0):
+    """将菜单放在矩形上方或下方，优先避开锚矩形。
+
+    Args:
+        anchor: 全局选区或父菜单项矩形。
+        size: 菜单主体尺寸。
+        area: 可用区域。
+        side: 首选方向，up 或 down。
+        centered: 是否对齐锚矩形的水平中心。
+        gap: 锚与菜单之间保留的像素。
+
+    Returns:
+        钳制后的主体矩形与实际展开方向。
+    """
+    width, height = size.width(), size.height()
+    x = anchor.x() + (anchor.width() - width) // 2 if centered else anchor.x()
+    # 水平避让与上下位置独立，避免靠右时误判本可容纳的方向。
+    x = max(area.left(), min(x, area.right() - width + 1))
+    above = QRect(x, anchor.top() - height - gap, width, height)
+    below = QRect(x, anchor.bottom() + 1 + gap, width, height)
+    candidates = [(above, "up"), (below, "down")]
+    if side == "down":
+        candidates.reverse()
+    rect, actual = min(candidates, key=lambda pair: overflow(pair[0], area))
+    return clamp(rect, area), actual
+
+
 def child_rect(row: QRect, size: QSize, area: QRect, side: str) -> tuple[QRect, str]:
     """沿继承方向定位子菜单，并在越界时折返。
 

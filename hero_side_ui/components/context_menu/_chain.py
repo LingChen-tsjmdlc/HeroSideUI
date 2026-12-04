@@ -21,11 +21,13 @@ from ...core import ContextMenuProvider
 from ...core._lifecycle import register_release
 from ...themes import LISTBOX_SIZES
 from ._data import live
-from ._geometry import child_rect, root_rect
+from ._geometry import anchored_rect, child_rect, root_rect
+from ._navigation import MenuNavigation
+from ._selection_trigger import SelectionTrigger
 from ._window import MenuWindow, menu_size
 
 
-class MenuChain(QObject):
+class MenuChain(MenuNavigation, QObject):
     """维护一个控制器的菜单层级与会话资源。"""
 
     _active = None
@@ -50,12 +52,16 @@ class MenuChain(QObject):
         self._scroll_bars = []
         self._forwarding_wheel = False
         self.pos = QPoint()
+        self.anchor = None
+        self.anchor_side = "up"
+        self.passive = False
         self.area = QRect()
         self.side = "right"
         self._opening = self._filter_installed = self._disposed = False
         self._generation = 0
         self._pending = None
         self._keyboard_generation = None
+        self.selection = SelectionTrigger(self)
         self._hover_timer = QTimer(self)
         self._hover_timer.setSingleShot(True)
         self._hover_timer.setInterval(200)
@@ -120,9 +126,22 @@ class MenuChain(QObject):
                 chain._target_destroyed(identity)
 
         self.targets[identity] = (weakref.ref(widget), destroyed)
-        ContextMenuProvider._claim(widget, self)
+        if self.owner()._trigger_on_context_menu:
+            ContextMenuProvider._claim(widget, self)
         widget.destroyed.connect(destroyed)
         self._watch_targets()
+
+    def claim_targets(self, enabled):
+        """同步已挂接控件的显式右键接管权。
+
+        Args:
+            enabled: 是否让当前菜单优先于默认文本菜单。
+        """
+        claim = ContextMenuProvider._claim if enabled else ContextMenuProvider._unclaim
+        for record in self.targets.values():
+            widget = live(record[0])
+            if widget is not None:
+                claim(widget, self)
 
     def detach(self, widget):
         """撤销指定控件的触发挂接。
@@ -214,16 +233,19 @@ class MenuChain(QObject):
                     return origin.mapToGlobal(rect.bottomLeft())
         return target.mapToGlobal(target.rect().center())
 
-    def popup(self, pos, source):
+    def popup(self, pos, source, *, anchor=None, anchor_side="up"):
         """建立新会话并显示已定位的根菜单。
 
         Args:
             pos: 弹出点的全局坐标。
             source: 本次借用的触发控件，允许为 None。
+            anchor: 可选的全局锚矩形。
+            anchor_side: 矩形锚的首选方向，up 或 down。
         """
         owner = self.owner()
         if owner is None or owner._is_disabled:
             return
+        self.selection.cancel_pending()
         MenuChain._serial += 1
         serial = MenuChain._serial
         focus, active_window = QApplication.focusWidget(), QApplication.activeWindow()
@@ -239,6 +261,9 @@ class MenuChain(QObject):
         generation = self._generation
         MenuChain._active = weakref.ref(self)
         self.pos = QPoint(pos)
+        self.anchor = QRect(anchor) if anchor is not None else None
+        self.anchor_side = anchor_side
+        self.passive = self.anchor is not None or owner._orientation == "horizontal"
         self.source_ref = weakref.ref(source) if source is not None else None
         if source is not None:
             chain_ref = weakref.ref(self)
@@ -265,10 +290,8 @@ class MenuChain(QObject):
             return
         self._opening = False
         root = self.root()
-        root.configure(owner)
-        margin = root.layout().contentsMargins().left()
-        self.area = popup_area_at(self.pos, live(self.host_ref), self.source(), (margin,) * 4)
-        root.place(root_rect(self.pos, root.measured_size(owner, self.area), self.area))
+        root.set_passive(self.passive)
+        self._place_root(root, owner)
         host = live(self.host_ref)
         self._bind_host(root, host)
         if host is not None:
@@ -282,7 +305,7 @@ class MenuChain(QObject):
         root.scroll.horizontalScrollBar().setValue(0)
         root.present()
         items = root.view.enabled_items()
-        root.view.set_focus_item(items[0] if items else None, keyboard=True)
+        root.view.set_focus_item(items[0] if items and not self.passive else None, keyboard=True)
         self.refresh_arrows()
         owner.opened.emit()
 
@@ -313,6 +336,7 @@ class MenuChain(QObject):
         """
         if self._disposed or not isValid(self):
             return
+        self.selection.stop()
         self.stack = [window for window in self.stack if isValid(window)]
         self._generation += 1
         generation = self._generation
@@ -329,6 +353,7 @@ class MenuChain(QObject):
         if live(MenuChain._active) is self:
             MenuChain._active = None
         self.source_ref = self.focus_ref = self.host_ref = None
+        self.anchor = None
         for overlay in overlays:
             if isValid(overlay):
                 overlay.close()
@@ -605,13 +630,38 @@ class MenuChain(QObject):
         if opened is not None:
             return opened._body_global(), opened.side
         parent = self.window_for(item)
-        side = parent.side if parent is not None and parent.side is not None else self.side
         row = (
             parent.row_rect(item)
             if parent is not None
             else QRect(item.mapToGlobal(QPoint()), item.size())
         )
-        return child_rect(row, self._child_size(item), self.area, side)
+        return self._position_child(parent, row, self._child_size(item))
+
+    def _lateral_side(self, window):
+        """获取向下一级延续的水平展开方向。
+
+        Args:
+            window: 父菜单窗口，允许为 None。
+
+        Returns:
+            left 或 right。
+        """
+        return window.side if window is not None and window.side in ("left", "right") else self.side
+
+    def _position_child(self, parent, row, size):
+        """按父层布局计算子菜单位置。
+
+        Args:
+            parent: 父菜单窗口。
+            row: 父项可见区域的全局矩形。
+            size: 子菜单主体尺寸。
+
+        Returns:
+            子菜单主体与展开方向。
+        """
+        if parent is not None and parent.view.horizontal:
+            return anchored_rect(row, size, self.area, "down")
+        return child_rect(row, size, self.area, self._lateral_side(parent))
 
     def refresh_arrows(self):
         """按各层实际展开方向更新子菜单箭头。"""
@@ -641,6 +691,7 @@ class MenuChain(QObject):
             if item not in self.windows:
                 self.windows[item] = MenuWindow(self, item.children(), item)
             child = self.windows[item]
+            child.set_passive(self.passive)
             child.configure(self.owner())
             rect, child.side = self.child_placement(item)
             child.place(rect)
@@ -722,72 +773,38 @@ class MenuChain(QObject):
         owner = self.owner()
         root = self.stack[0]
         key = root.view.focus_key
-        root.configure(owner)
-        margin = root.layout().contentsMargins().left()
-        self.area = popup_area_at(self.pos, live(self.host_ref), self.source(), (margin,) * 4)
-        root.place(root_rect(self.pos, root.measured_size(owner, self.area), self.area))
+        self._place_root(root, owner)
         items = root.view.enabled_items()
-        item = next((it for it in items if it.key() == key), items[0] if items else None)
+        fallback = items[0] if items and not self.passive else None
+        item = next((it for it in items if it.key() == key), fallback)
         root.view.set_focus_item(item, ensure=False)
         for parent, window in pairwise(self.stack):
             window.configure(owner)
             row = parent.row_rect(window.parent_item)
-            side = parent.side if parent.side is not None else self.side
-            rect, window.side = child_rect(
-                row, window.measured_size(owner, self.area), self.area, side
+            rect, window.side = self._position_child(
+                parent, row, window.measured_size(owner, self.area)
             )
             window.place(rect)
         self.refresh_arrows()
 
-    def handle_key(self, window, event):
-        """处理菜单导航、激活与逐层关闭按键。
+    def _place_root(self, root, owner):
+        """根据本次会话的锚点或矩形定位根层。
 
         Args:
-            window: 接收事件的菜单窗口。
-            event: Qt 键盘事件。
-
-        Returns:
-            是否已处理并接受事件。
+            root: 根菜单窗口。
+            owner: 提供尺寸和主题配置的控制器。
         """
-        if window not in self.stack:
-            return False
-        key = event.key()
-        self.cancel_pending()
-        if key == Qt.Key.Key_Escape:
-            self.close_last()
-        elif key in (Qt.Key.Key_Tab, Qt.Key.Key_Backtab):
-            window.view.tab(
-                key != Qt.Key.Key_Backtab
-                and not event.modifiers() & Qt.KeyboardModifier.ShiftModifier
+        root.configure(owner)
+        margin = root.layout().contentsMargins().left()
+        self.area = popup_area_at(self.pos, live(self.host_ref), self.source(), (margin,) * 4)
+        size = root.measured_size(owner, self.area)
+        if self.anchor is not None:
+            rect, _ = anchored_rect(
+                self.anchor, size, self.area, self.anchor_side, centered=True, gap=6
             )
-        elif QApplication.focusWidget() not in (window.view, window):
-            return False
-        elif key in (Qt.Key.Key_Up, Qt.Key.Key_Down):
-            self.cancel_pending()
-            window.view.move_focus(1 if key == Qt.Key.Key_Down else -1)
-        elif key in (Qt.Key.Key_Home, Qt.Key.Key_End):
-            items = window.view.enabled_items()
-            if items:
-                window.view.set_focus_item(
-                    items[0] if key == Qt.Key.Key_Home else items[-1], keyboard=True
-                )
-        elif key in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
-            item = window.view.focus_item()
-            if item is not None:
-                self.owner()._activate(item.key())
-        elif key in (Qt.Key.Key_Left, Qt.Key.Key_Right):
-            item = window.view.focus_item()
-            direction = "right" if key == Qt.Key.Key_Right else "left"
-            if item is not None and item.children() and self.child_placement(item)[1] == direction:
-                self.open_child(item)
-            elif window.side is not None and direction != window.side:
-                while self.stack and self.stack[-1] is not window:
-                    self.close_last()
-                self.close_last()
         else:
-            return False
-        event.accept()
-        return True
+            rect = root_rect(self.pos, size, self.area)
+        root.place(rect)
 
     def _check_activation(self):
         # 在激活状态更新后判断是否结束菜单会话。
@@ -810,6 +827,7 @@ class MenuChain(QObject):
             QEvent.Type.ContextMenu,
             QEvent.Type.KeyPress,
             QEvent.Type.MouseButtonPress,
+            QEvent.Type.MouseButtonRelease,
             QEvent.Type.ChildAdded,
             QEvent.Type.Move,
             QEvent.Type.Resize,
@@ -828,10 +846,16 @@ class MenuChain(QObject):
             return False
         if not isinstance(obj, QWidget):
             return False
+        if kind in (
+            QEvent.Type.MouseButtonPress,
+            QEvent.Type.MouseButtonRelease,
+            QEvent.Type.KeyPress,
+        ):
+            self.selection.observe(obj, event)
         if kind in (QEvent.Type.ContextMenu, QEvent.Type.KeyPress):
             target = self._target_for(obj)
             owner = self.owner()
-            if target is not None and owner is not None:
+            if target is not None and owner is not None and owner._trigger_on_context_menu:
                 keyboard = kind == QEvent.Type.KeyPress and (
                     event.key() == Qt.Key.Key_Menu
                     or (
@@ -856,6 +880,10 @@ class MenuChain(QObject):
                     self.popup(pos, target)
                     if keyboard:
                         self._keyboard_generation = self._generation
+                        if self.passive and self.stack:
+                            view = self.stack[0].view
+                            items = view.enabled_items()
+                            view.set_focus_item(items[0] if items else None)
                     event.accept()
                     return True
         if kind == QEvent.Type.ChildAdded and id(obj) in self.watched:
@@ -869,6 +897,15 @@ class MenuChain(QObject):
                 (active if active in overlays else overlays[-1]).close()
                 event.accept()
                 return True
+            if self.passive:
+                return self.handle_key(self.stack[-1], event)
+        if (
+            self.passive
+            and kind == QEvent.Type.KeyPress
+            and self._keyboard_generation == self._generation
+            and event.modifiers() == Qt.KeyboardModifier.NoModifier
+        ):
+            return self.handle_key(self.stack[-1], event)
         if kind == QEvent.Type.Wheel and not self._forwarding_wheel:
             pos = event.globalPosition().toPoint()
             for window in reversed(self.stack):
@@ -877,6 +914,8 @@ class MenuChain(QObject):
                         if row.isVisible() and row.rect().contains(row.mapFromGlobal(pos)):
                             if row.scroll_wheel(event, obj):
                                 self.scrolled(window)
+                                return True
+                            if not row.control_handles_wheel(obj) and window.scroll_row(event):
                                 return True
                             viewport = window.scroll.viewport()
                             if obj is not viewport and not row.control_handles_wheel(obj):
@@ -898,6 +937,10 @@ class MenuChain(QObject):
                                 event.setAccepted(forwarded.isAccepted())
                                 return True
                             break
+                    else:
+                        # 工具条的内边距和菜单项之间也响应横向滚动。
+                        if window.scroll_row(event):
+                            return True
                     break
         if kind in (QEvent.Type.Wheel, QEvent.Type.Scroll) and not self.belongs(obj):
             self._external_scroll()

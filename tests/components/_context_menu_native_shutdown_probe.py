@@ -65,9 +65,16 @@ def main():
         def native_close():
             """按场景保留活动菜单并发送原生关闭消息。"""
             if mode == "active":
-                selected = window.menus[4]
+                selected = next(menu for menu in window.menus if menu.item_by_key("rulers"))
                 selected.popup(window.mapToGlobal(QPoint(350, 200)), source=window)
                 selected._activate("rulers")
+                assert selected.is_open()
+            elif mode == "active-horizontal":
+                selected = next(menu for menu in window.menus if menu.item_by_key("text-color"))
+                selected.popup(window.mapToGlobal(QPoint(350, 200)), source=window)
+                for key in ("text-color", "color-families"):
+                    selected._chain.open_child(selected.item_by_key(key), keyboard=False)
+                assert len(selected._chain.stack) == 3
             # 发送原生关闭消息，覆盖标题栏关闭窗口的路径。
             print(f"native-close-requested:{mode}", flush=True)
             assert post_message(int(window.winId()), 0x0010, 0, 0)

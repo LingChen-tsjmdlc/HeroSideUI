@@ -123,6 +123,7 @@ def prepare_entries(values, *, menu=None, container=None, reserved_keys=()):
             allowed = {
                 "key",
                 "icon",
+                "icon_only",
                 "start_widget",
                 "content",
                 "end_widget",
@@ -137,10 +138,11 @@ def prepare_entries(values, *, menu=None, container=None, reserved_keys=()):
             if value.keys() - allowed:
                 raise TypeError(f"unknown menu item fields: {sorted(value.keys() - allowed)}")
             validate_regions(
+                icon_only=bool(value.get("icon_only", False)),
                 **{
                     name: value.get(name)
                     for name in ("icon", "start_widget", "content", "end_widget", "shortcut")
-                }
+                },
             )
             key = value.get("key")
             if key is None:

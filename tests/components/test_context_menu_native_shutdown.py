@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 
-@pytest.mark.parametrize("mode", ("cached", "active"))
+@pytest.mark.parametrize("mode", ("cached", "active", "active-horizontal"))
 def test_actual_demo_native_close_without_external_window_destruction(qapp, tmp_path, mode):
     """验证真实示例原生关闭时不产生外部窗口销毁警告。"""
     if sys.platform != "win32" or qapp.platformName() != "windows":

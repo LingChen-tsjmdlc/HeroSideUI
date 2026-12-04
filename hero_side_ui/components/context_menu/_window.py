@@ -16,13 +16,14 @@ from ..scroll_shadow import ScrollShadow
 from ._view import MenuView
 
 
-def menu_size(owner, content, area):
+def menu_size(owner, content, area, *, horizontal=False):
     """合并菜单内容尺寸与本次会话的宽高限制。
 
     Args:
         owner: 提供菜单配置的控制器。
         content: 菜单内容的自然尺寸。
         area: 本次会话的可用区域。
+        horizontal: 是否按紧凑横排尺寸计算。
 
     Returns:
         应用最小宽度、最大宽度与最大高度后的主体尺寸。
@@ -30,7 +31,8 @@ def menu_size(owner, content, area):
     cap = area.width()
     if owner._max_width is not None:
         cap = min(cap, max(1, int(owner._max_width)))
-    width = max(1, min(cap, max(content.width(), menu_min_width(owner._size, owner._min_width))))
+    minimum = owner._min_width or 1 if horizontal else menu_min_width(owner._size, owner._min_width)
+    width = max(1, min(cap, max(content.width(), minimum)))
     height = content_height(content.height(), height_cap(area.height(), owner._max_height))
     return QSize(width, height)
 
@@ -75,12 +77,29 @@ class MenuWindow(HitThroughMixin, QWidget):
         self.view = MenuView(self)
         self.view.set_entries(entries)
         self.scroll.setWidget(self.view)
+        if self.view.horizontal:
+            self.scroll.set_orientation("horizontal")
+            self.scroll.horizontalScrollBar().valueChanged.connect(self._scrolled)
         self.view.setAutoFillBackground(False)
         self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.scroll.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._layout.addWidget(self.scroll)
         self.scroll.verticalScrollBar().valueChanged.connect(self._scrolled)
         self.hide()
+
+    def set_passive(self, passive):
+        """在窗口显示前配置是否保留宿主焦点。
+
+        Args:
+            passive: True 时窗口可接收鼠标但不会激活。
+        """
+        # 提示型窗口在平台层不激活，仍由菜单链接管鼠标命中。
+        flag = Qt.WindowType.WindowDoesNotAcceptFocus
+        flags = self.windowFlags() & ~(Qt.WindowType.WindowType_Mask | flag)
+        flags |= Qt.WindowType.ToolTip | flag if passive else Qt.WindowType.Tool
+        if self.windowFlags() != flags:
+            self.setWindowFlags(flags)
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, passive)
 
     def configure(self, owner):
         """同步控制器的主题、圆角与动画配置。
@@ -111,7 +130,7 @@ class MenuWindow(HitThroughMixin, QWidget):
         Returns:
             尚未包含阴影留白的主体尺寸。
         """
-        return menu_size(owner, self.view.content_size(), area)
+        return menu_size(owner, self.view.content_size(), area, horizontal=self.view.horizontal)
 
     def place(self, rect):
         """按主体矩形同步视图与窗口几何。
@@ -123,7 +142,10 @@ class MenuWindow(HitThroughMixin, QWidget):
         try:
             margin = self._layout.contentsMargins().left()
             content = self.view.content_size()
-            self.view.setFixedSize(rect.width(), max(1, rect.height(), content.height()))
+            width = rect.width()
+            if self.view.horizontal and self._overflow == "scroll":
+                width = max(width, content.width())
+            self.view.setFixedSize(width, max(1, rect.height(), content.height()))
             self.scroll.setFixedSize(rect.size())
             # 先应用当前布局的最小尺寸，再设置窗口几何。
             self._layout.activate()
@@ -132,6 +154,28 @@ class MenuWindow(HitThroughMixin, QWidget):
             self.view.layout().activate()
         finally:
             self._placing = False
+
+    def scroll_row(self, event):
+        """在横排根层将滚轮输入转为隐藏滚动条的横向位移。
+
+        Args:
+            event: Qt 滚轮事件。
+
+        Returns:
+            当前层已接收滚轮时为 True。
+        """
+        if not self.view.horizontal or self._overflow != "scroll":
+            return False
+        bar = self.scroll.horizontalScrollBar()
+        if bar.maximum() <= 0:
+            return False
+        pixels, angle = event.pixelDelta(), event.angleDelta()
+        delta = (pixels.x() or pixels.y()) or (angle.x() or angle.y()) / 120 * 48
+        if not delta:
+            return False
+        bar.setValue(bar.value() - round(delta))
+        event.accept()
+        return True
 
     def _set_opacity(self, value):
         """同步当前过渡值与原生窗口透明度。
@@ -153,7 +197,8 @@ class MenuWindow(HitThroughMixin, QWidget):
         if not self.isVisible():
             self._set_opacity(1.0 if self._disable_animation else 0.0)
         self.show()
-        self.raise_()
+        if not self.chain.passive:
+            self.raise_()
         tween_value(
             self,
             "_fade_runner",

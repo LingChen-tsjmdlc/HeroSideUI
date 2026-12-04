@@ -1,12 +1,12 @@
 """提供右键菜单行为测试共用的夹具与弹出辅助。"""
 
 import pytest
-from PySide6.QtCore import QPoint
+from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QApplication, QWidget
 from shiboken6 import delete, isValid
 
 from hero_side_ui import ContextMenu
-from tests._waits import flush
+from tests._waits import LIMIT_MS, flush
 
 
 @pytest.fixture
@@ -77,3 +77,21 @@ def show_menu(menu, host, pos=None):
     window = menu._chain.stack[0]
     QApplication.processEvents()
     return window
+
+
+def click_visible_item(qtbot, menu, key):
+    """在菜单项与视口的交集内发送点击。
+
+    Args:
+        qtbot: Qt 交互夹具。
+        menu: 当前显示的菜单控制器。
+        key: 目标菜单项键。
+    """
+    item = menu.item_by_key(key)
+    layer = menu._chain.window_for(item)
+    assert layer is not None and item.isVisible(), key
+    qtbot.waitExposed(layer, timeout=LIMIT_MS)
+    visible = layer.row_rect(item)
+    assert visible.isValid(), key
+    point = layer.mapFromGlobal(visible.center())
+    qtbot.mouseClick(layer.windowHandle(), Qt.MouseButton.LeftButton, pos=point)

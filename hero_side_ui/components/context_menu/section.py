@@ -2,7 +2,7 @@
 
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QPainter
-from PySide6.QtWidgets import QVBoxLayout, QWidget
+from PySide6.QtWidgets import QBoxLayout, QWidget
 
 from ...core import StatePalette
 from ...themes import LISTBOX_SIZES
@@ -25,7 +25,8 @@ class ContextMenuSection(QWidget):
         self._items = []
         self._theme, self._size = "light", "md"
         self._show_divider = bool(show_divider)
-        self._layout = QVBoxLayout(self)
+        self._horizontal = False
+        self._layout = QBoxLayout(QBoxLayout.Direction.TopToBottom, self)
         self._heading = Text(title, selectable=False, parent=self)
         self._heading.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self._layout.addWidget(self._heading)
@@ -84,8 +85,17 @@ class ContextMenuSection(QWidget):
             **style: 菜单控制器下发的外观与状态字段。
         """
         self._theme, self._size = style["theme"], style["size"]
+        self._horizontal = style.get("horizontal", False)
+        self._layout.setDirection(
+            QBoxLayout.Direction.LeftToRight
+            if self._horizontal
+            else QBoxLayout.Direction.TopToBottom
+        )
         cfg = LISTBOX_SIZES[self._size]
-        self._layout.setContentsMargins(0, 0, 0, 12 if self._show_divider else 4)
+        gap = 12 if self._show_divider else 4
+        self._layout.setContentsMargins(
+            0, 0, gap if self._horizontal else 0, 0 if self._horizontal else gap
+        )
         self._layout.setSpacing(cfg["list_gap"])
         self._heading.set_size(cfg["desc_font_size"])
         self._heading.set_color(StatePalette.text_description(self._theme))
@@ -106,4 +116,9 @@ class ContextMenuSection(QWidget):
         if self._show_divider:
             painter = QPainter(self)
             painter.setPen(StatePalette.divider(self._theme))
-            painter.drawLine(QPoint(0, self.height() - 6), QPoint(self.width(), self.height() - 6))
+            if self._horizontal:
+                x = self.width() - 6
+                painter.drawLine(QPoint(x, 4), QPoint(x, self.height() - 4))
+            else:
+                y = self.height() - 6
+                painter.drawLine(QPoint(0, y), QPoint(self.width(), y))

@@ -4,7 +4,7 @@
 
 Text、Input、Textarea 等文本组件默认使用统一右键菜单，全局配置、局部策略与接入规则见 [主题定制 3.9：统一文本右键菜单](theme-customization.md#39-统一文本右键菜单)。下文介绍自定义菜单本身。
 
-在目标控件上点右键（或按菜单键、Shift+F10），菜单贴着鼠标位置弹出。支持子菜单（可无限层嵌套，用 `submenu_side` 指定展开方向）、勾选、分割线、快捷键标注。菜单项由 `icon`、`start_widget`、`content`、`end_widget`、`shortcut` 五个独立区域组成，按需显示。
+在目标控件上点右键（或按菜单键、Shift+F10），默认弹出竖排菜单。也可以将根层设为横排，按文字选区自动弹出。两种布局共用子菜单、勾选、分割线、快捷键和动作信号。
 
 ## 快速开始
 
@@ -29,6 +29,35 @@ menu.action.connect(lambda key: print(f"action: {key}"))
 
 `icon` 直接收 Iconify 名称（如 `mdi:content-copy`），由 `Icon` 组件渲染。不想绑控件时，自己在合适的时机调用 `menu.popup(全局坐标)`。
 
+## 横排选区工具条
+
+```python
+from hero_side_ui import ContextMenu, Textarea
+
+editor = Textarea(value="划选这段文字，然后试试复制。")
+menu = ContextMenu(
+    target=editor,
+    parent=editor,
+    orientation="horizontal",
+    trigger_on_selection=True,
+    trigger_on_context_menu=True,
+    items=[
+        {"key": "copy", "content": "复制", "icon": "lucide--copy", "icon_only": True},
+    ],
+)
+menu.action.connect(lambda key: editor.text_edit.copy() if key == "copy" else None)
+```
+
+拖选松开左键后自动弹出。使用 Shift 加方向键或全选快捷键时，等待选区稳定约 120 ms。自动工具条优先贴在可见选区上方，空间不足时放到下方。显示和点击菜单项时编辑器保留焦点和选区。选区触发的工具条在清空选区、外部点击、焦点离开来源或按 Esc 时关闭。
+
+自动触发支持可选文本 `Text`、`Input`、`Textarea`、`CodeEditor`，以及基于 QLabel、QLineEdit、QTextEdit、QPlainTextEdit 的宿主。可以将菜单挂在编辑器外层组件上，组件内实际选中文字的控件会成为 `source_widget()`。密码输入框的选区会被忽略。其他自定义编辑器可计算全局选区矩形，再调用 `popup_near(rect, source=editor)` 贴靠显示。
+
+右键和选区触发分别配置。关闭 `trigger_on_context_menu` 后，宿主可照常使用自己的右键菜单。右键按点击位置定位。
+
+横排总宽超过 `max_width` 或可用屏幕宽度时，默认的 `overflow="scroll"` 会让滚轮横向滚动整条工具条，滚动条隐藏。横排的第一级子菜单优先从对应按钮下方展开，靠下时向上翻，子菜单内容为竖排。子菜单还可以继续声明 `children`，更深层沿左右方向展开并在碰到边缘时折返。
+
+用菜单键或 Shift+F10 打开横排菜单后，可用左右键选项、上下键进入子菜单、Enter 执行。选区自动触发时方向键仍由文本控件处理，可以继续调整选区。
+
 ## 和 Dropdown 的区别
 
 菜单外观一样，区别在"怎么打开、贴在哪"和菜单项怎么拼：
@@ -47,58 +76,63 @@ menu.action.connect(lambda key: print(f"action: {key}"))
 
 ### 构造参数
 
-| 参数                                      | 类型                                                         | 默认        | 说明                                                               |
-| ----------------------------------------- | ------------------------------------------------------------ | ----------- | ------------------------------------------------------------------ |
-| `target`                                  | `QWidget \| None`                                            | `None`      | 初始触发控件；可稍后 `attach()`，也可手动 `popup()`                |
-| `items`                                   | `Iterable[dict \| tuple \| str \| ContextMenuItem]`          | `None`      | 菜单项，字段见「五个独立区域」                                     |
-| `close_on_select`                         | `bool`                                                       | `True`      | 激活可用叶子项后是否关闭整串菜单                                   |
-| `close_on_scroll`                         | `bool`                                                       | `True`      | 宿主页面或菜单外部滚动时关闭整串菜单；菜单内部滚动不关闭当前层     |
-| `submenu_side`                            | `left / right`                                               | `"right"`   | 首层子菜单的首选方向；后续层沿用父层实际方向，碰到边缘时可再次反向 |
-| `selection_mode`                          | `none / single / multiple`                                   | `"none"`    | 纯动作菜单用 `none`；要打勾用 `single` / `multiple`                |
-| `selected_keys` / `default_selected_keys` | `Iterable[str]`                                              | `None`      | 受控值 / 非受控初始勾选，具体行为见「勾选状态」                    |
-| `disabled_keys`                           | `Iterable[str]`                                              | `None`      | 禁用项                                                             |
-| `disallow_empty_selection`                | `bool`                                                       | `False`     | 阻止用户取消最后一个已选项；程序仍可清空                           |
-| `hide_selected_icon`                      | `bool`                                                       | `False`     | 隐藏选中项的对勾标记                                               |
-| `variant`                                 | `solid / bordered / flat / faded / light`                    | `"solid"`   | 菜单项 hover 变体                                                  |
-| `color`                                   | `default / primary / secondary / success / warning / danger` | `"default"` | 菜单项 hover 配色                                                  |
-| `size`                                    | `sm / md / lg`                                               | `"md"`      | 尺寸档位                                                           |
-| `radius`                                  | `none / sm / md / lg / full`                                 | `"md"`      | 圆角；`full` 时菜单外框退化为 `lg`                                 |
-| `shadow`                                  | `str`                                                        | `"md"`      | 菜单阴影档位                                                       |
-| `min_width`                               | `int \| None`                                                | `None`      | 菜单最小宽度，最终仍受可用区域宽度限制                             |
-| `max_width`                               | `int \| None`                                                | `None`      | 每层菜单内容区的最大宽度（不含阴影）；与最小宽度冲突时上限优先     |
-| `overflow`                                | `scroll / truncate`                                          | `"scroll"`  | 超宽时横向滚动，或省略文字并裁剪自定义区域                         |
-| `max_height`                              | `int \| None`                                                | `None`      | 菜单最大高度，内容更高时滚动；`None` 为只被屏幕剩余空间截断        |
-| `is_disabled`                             | `bool`                                                       | `False`     | 禁用，右键不再弹出                                                 |
-| `disable_animation`                       | `bool`                                                       | `False`     | 关闭整窗淡入淡出和菜单项勾选动画，直接应用终态                     |
-| `theme`                                   | `auto / light / dark`                                        | `"auto"`    | 主题                                                               |
+| 参数                                      | 类型                                                         | 默认         | 说明                                                               |
+| ----------------------------------------- | ------------------------------------------------------------ | ------------ | ------------------------------------------------------------------ |
+| `target`                                  | `QWidget \| None`                                            | `None`       | 初始触发控件；可稍后 `attach()`，也可手动 `popup()`                |
+| `items`                                   | `Iterable[dict \| tuple \| str \| ContextMenuItem]`          | `None`       | 菜单项，字段见「五个独立区域」                                     |
+| `orientation`                             | `vertical / horizontal`                                      | `"vertical"` | 根层布局方向，子菜单使用竖排                                       |
+| `trigger_on_selection`                    | `bool`                                                       | `False`      | 挂接文本控件后自动响应划选                                         |
+| `trigger_on_context_menu`                 | `bool`                                                       | `True`       | 接管挂接控件的右键、菜单键和 Shift+F10                             |
+| `close_on_select`                         | `bool`                                                       | `True`       | 激活可用叶子项后是否关闭整串菜单                                   |
+| `close_on_scroll`                         | `bool`                                                       | `True`       | 宿主页面或菜单外部滚动时关闭整串菜单；菜单内部滚动不关闭当前层     |
+| `submenu_side`                            | `left / right`                                               | `"right"`    | 首层子菜单的首选方向；后续层沿用父层实际方向，碰到边缘时可再次反向 |
+| `selection_mode`                          | `none / single / multiple`                                   | `"none"`     | 纯动作菜单用 `none`；要打勾用 `single` / `multiple`                |
+| `selected_keys` / `default_selected_keys` | `Iterable[str]`                                              | `None`       | 受控值 / 非受控初始勾选，具体行为见「勾选状态」                    |
+| `disabled_keys`                           | `Iterable[str]`                                              | `None`       | 禁用项                                                             |
+| `disallow_empty_selection`                | `bool`                                                       | `False`      | 阻止用户取消最后一个已选项；程序仍可清空                           |
+| `hide_selected_icon`                      | `bool`                                                       | `False`      | 隐藏选中项的对勾标记                                               |
+| `variant`                                 | `solid / bordered / flat / faded / light`                    | `"solid"`    | 菜单项 hover 变体                                                  |
+| `color`                                   | `default / primary / secondary / success / warning / danger` | `"default"`  | 菜单项 hover 配色                                                  |
+| `size`                                    | `sm / md / lg`                                               | `"md"`       | 尺寸档位                                                           |
+| `radius`                                  | `none / sm / md / lg / full`                                 | `"md"`       | 圆角；`full` 时菜单外框退化为 `lg`                                 |
+| `shadow`                                  | `str`                                                        | `"md"`       | 菜单阴影档位                                                       |
+| `min_width`                               | `int \| None`                                                | `None`       | 菜单最小宽度，最终仍受可用区域宽度限制                             |
+| `max_width`                               | `int \| None`                                                | `None`       | 每层菜单内容区的最大宽度（不含阴影）；与最小宽度冲突时上限优先     |
+| `overflow`                                | `scroll / truncate`                                          | `"scroll"`   | 超宽时横向滚动，或省略文字并裁剪自定义区域                         |
+| `max_height`                              | `int \| None`                                                | `None`       | 菜单最大高度，内容更高时滚动；`None` 为只被屏幕剩余空间截断        |
+| `is_disabled`                             | `bool`                                                       | `False`      | 禁用，右键不再弹出                                                 |
+| `disable_animation`                       | `bool`                                                       | `False`      | 关闭整窗淡入淡出和菜单项勾选动画，直接应用终态                     |
+| `theme`                                   | `auto / light / dark`                                        | `"auto"`     | 主题                                                               |
 
-没有 `placement`（位置由点击处和屏幕边缘决定）、`backdrop`（右键菜单不需要遮罩）、`trigger`（没有触发器）。
+点位弹出时位置由点击处和可用区域决定。矩形锚定可以通过 `popup_near()` 设置首选上下方向。
 
 ### 公共方法
 
-| 方法                                                           | 说明                                                                         |
-| -------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `popup(global_pos=None, *, source=None)`                       | 在指定全局坐标弹出；位置省略时取鼠标位置；`source` 指定本次触发控件          |
-| `close()` / `is_open()`                                        | 关闭 / 是否展开                                                              |
-| `attach(widget)` / `detach(widget)`                            | 给某个控件加上 / 去掉右键触发；一个菜单可挂多个控件                          |
-| `source_widget()`                                              | 返回本次触发控件，在 `about_to_show` 中可读；无来源或本次会话结束后为 `None` |
-| `set_items(items)`                                             | 重置全部菜单项                                                               |
-| `add_item(item_or_title, **kwargs)`                            | 追加一项；额外支持 `color` / `close_on_select`                               |
-| `add_section(title, *, show_divider=False)`                    | 追加一个分组，返回 `ContextMenuSection`                                      |
-| `items()` / `item_by_key(key)`                                 | `items()` 返回根层菜单项（含根层分组内项）；`item_by_key()` 搜索整棵树       |
-| `menu()`                                                       | 取内部菜单视图（只读式访问）                                                 |
-| `selected_keys()` / `set_selected_keys(keys)`                  | 勾选集合                                                                     |
-| `selected_key()` / `set_selected_key(key)`                     | 单选模式下的便捷取值                                                         |
-| `set_disabled_keys(keys)`                                      | 禁用项                                                                       |
-| `set_selection_mode(mode)`                                     | 切换 `none` / `single` / `multiple`                                          |
-| `set_close_on_select(v)`                                       | 点击后是否关闭                                                               |
-| `set_close_on_scroll(v)` / `close_on_scroll()`                 | 设置 / 读取宿主滚动时是否关闭，当前会话立即生效                              |
-| `set_max_width(v)` / `max_width()`                             | 设置 / 读取每层最大宽度；传 `None` 恢复仅受可用区域限制，打开时立即重排      |
-| `set_overflow(v)` / `overflow()`                               | 设置 / 读取横向溢出策略 `scroll` 或 `truncate`，打开时立即重排               |
-| `set_submenu_side(side)` / `submenu_side()`                    | 设置 / 读取首选展开方向；修改在下次弹出时生效                                |
-| `set_variant / set_color / set_size / set_radius / set_shadow` | 外观                                                                         |
-| `set_min_width / set_max_height / set_theme`                   | 尺寸与主题                                                                   |
-| `set_is_disabled(v)` / `is_disabled()`                         | 禁用开关                                                                     |
+| 方法                                                             | 说明                                                                         |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `popup(global_pos=None, *, source=None)`                         | 在指定全局坐标弹出；位置省略时取鼠标位置；`source` 指定本次触发控件          |
+| `popup_near(global_rect, *, source=None, placement="top")`       | 靠全局 `QRect` 弹出并保留焦点；`placement` 可为 top 或 bottom                |
+| `set_trigger_on_selection(v)` / `set_trigger_on_context_menu(v)` | 动态切换自动划选或右键触发                                                   |
+| `close()` / `is_open()`                                          | 关闭 / 是否展开                                                              |
+| `attach(widget)` / `detach(widget)`                              | 给控件加上 / 去掉已启用的触发方式；一个菜单可挂多个控件                      |
+| `source_widget()`                                                | 返回本次触发控件，在 `about_to_show` 中可读；无来源或本次会话结束后为 `None` |
+| `set_items(items)`                                               | 重置全部菜单项                                                               |
+| `add_item(item_or_title, **kwargs)`                              | 追加一项；额外支持 `color` / `close_on_select`                               |
+| `add_section(title, *, show_divider=False)`                      | 追加一个分组，返回 `ContextMenuSection`                                      |
+| `items()` / `item_by_key(key)`                                   | `items()` 返回根层菜单项（含根层分组内项）；`item_by_key()` 搜索整棵树       |
+| `menu()`                                                         | 取内部菜单视图（只读式访问）                                                 |
+| `selected_keys()` / `set_selected_keys(keys)`                    | 勾选集合                                                                     |
+| `selected_key()` / `set_selected_key(key)`                       | 单选模式下的便捷取值                                                         |
+| `set_disabled_keys(keys)`                                        | 禁用项                                                                       |
+| `set_selection_mode(mode)`                                       | 切换 `none` / `single` / `multiple`                                          |
+| `set_close_on_select(v)`                                         | 点击后是否关闭                                                               |
+| `set_close_on_scroll(v)` / `close_on_scroll()`                   | 设置 / 读取宿主滚动时是否关闭，当前会话立即生效                              |
+| `set_max_width(v)` / `max_width()`                               | 设置 / 读取每层最大宽度；传 `None` 恢复仅受可用区域限制，打开时立即重排      |
+| `set_overflow(v)` / `overflow()`                                 | 设置 / 读取横向溢出策略 `scroll` 或 `truncate`，打开时立即重排               |
+| `set_submenu_side(side)` / `submenu_side()`                      | 设置 / 读取首选展开方向；修改在下次弹出时生效                                |
+| `set_variant / set_color / set_size / set_radius / set_shadow`   | 外观                                                                         |
+| `set_min_width / set_max_height / set_theme`                     | 尺寸与主题                                                                   |
+| `set_is_disabled(v)` / `is_disabled()`                           | 禁用开关                                                                     |
 
 `ContextMenuItem` / `ContextMenuSection` 是组件自己的菜单项与分组类，不复用 `ListboxItem` / `ListboxSection`。菜单项提供五个独立 setter：`set_icon()`、`set_start_widget()`、`set_content()`、`set_end_widget()`、`set_shortcut()`，各自只更新对应区域，接受类型见「五个独立区域」。
 
@@ -208,21 +242,22 @@ item.set_shortcut(["command", "shift", "N"])
 
 ### 箭头和对勾是内置标记
 
-带 `children` 的项按实际展开侧自动显示左 / 右指示箭头，勾选模式下选中项自动显示对勾。这两个是组件自带的标记，不占五个独立区域。`end_widget` 与 `shortcut` 仍可同时显示，带子菜单的项也一样。
+带 `children` 的项按实际展开方向显示箭头，横排父项显示上 / 下箭头，竖排父项显示左 / 右箭头。勾选模式下选中项会显示对勾。`icon_only=True` 时图标与这些内置标记仍可显示。
 
 ### 其他字段
 
 `items` 支持 `str`、`(key, 文案)` 二元组、`dict`、或直接给 `ContextMenuItem` 实例。常用字段：
 
-| 字段              | 类型   | 说明                                                           |
-| ----------------- | ------ | -------------------------------------------------------------- |
-| `key`             | `str`  | 唯一标识，`action` 信号回传它                                  |
-| `description`     | `str`  | 内容区副标题，有值时主副文案上下排布；只减小字号，与主文案同色 |
-| `is_disabled`     | `bool` | 禁用该项                                                       |
-| `show_divider`    | `bool` | 该项下方画分割线                                               |
-| `color`           | `str`  | 单项配色覆盖，如 `"danger"` 做危险操作                         |
-| `close_on_select` | `bool` | 单项覆盖全局的 `close_on_select`                               |
-| `children`        | `list` | 子菜单项，写法同 `items`，层数不限，可以一直嵌下去             |
+| 字段              | 类型   | 说明                                                                                           |
+| ----------------- | ------ | ---------------------------------------------------------------------------------------------- |
+| `key`             | `str`  | 唯一标识，`action` 信号回传它                                                                  |
+| `description`     | `str`  | 内容区副标题，有值时主副文案上下排布；只减小字号，与主文案同色                                 |
+| `is_disabled`     | `bool` | 禁用该项                                                                                       |
+| `show_divider`    | `bool` | 竖排项下方或横排项末尾画分割线                                                                 |
+| `icon_only`       | `bool` | 只显示图标和内置标记，必须提供 `icon`。字符串 `content` 用作提示和无障碍名称，省略时使用 `key` |
+| `color`           | `str`  | 单项配色覆盖，如 `"danger"` 做危险操作                                                         |
+| `close_on_select` | `bool` | 单项覆盖全局的 `close_on_select`                                                               |
+| `children`        | `list` | 子菜单项，写法同 `items`，层数不限，可以一直嵌下去                                             |
 
 `color` / `close_on_select` 支持 dict、`ContextMenuItem` 构造与 `add_item()`。带非空 `children` 的项点击不发 `action`，只展开子菜单；`children=[]` 按叶子项处理。
 
@@ -496,19 +531,21 @@ menu.set_submenu_side("right")  # 修改下一次弹出的首选方向
 
 运行完整交互示例：`uv run python examples/context_menu/demo.py`。窗口底部的 `Caption` 显示最近事件，页面末尾的 `Textarea` 保留最近 100 条信号记录。交互内容统一使用 HeroSideUI 的 `Button`、`Input`、`Select`、`Slider`、`NumberInput`、`ScrollShadow` 等组件；Qt 仅负责布局和容器。
 
-| 示例区域       | 可交互验证的功能                                                                                                       |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| 基础与输入格式 | 字符串、二元组、字典、`ContextMenuItem`，图标、主副标题、分割线、字符串 / 数组快捷键                                   |
-| 五个独立区域   | 五区域同时展示，每个 setter 的独立替换、清空和恢复，自定义 `Kbd`                                                       |
-| 外观对照       | 全部 variant、color、size、radius，none / sm / md / lg 阴影，auto / light / dark 主题                                  |
-| 选择行为       | 非受控单选 / 多选、受控单选、受控多选确认 / 拒绝、最少一项、程序清空、已选且禁用、隐藏对勾、禁用动画、动态切换选择模式 |
-| 子菜单与分组   | 八层左右展开、边缘连续折返、子菜单共享选择、内置箭头与后置区域共存，分组增量构建                                       |
-| 关闭策略       | 默认点击关闭、连续选择保留、单项覆盖全局行为、宿主滚动关闭 / 保留对照                                                  |
-| 尺寸与溢出     | 最小 / 最大宽度冲突、scroll / truncate、宽自定义控件、运行中改变宽度与溢出、每层独立纵向滚动                           |
-| 自定义交互     | 输入框、按钮、滑块、下拉选项、数值框，Tab 切换及 Esc 返回                                                              |
-| 动态内容与挂接 | 多来源禁用规则、按点击位置 set_items、打开时原地重建、add_item、attach / detach 恢复原生菜单、整串禁用开关             |
-| 定位与键盘     | 文本光标定位、默认鼠标位置 / 显式位置的手动 popup、四个窗口角落避让、导航与关闭后焦点恢复                              |
-| 信号           | about_to_show、opened、selection_changed、action、closed 的参数与发生顺序                                              |
+| 示例区域         | 可交互验证的功能                                                                                                         |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| 纯图标格式工具条 | 划选后可切换列表、字符格式、颜色、段落对齐和缩进。打开「限制宽度，滚轮横向滚动」可试横向溢出，文字颜色下可逐级展开色系。 |
+| 横排密度对照     | 点击「对照纯图标与五区域」，在同一横排菜单中查看纯图标项和同时使用五个区域的菜单项。                                     |
+| 基础与输入格式   | 字符串、二元组、字典、`ContextMenuItem`，图标、主副标题、分割线、字符串 / 数组快捷键                                     |
+| 五个独立区域     | 五区域同时展示，每个 setter 的独立替换、清空和恢复，自定义 `Kbd`                                                         |
+| 外观对照         | 全部 variant、color、size、radius，none / sm / md / lg 阴影，auto / light / dark 主题                                    |
+| 选择行为         | 非受控单选 / 多选、受控单选、受控多选确认 / 拒绝、最少一项、程序清空、已选且禁用、隐藏对勾、禁用动画、动态切换选择模式   |
+| 子菜单与分组     | 八层左右展开、边缘连续折返、子菜单共享选择、内置箭头与后置区域共存，分组增量构建                                         |
+| 关闭策略         | 默认点击关闭、连续选择保留、单项覆盖全局行为、宿主滚动关闭 / 保留对照                                                    |
+| 尺寸与溢出       | 最小 / 最大宽度冲突、scroll / truncate、宽自定义控件、运行中改变宽度与溢出、每层独立纵向滚动                             |
+| 自定义交互       | 输入框、按钮、滑块、下拉选项、数值框，Tab 切换及 Esc 返回                                                                |
+| 动态内容与挂接   | 多来源禁用规则、按点击位置 set_items、打开时原地重建、add_item、attach / detach 恢复原生菜单、整串禁用开关               |
+| 定位与键盘       | 文本光标定位、默认鼠标位置 / 显式位置的手动 popup、四个窗口角落避让、导航与关闭后焦点恢复                                |
+| 信号             | about_to_show、opened、selection_changed、action、closed 的参数与发生顺序                                                |
 
 `ContextMenu` 是不占布局的 `QObject`，可通过可选的 `parent` 指定生命周期所有者（例如 `ContextMenu(target=editor, parent=window)`）；`target` 自身不会自动成为菜单的所有者。不设置 `parent` 时，调用方需保留菜单引用。
 

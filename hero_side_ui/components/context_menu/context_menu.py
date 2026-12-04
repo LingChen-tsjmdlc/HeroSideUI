@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import weakref
 
-from PySide6.QtCore import QObject, QPoint, QTimer, Signal
+from PySide6.QtCore import QObject, QPoint, QRect, QTimer, Signal
 from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import QWidget
 from shiboken6 import isValid
@@ -52,6 +52,9 @@ class ContextMenu(QObject):
         target=None,
         items=None,
         *,
+        orientation="vertical",
+        trigger_on_selection=False,
+        trigger_on_context_menu=True,
         close_on_select=True,
         close_on_scroll=True,
         submenu_side="right",
@@ -80,6 +83,9 @@ class ContextMenu(QObject):
         Args:
             target (QWidget | None): 初始触发控件；菜单仅借用该控件。
             items (Iterable | None): 菜单项与分组的初始序列。
+            orientation (str): 根层方向，vertical 或 horizontal。
+            trigger_on_selection (bool): 文本选区完成后自动弹出。
+            trigger_on_context_menu (bool): 接管右键、菜单键与 Shift+F10。
             close_on_select (bool): 激活叶子项后是否关闭整串菜单。
             close_on_scroll (bool): 宿主或菜单外滚动时是否关闭菜单。
             submenu_side (str): 首选展开方向：left 或 right。
@@ -105,8 +111,16 @@ class ContextMenu(QObject):
 
         Note:
             程序调用选择 setter 只更新状态，不发送 action 或 selection_changed。
+
+        Raises:
+            ValueError: 根菜单方向不受支持。
         """
         super().__init__(parent)
+        if orientation not in ("vertical", "horizontal"):
+            raise ValueError("orientation must be vertical or horizontal")
+        self._orientation = orientation
+        self._trigger_on_selection = bool(trigger_on_selection)
+        self._trigger_on_context_menu = bool(trigger_on_context_menu)
         self._entries = []
         self._index = {}
         self._connected = weakref.WeakSet()
@@ -162,9 +176,66 @@ class ContextMenu(QObject):
         Raises:
             TypeError: 来源不是有效的 QWidget。
         """
+        self._validate_source(source)
+        self._chain.popup(QCursor.pos() if global_pos is None else global_pos, source)
+
+    def popup_near(self, global_rect, *, source=None, placement="top"):
+        """贴着全局矩形弹出菜单，同时保留源控件焦点。
+
+        Args:
+            global_rect: 全局坐标下的有效 QRect。
+            source: 本次借用的来源控件。
+            placement: 首选垂直方向，top 或 bottom。
+
+        Raises:
+            TypeError: 矩形或来源的类型不合法。
+            ValueError: 矩形为空或首选方向不受支持。
+        """
+        self._validate_source(source)
+        if not isinstance(global_rect, QRect):
+            raise TypeError("global_rect must be a QRect")
+        if not global_rect.isValid() or placement not in ("top", "bottom"):
+            raise ValueError("popup_near requires a valid rectangle and top or bottom placement")
+        self._chain.popup(
+            global_rect.center(),
+            source,
+            anchor=global_rect,
+            anchor_side="up" if placement == "top" else "down",
+        )
+
+    @staticmethod
+    def _validate_source(source):
+        """检查本次会话可否借用指定控件。
+
+        Args:
+            source: 有效的 QWidget 或 None。
+
+        Raises:
+            TypeError: 来源不是有效的 QWidget。
+        """
         if source is not None and (not isinstance(source, QWidget) or not isValid(source)):
             raise TypeError("source must be a live QWidget or None")
-        self._chain.popup(QCursor.pos() if global_pos is None else global_pos, source)
+
+    def set_trigger_on_selection(self, enabled):
+        """切换文本选区自动触发。
+
+        Args:
+            enabled: 是否启用划选自动弹出。
+        """
+        self._trigger_on_selection = bool(enabled)
+        if not self._trigger_on_selection:
+            self._chain.selection.disable()
+
+    def set_trigger_on_context_menu(self, enabled):
+        """切换对宿主右键和键盘菜单快捷键的接管。
+
+        Args:
+            enabled: 是否接管挂接控件的右键触发。
+        """
+        enabled = bool(enabled)
+        if enabled != self._trigger_on_context_menu:
+            self._trigger_on_context_menu = enabled
+            self._chain.claim_targets(enabled)
 
     def close(self):
         """关闭整串菜单并按配置播放退场动画。"""
@@ -187,7 +258,7 @@ class ContextMenu(QObject):
         return self._chain.source()
 
     def attach(self, widget):
-        """为控件挂接右键与键盘菜单触发。
+        """为控件挂接当前菜单配置的触发方式。
 
         Args:
             widget: 借用的触发控件，不转移所有权。
@@ -473,12 +544,18 @@ class ContextMenu(QObject):
             disable_animation=self._disable_animation,
             overflow=self._overflow,
         )
+        horizontal = (
+            {*self._entries, *level_items(self._entries)}
+            if self._orientation == "horizontal"
+            else set()
+        )
         for node in self._all_nodes(self._entries):
             if isinstance(node, ContextMenuSection):
-                node.apply_style(**style)
+                node.apply_style(**style, horizontal=node in horizontal)
             else:
                 node.apply_style(
                     **style,
+                    horizontal=node in horizontal,
                     selected=node.key() in self._selected_keys,
                     disabled=node.key() in self._disabled_keys,
                 )

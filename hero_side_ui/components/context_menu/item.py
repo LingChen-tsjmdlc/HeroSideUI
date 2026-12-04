@@ -44,7 +44,9 @@ class _ElidedText(Text):
         painter.drawText(self.contentsRect(), Qt.AlignmentFlag.AlignVCenter, text)
 
 
-def validate_regions(icon=None, start_widget=None, content=None, end_widget=None, shortcut=None):
+def validate_regions(
+    icon=None, start_widget=None, content=None, end_widget=None, shortcut=None, *, icon_only=False
+):
     """校验五个内容区域的数据类型。
 
     Args:
@@ -53,12 +55,16 @@ def validate_regions(icon=None, start_widget=None, content=None, end_widget=None
         content: 字符串、自定义控件或 None。
         end_widget: 自定义后置控件或 None。
         shortcut: 字符串、字符串数组或 None。
+        icon_only: 是否要求保留一个有效图标。
 
     Raises:
         TypeError: 区域值或快捷键数组成员的类型不合法。
+        ValueError: 纯图标项缺少图标。
     """
     if icon is not None and not isinstance(icon, str):
         raise TypeError("icon must be a string or None")
+    if icon_only and not (icon and icon.strip()):
+        raise ValueError("icon_only requires an icon")
     for name, value in (("start_widget", start_widget), ("end_widget", end_widget)):
         if value is not None and not isinstance(value, QWidget):
             raise TypeError(f"{name} must be a QWidget or None")
@@ -89,6 +95,7 @@ class ContextMenuItem(QWidget):
         *,
         key: str | None = None,
         icon=None,
+        icon_only: bool = False,
         start_widget=None,
         content=_UNSET,
         end_widget=None,
@@ -107,6 +114,7 @@ class ContextMenuItem(QWidget):
             title: 字符串主内容的简写。
             key: 整棵菜单树中的唯一键；字符串内容可作为默认键。
             icon: 图标名或 None。
+            icon_only: 只显示图标和内置标记，文案用作提示和无障碍名称。
             start_widget: 由菜单项接管的前置控件。
             content: 主文案或控件；省略时使用 title。
             end_widget: 由菜单项接管的后置控件。
@@ -121,11 +129,11 @@ class ContextMenuItem(QWidget):
 
         Raises:
             TypeError: 键或内容区域的数据类型不合法。
-            ValueError: 缺少显式键，或控件已被其他区域持有。
+            ValueError: 缺少键或图标，或控件已被其他区域持有。
         """
         if content is _UNSET:
             content = title
-        validate_regions(icon, start_widget, content, end_widget, shortcut)
+        validate_regions(icon, start_widget, content, end_widget, shortcut, icon_only=icon_only)
         if key is None:
             if not isinstance(content, str) or not content:
                 raise ValueError("an explicit key is required for empty or widget content")
@@ -139,6 +147,7 @@ class ContextMenuItem(QWidget):
             self._check_region_owner(widget)
         super().__init__(parent)
         self._key = key
+        self._icon_only = bool(icon_only)
         self._description = str(description)
         self._is_disabled = bool(is_disabled)
         self._show_divider = bool(show_divider)
@@ -163,6 +172,7 @@ class ContextMenuItem(QWidget):
         self._disable_animation = False
         self._updating_check = False
         self._submenu_side = "right"
+        self._horizontal = False
         self._overflow = "scroll"
         self._horizontal_offset = 0
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -198,7 +208,6 @@ class ContextMenuItem(QWidget):
 
             self._children = prepare_entries(children, container=self)
         self.apply_style()
-        self.setAccessibleName(content if isinstance(content, str) else key)
 
     @staticmethod
     def _check_region_owner(widget, item=None, region=None):
@@ -269,12 +278,13 @@ class ContextMenuItem(QWidget):
         """替换图标区域。
 
         Args:
-            value: 图标名；None 表示清空。
+            value: 图标名；普通菜单项可传 None 清空。
 
         Raises:
             TypeError: 值不是字符串或 None。
+            ValueError: 尝试清除纯图标项的图标。
         """
-        validate_regions(icon=value)
+        validate_regions(icon=value, icon_only=self._icon_only)
         self._replace("icon", value, lambda: Icon(value, size=18, theme=self._theme))
 
     def set_start_widget(self, value):
@@ -321,7 +331,10 @@ class ContextMenuItem(QWidget):
             return box
 
         self._replace("content", value, create)
-        self.setAccessibleName(value if isinstance(value, str) else self._key)
+        label = (value or self._key) if isinstance(value, str) else self._key
+        self.setAccessibleName(label)
+        if self._icon_only:
+            self.setToolTip(label)
 
     def set_end_widget(self, value):
         """替换自定义后置区域并接管新控件。
@@ -398,11 +411,16 @@ class ContextMenuItem(QWidget):
         """按五区域顺序与实际展开侧重建菜单行布局。"""
         while self._layout.count():
             self._layout.takeAt(0)
+        if self._icon_only:
+            self._layout.addStretch(1)
         marker_left = bool(self._children) and self._submenu_side == "left"
         if marker_left:
             self._layout.addWidget(self._marker)
         for name, widget in self._regions.items():
             if widget is not None:
+                if self._icon_only and name != "icon":
+                    widget.hide()
+                    continue
                 # 将限宽的自定义控件对齐到当前行的内容起点。
                 alignment = (
                     Qt.AlignmentFlag.AlignLeft
@@ -411,10 +429,12 @@ class ContextMenuItem(QWidget):
                 )
                 self._layout.addWidget(widget, 1 if name == "content" else 0, alignment)
                 widget.show()
-        if self._regions["content"] is None:
+        if self._regions["content"] is None and not self._icon_only:
             self._layout.addStretch(1)
         if not marker_left:
             self._layout.addWidget(self._marker)
+        if self._icon_only:
+            self._layout.addStretch(1)
         self._marker.setVisible(self._marker_visible())
         self._sync_canvas()
 
@@ -543,6 +563,7 @@ class ContextMenuItem(QWidget):
         hide_selected_icon=False,
         disable_animation=False,
         overflow="scroll",
+        horizontal=False,
     ):
         """应用菜单级外观、勾选与禁用状态。
 
@@ -557,8 +578,10 @@ class ContextMenuItem(QWidget):
             hide_selected_icon: 是否隐藏勾选标记。
             disable_animation: 是否直接应用勾选终态。
             overflow: 超宽内容的滚动或截断策略。
+            horizontal: 是否在横排根层显示，分隔线沿竖直方向。
         """
         self._overflow = overflow
+        self._horizontal = horizontal
         self._variant, self._size, self._radius, self._theme = variant, size, radius, theme
         self._color = self._color_override or color
         changed = self._selected != bool(selected)
@@ -581,8 +604,8 @@ class ContextMenuItem(QWidget):
         self._layout.setContentsMargins(
             cfg["item_padding_x"],
             cfg["item_padding_y"],
-            cfg["item_padding_x"],
-            cfg["item_padding_y"] + extra,
+            cfg["item_padding_x"] + (extra if horizontal else 0),
+            cfg["item_padding_y"] + (0 if horizontal else extra),
         )
         self._layout.setSpacing(cfg["item_gap"])
         content = self._regions["content"]
@@ -611,14 +634,15 @@ class ContextMenuItem(QWidget):
         """同步子菜单实际方向及箭头位置。
 
         Args:
-            side: left 或 right。
+            side: left、right、up 或 down。
         """
         if side != self._submenu_side:
             self._submenu_side = side
             self._rebuild_layout()
         self._arrow.setVisible(bool(self._children))
         if self._children:
-            self._arrow.set_icon(f"heroicons--chevron-{side}")
+            self._arrow.set_icon(f"heroicons--chevron-{'down' if side == 'up' else side}")
+            self._arrow.setFlips(False, side == "up")
 
     def set_highlighted(self, value):
         """设置菜单导航使用的行高亮状态。
@@ -669,7 +693,10 @@ class ContextMenuItem(QWidget):
         Returns:
             菜单行的建议尺寸。
         """
-        return self._layout.sizeHint().expandedTo(QSize(1, 1))
+        size = self._layout.sizeHint().expandedTo(QSize(1, 1))
+        if self._icon_only and self._horizontal:
+            size.setWidth(max(size.width(), size.height()))
+        return size
 
     def minimumSizeHint(self):
         """保留行高并允许水平方向压缩。
@@ -751,7 +778,11 @@ class ContextMenuItem(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         if self._show_divider:
-            rect.setBottom(rect.bottom() - LISTBOX_SIZES[self._size]["divider_margin_bot"])
+            gap = LISTBOX_SIZES[self._size]["divider_margin_bot"]
+            if self._horizontal:
+                rect.setRight(rect.right() - gap)
+            else:
+                rect.setBottom(rect.bottom() - gap)
         radius = (
             rect.height() / 2
             if self._radius == "full"
@@ -770,4 +801,9 @@ class ContextMenuItem(QWidget):
             paint_animated_check(painter, marker, color, self._check_anim.progress)
         if self._show_divider:
             painter.setPen(StatePalette.divider(self._theme))
-            painter.drawLine(QPoint(0, self.height() - 1), QPoint(self.width(), self.height() - 1))
+            if self._horizontal:
+                x = self.width() - 1
+                painter.drawLine(QPoint(x, 3), QPoint(x, self.height() - 3))
+            else:
+                y = self.height() - 1
+                painter.drawLine(QPoint(0, y), QPoint(self.width(), y))

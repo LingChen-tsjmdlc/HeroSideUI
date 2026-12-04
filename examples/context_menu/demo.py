@@ -9,6 +9,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from _base import DemoBase
+from context_menu._formatting import add_formatting_example, add_region_comparison
 from PySide6.QtCore import QPoint
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
@@ -23,6 +24,7 @@ from hero_side_ui import (
     ScrollShadow,
     Select,
     Slider,
+    Switch,
     Text,
     Textarea,
 )
@@ -61,6 +63,9 @@ class ContextMenuDemo(DemoBase):
         self._event_lines = []
         self.events = Textarea(is_readonly=True, min_rows=4, max_rows=4, disable_autosize=True)
         self.feedback = Caption("右键打开菜单；底部显示最近一次事件。")
+        add_formatting_example(self, layout)
+        add_region_comparison(self, layout)
+        self.build_horizontal(layout)
 
         def target(title):
             """创建基础示例的触发按钮。
@@ -286,6 +291,80 @@ class ContextMenuDemo(DemoBase):
             "事件记录：about_to_show / opened / selection_changed / action / closed",
             self.events,
         )
+
+    def build_horizontal(self, layout):
+        """展示保留选区的横排工具条和两种独立触发方式。
+
+        Args:
+            layout: 示例页面的纵向布局。
+        """
+        editor = Textarea(
+            label="选择一段文字",
+            value="拖选后松手，或用 Shift 和方向键选中文字。Select this text to try the toolbar.",
+            min_rows=2,
+        )
+        editor.setObjectName("横排工具条")
+        menu = self.bind_menu(
+            editor,
+            orientation="horizontal",
+            trigger_on_selection=True,
+            items=[
+                dict(
+                    key="copy",
+                    content="复制",
+                    icon="lucide--copy",
+                    icon_only=True,
+                    show_divider=True,
+                ),
+                dict(
+                    key="case",
+                    content="大小写",
+                    children=[("upper", "转为大写"), ("lower", "转为小写")],
+                ),
+                dict(
+                    key="more",
+                    content="更多选区操作",
+                    icon="heroicons--ellipsis-horizontal",
+                    icon_only=True,
+                    children=[("clear", "清除选区")],
+                ),
+            ],
+        )
+
+        def update_actions(_pos):
+            """根据编辑器当前选区同步可用动作。
+
+            Args:
+                _pos: 本次菜单的全局锚点。
+            """
+            keys = () if editor.text_edit.textCursor().hasSelection() else ("copy", "case", "more")
+            menu.set_disabled_keys(keys)
+
+        def apply_action(key):
+            """直接对仍在编辑器中的选区执行动作。
+
+            Args:
+                key: 当前激活的动作键。
+            """
+            edit = editor.text_edit
+            cursor = edit.textCursor()
+            if key == "copy":
+                edit.copy()
+            elif key == "clear":
+                cursor.clearSelection()
+                edit.setTextCursor(cursor)
+            elif cursor.hasSelection():
+                text = cursor.selectedText()
+                cursor.insertText(text.upper() if key == "upper" else text.lower())
+
+        menu.about_to_show.connect(update_actions)
+        menu.action.connect(apply_action)
+        auto = Switch("划选自动弹出", is_selected=True)
+        right = Switch("右键弹出", is_selected=True)
+        auto.selected_changed.connect(menu.set_trigger_on_selection)
+        right.selected_changed.connect(menu.set_trigger_on_context_menu)
+        self.add_section(layout, "横排选区工具条", [auto, right])
+        layout.addWidget(editor)
 
     def log(self, message):
         """同步状态提示并保留最近一百条事件记录。

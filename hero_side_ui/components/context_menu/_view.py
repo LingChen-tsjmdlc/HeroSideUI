@@ -1,7 +1,7 @@
 """管理单层菜单的布局、高亮与区域控件焦点。"""
 
 from PySide6.QtCore import QPoint, QSize, Qt
-from PySide6.QtWidgets import QApplication, QLayout, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QHBoxLayout, QLayout, QVBoxLayout, QWidget
 
 from ...themes import LISTBOX_SIZES
 from ._data import level_items
@@ -22,8 +22,13 @@ class MenuView(QWidget):
         self.entries = []
         self.focus_key = None
         self._ensuring_focus = False
-        self._layout = QVBoxLayout(self)
+        self.horizontal = (
+            window.parent_item is None and window.chain.owner()._orientation == "horizontal"
+        )
+        self._layout = QHBoxLayout(self) if self.horizontal else QVBoxLayout(self)
         self._layout.setSizeConstraint(QLayout.SizeConstraint.SetNoConstraint)
+        if self.horizontal:
+            self._layout.setAlignment(Qt.AlignmentFlag.AlignVCenter)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
     def set_entries(self, entries):
@@ -86,17 +91,22 @@ class MenuView(QWidget):
         self.focus_key = item.key() if item is not None else None
         for row in self.items():
             row.set_highlighted(row is item)
-        if keyboard:
+        if keyboard and not self.window_owner.chain.passive:
             self.window_owner.activateWindow()
             self.setFocus(Qt.FocusReason.PopupFocusReason)
         if item is not None and ensure:
             scroll = self.window_owner.scroll
-            center = item.mapTo(self, QPoint(0, item.height() // 2))
+            center = item.mapTo(self, QPoint(item.width() // 2, item.height() // 2))
             self._ensuring_focus = True
             try:
-                scroll.ensureVisible(
-                    scroll.horizontalScrollBar().value(), center.y(), 0, item.height() // 2
-                )
+                if self.horizontal:
+                    scroll.ensureVisible(
+                        center.x(), scroll.verticalScrollBar().value(), item.width() // 2, 0
+                    )
+                else:
+                    scroll.ensureVisible(
+                        scroll.horizontalScrollBar().value(), center.y(), 0, item.height() // 2
+                    )
             finally:
                 self._ensuring_focus = False
 
@@ -119,8 +129,10 @@ class MenuView(QWidget):
             forward: 是否正向切换。
 
         Returns:
-            始终返回 True，表示已处理焦点切换。
+            允许菜单接管焦点并处理切换时返回 True。
         """
+        if self.window_owner.chain.passive:
+            return False
         self.window_owner.chain.cancel_pending()
         controls = [
             widget
@@ -168,9 +180,14 @@ class MenuView(QWidget):
         """
         m = self._layout.contentsMargins()
         entries = [entry for entry in self.entries if not entry.isHidden()]
-        width = max((entry.sizeHint().width() for entry in entries), default=0)
-        height = sum(max(1, entry.sizeHint().height()) for entry in entries)
-        height += max(0, len(entries) - 1) * self._layout.spacing()
+        spacing = max(0, len(entries) - 1) * self._layout.spacing()
+        sizes = [entry.sizeHint() for entry in entries]
+        if self.horizontal:
+            width = sum(max(1, size.width()) for size in sizes) + spacing
+            height = max((size.height() for size in sizes), default=0)
+        else:
+            width = max((size.width() for size in sizes), default=0)
+            height = sum(max(1, size.height()) for size in sizes) + spacing
         return QSize(width + m.left() + m.right(), height + m.top() + m.bottom())
 
     def sizeHint(self):
