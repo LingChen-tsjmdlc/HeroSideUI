@@ -129,6 +129,7 @@ def prepare_entries(values, *, menu=None, container=None, reserved_keys=()):
                 "end_widget",
                 "shortcut",
                 "description",
+                "preview",
                 "is_disabled",
                 "show_divider",
                 "color",
@@ -137,6 +138,9 @@ def prepare_entries(values, *, menu=None, container=None, reserved_keys=()):
             }
             if value.keys() - allowed:
                 raise TypeError(f"unknown menu item fields: {sorted(value.keys() - allowed)}")
+            preview = value.get("preview")
+            if preview is not None and not isinstance(preview, (str, QWidget)):
+                raise TypeError("preview must be a string or a QWidget")
             validate_regions(
                 icon_only=bool(value.get("icon_only", False)),
                 **{

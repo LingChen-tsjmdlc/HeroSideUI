@@ -33,6 +33,20 @@ KBD_KEYS_LABEL_MAP = {
     "alt": "Alt",
 }
 
+# KbdKey → 菜单快捷键用的可读简名（use_label=True 时渲染）
+# 未列出的键沿用 Label 名：Shift / Alt / Enter / Tab 等本身已是简写
+KBD_KEYS_SHORT_MAP = {
+    "command": "Cmd",
+    "ctrl": "Ctrl",
+    "option": "Opt",
+    "backspace": "Bksp",
+    "delete": "Del",
+    "escape": "Esc",
+    "capslock": "Caps",
+    "pageup": "PgUp",
+    "pagedown": "PgDn",
+}
+
 # KbdKey → 字符 fallback（与 HeroUI 一致；当且仅当 SVG 缺失时回退到此）
 KBD_KEYS_GLYPH_MAP = {
     "command": "\u2318",  # ⌘
@@ -146,6 +160,7 @@ VALID_PLATFORMS = ("auto", "mac", "win", "linux")
 __all__ = [
     "KBD_KEYS_GLYPH_MAP",
     "KBD_KEYS_LABEL_MAP",
+    "KBD_KEYS_SHORT_MAP",
     "KBD_KEY_NAMES",
     "VALID_PLATFORMS",
     "resolve_icon",

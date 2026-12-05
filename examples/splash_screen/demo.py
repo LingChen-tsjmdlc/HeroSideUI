@@ -30,19 +30,10 @@ def _brand_logo() -> QImage:
     Returns:
         无文件或网络依赖的位图。
     """
-    logo = QImage(124, 124, QImage.Format.Format_ARGB32_Premultiplied)
-    logo.setDevicePixelRatio(2.0)
-    logo.fill(Qt.GlobalColor.transparent)
-    with QPainter(logo) as painter:
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor("#006FEE"))
-        painter.drawRoundedRect(QRectF(0, 0, 62, 62), 16, 16)
-        # 标志只用矢量几何，生成首帧素材时无需初始化文字引擎。
-        painter.fillRect(QRectF(20, 18, 6, 26), Qt.GlobalColor.white)
-        painter.fillRect(QRectF(36, 18, 6, 26), Qt.GlobalColor.white)
-        painter.fillRect(QRectF(26, 28, 10, 5), Qt.GlobalColor.white)
-    return logo
+    # 品牌标志与 SystemTray 默认图标同源，统一走共享模块。
+    from hero_side_ui._shared.brand import brand_image
+
+    return brand_image(62, device_pixel_ratio=2.0)
 
 
 def _brand_frame(logo: QImage) -> QImage:

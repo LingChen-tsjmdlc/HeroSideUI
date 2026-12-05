@@ -101,6 +101,7 @@ class ContextMenuItem(QWidget):
         end_widget=None,
         shortcut=None,
         description: str = "",
+        preview=None,
         is_disabled: bool = False,
         show_divider: bool = False,
         color: str | None = None,
@@ -120,6 +121,7 @@ class ContextMenuItem(QWidget):
             end_widget: 由菜单项接管的后置控件。
             shortcut: 快捷键文案或按键名数组。
             description: 与主文案同色、字号更小的说明文字。
+            preview: 悬停预览：文字或控件；悬停片刻后弹出在行的侧边。
             is_disabled: 是否禁用该项及区域控件。
             show_divider: 是否绘制底部分割线。
             color: 单项语义色；None 表示跟随菜单。
@@ -134,6 +136,8 @@ class ContextMenuItem(QWidget):
         if content is _UNSET:
             content = title
         validate_regions(icon, start_widget, content, end_widget, shortcut, icon_only=icon_only)
+        self._preview = preview
+        self._preview_popup = None
         if key is None:
             if not isinstance(content, str) or not content:
                 raise ValueError("an explicit key is required for empty or widget content")
@@ -171,6 +175,7 @@ class ContextMenuItem(QWidget):
         self._hide_selected_icon = False
         self._disable_animation = False
         self._updating_check = False
+        self._shortcut_labels = False
         self._submenu_side = "right"
         self._horizontal = False
         self._overflow = "scroll"
@@ -365,7 +370,12 @@ class ContextMenuItem(QWidget):
             "shortcut",
             value,
             lambda: (
-                Kbd(keys=value, size=self._size, theme=self._theme)
+                Kbd(
+                    keys=value,
+                    size=self._size,
+                    theme=self._theme,
+                    use_label=self._shortcut_labels,
+                )
                 if isinstance(value, list)
                 else Text(value, selectable=False, theme=self._theme)
             ),
@@ -408,14 +418,15 @@ class ContextMenuItem(QWidget):
         self.changed.emit()
 
     def _rebuild_layout(self):
-        """按五区域顺序与实际展开侧重建菜单行布局。"""
+        """按五区域顺序重建菜单行布局，标记固定在行尾。
+
+        子菜单箭头只换朝向不换位置：箭头若跟随展开方向挪到行首，
+        会把本行图标整体顶右，破坏图标列的垂直对齐。
+        """
         while self._layout.count():
             self._layout.takeAt(0)
         if self._icon_only:
             self._layout.addStretch(1)
-        marker_left = bool(self._children) and self._submenu_side == "left"
-        if marker_left:
-            self._layout.addWidget(self._marker)
         for name, widget in self._regions.items():
             if widget is not None:
                 if self._icon_only and name != "icon":
@@ -431,8 +442,7 @@ class ContextMenuItem(QWidget):
                 widget.show()
         if self._regions["content"] is None and not self._icon_only:
             self._layout.addStretch(1)
-        if not marker_left:
-            self._layout.addWidget(self._marker)
+        self._layout.addWidget(self._marker)
         if self._icon_only:
             self._layout.addStretch(1)
         self._marker.setVisible(self._marker_visible())
@@ -564,6 +574,7 @@ class ContextMenuItem(QWidget):
         disable_animation=False,
         overflow="scroll",
         horizontal=False,
+        shortcut_labels=False,
     ):
         """应用菜单级外观、勾选与禁用状态。
 
@@ -579,11 +590,14 @@ class ContextMenuItem(QWidget):
             disable_animation: 是否直接应用勾选终态。
             overflow: 超宽内容的滚动或截断策略。
             horizontal: 是否在横排根层显示，分隔线沿竖直方向。
+            shortcut_labels: 数组快捷键是否用可读文字名渲染。
         """
         self._overflow = overflow
         self._horizontal = horizontal
         self._variant, self._size, self._radius, self._theme = variant, size, radius, theme
         self._color = self._color_override or color
+        labels_changed = self._shortcut_labels != bool(shortcut_labels)
+        self._shortcut_labels = bool(shortcut_labels)
         changed = self._selected != bool(selected)
         self._selected, self._hide_selected_icon = bool(selected), hide_selected_icon
         self._disable_animation = bool(disable_animation)
@@ -622,6 +636,8 @@ class ContextMenuItem(QWidget):
                 widget.set_theme(theme)
                 if isinstance(widget, Kbd):
                     widget.set_size(size)
+                    if name == "shortcut" and labels_changed:
+                        widget.set_use_label(self._shortcut_labels)
                 elif name == "shortcut":
                     widget.set_size(cfg["shortcut_font_size"])
         self._arrow.set_theme(theme)

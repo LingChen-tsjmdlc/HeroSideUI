@@ -91,6 +91,7 @@ menu.action.connect(lambda key: editor.text_edit.copy() if key == "copy" else No
 | `disabled_keys`                           | `Iterable[str]`                                              | `None`       | 禁用项                                                             |
 | `disallow_empty_selection`                | `bool`                                                       | `False`      | 阻止用户取消最后一个已选项；程序仍可清空                           |
 | `hide_selected_icon`                      | `bool`                                                       | `False`      | 隐藏选中项的对勾标记                                               |
+| `shortcut_labels`                         | `bool`                                                       | `False`      | 数组快捷键用可读文字名（如 Control）渲染；False 用符号或图标       |
 | `variant`                                 | `solid / bordered / flat / faded / light`                    | `"solid"`    | 菜单项 hover 变体                                                  |
 | `color`                                   | `default / primary / secondary / success / warning / danger` | `"default"`  | 菜单项 hover 配色                                                  |
 | `size`                                    | `sm / md / lg`                                               | `"md"`       | 尺寸档位                                                           |
@@ -130,6 +131,7 @@ menu.action.connect(lambda key: editor.text_edit.copy() if key == "copy" else No
 | `set_max_width(v)` / `max_width()`                               | 设置 / 读取每层最大宽度；传 `None` 恢复仅受可用区域限制，打开时立即重排      |
 | `set_overflow(v)` / `overflow()`                                 | 设置 / 读取横向溢出策略 `scroll` 或 `truncate`，打开时立即重排               |
 | `set_submenu_side(side)` / `submenu_side()`                      | 设置 / 读取首选展开方向；修改在下次弹出时生效                                |
+| `set_shortcut_labels(v)` / `shortcut_labels()`                   | 设置 / 读取数组快捷键的文字名渲染开关，已展开的菜单立即生效                  |
 | `set_variant / set_color / set_size / set_radius / set_shadow`   | 外观                                                                         |
 | `set_min_width / set_max_height / set_theme`                     | 尺寸与主题                                                                   |
 | `set_is_disabled(v)` / `is_disabled()`                           | 禁用开关                                                                     |
@@ -176,6 +178,20 @@ from hero_side_ui import Text
 
 这些字段适用于 dict、`ContextMenuItem` 构造和 `add_item()`。`label` / `title` 仍可作为字符串 `content` 的简写，不对应额外区域。
 
+### 悬停预览
+
+`preview` 字段接受一段文字或一个控件。鼠标悬停在该菜单项上约 350ms 后，预览内容会在行的侧边弹出（优先右侧，越界折返左侧），移开鼠标、悬停到其他行或菜单收起时立即关闭。带 `children` 的项优先展开子菜单，不弹预览。
+
+```python
+# 文字预览：自动换行，宽度上限 320px
+{"key": "info", "content": "详细信息", "preview": "这段说明文字会在悬停时弹出。"}
+
+# 控件预览：任意 QWidget
+{"key": "chart", "content": "用量", "preview": MyChartWidget()}
+```
+
+预览浮层的主题、圆角与阴影跟随菜单配置；类型不合法（既非字符串也非控件）在构造菜单时抛 `TypeError`。
+
 ### 独立更新区域
 
 | 方法                      | 接受类型                   |
@@ -205,6 +221,8 @@ item.set_shortcut(["command", "shift", "N"])
 ```
 
 上述数组组合显示 `⌘`、`⇧` 和文字 `N`，采用现有 `Kbd` 的组合按键样式，尺寸与主题跟随菜单。空数组 `[]` 表示清空 `shortcut` 区域；数组成员必须都是字符串，否则抛出 `TypeError`。需要自定义 `Kbd` 外观时，将自己创建的控件传给 `end_widget`；若同时设置 `shortcut`，两个区域都会显示。
+
+菜单级参数 `shortcut_labels=True` 时，数组快捷键改用可读文字名渲染（如 `Ctrl` 显示为文字 Control），运行时可用 `set_shortcut_labels()` 切换：
 
 ### 控件所有权
 

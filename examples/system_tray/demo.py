@@ -1,0 +1,206 @@
+"""演示系统托盘的图标挂载、点击分发与菜单弹出。
+
+在仓库根目录运行：uv run python examples/system_tray/demo.py。
+
+Windows 10 注意：新应用的托盘图标默认收在任务栏 ``^`` 溢出区，第一次运行
+请展开溢出区找图标；想固定常驻需在任务栏设置里手动拖出。
+"""
+
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from _base import DemoBase
+
+from hero_side_ui import Button, Caption, SystemTray, Textarea
+
+_TRAY_ITEMS = [
+    {
+        "key": "open",
+        "content": "打开主窗口",
+        "description": "把演示窗口拉回前台",
+        "icon": "mdi:window-open",
+        "shortcut": ["ctrl", "O"],
+        "preview": "悬停片刻就会弹出这块预览：可以放一段说明文字，"
+        "也可以放任意控件，移开鼠标或收起菜单后自动关闭。",
+    },
+    {
+        "key": "notify",
+        "content": "显示提示",
+        "icon": "mdi:bell-outline",
+        "shortcut": ["ctrl", "N"],
+    },
+    {
+        "key": "theme",
+        "content": "主题",
+        "icon": "mdi:palette-outline",
+        "shortcut": ["ctrl", "T"],
+        "children": [
+            {"key": "theme-light", "content": "浅色", "shortcut": ["ctrl", "alt", "L"]},
+            {"key": "theme-dark", "content": "深色", "shortcut": ["ctrl", "alt", "D"]},
+            {
+                "key": "theme-auto",
+                "content": "跟随系统",
+                "shortcut": ["ctrl", "alt", "A"],
+                "show_divider": True,
+            },
+            {"key": "theme-more", "content": "更多主题设置…"},
+        ],
+    },
+    {
+        "key": "tools",
+        "content": "工具",
+        "icon": "mdi:tools",
+        "children": [
+            {"key": "tools-capture", "content": "截取屏幕", "shortcut": ["PrtSc"]},
+            {
+                "key": "tools-pin",
+                "content": "置顶窗口",
+                "shortcut": ["ctrl", "P"],
+                "show_divider": True,
+            },
+            {"key": "tools-calc", "content": "计算器", "icon": "mdi:calculator"},
+        ],
+    },
+    {"key": "none", "content": "不可用示例", "is_disabled": True},
+    {
+        "key": "quit",
+        "content": "退出",
+        "description": "结束演示进程",
+        "icon": "mdi:logout",
+        "color": "danger",
+        "shortcut": ["ctrl", "Q"],
+        "show_divider": True,
+    },
+]
+
+_TRAY_PREVIEW = (
+    "HeroSideUI SystemTray\n悬停图标会弹出这块预览，右键打开菜单；移开鼠标自动关闭。"
+)
+
+
+class SystemTrayDemo(DemoBase):
+    """集中展示托盘挂载、触发器绑定与事件记录。"""
+
+    component_name = "SystemTray"
+
+    def build_content(self, layout, labels_bag):
+        """构建托盘演示区与事件日志。
+
+        Args:
+            layout: 示例内容的纵向布局。
+            labels_bag: 基类保留的兼容参数。
+        """
+        self.events = Textarea(is_readonly=True, min_rows=8, max_rows=8, disable_autosize=True)
+        layout.addWidget(Caption(
+            "托盘图标在任务栏右下角（Win10 新应用默认收在 ^ 溢出区）。"
+            "右键弹菜单：菜单带图标、快捷键指示（文字名形态）、描述、子菜单与分区；"
+            "悬停「打开主窗口」可见预览浮层；悬停托盘图标约半秒也弹同款预览；"
+            "左键单击有回调；中键走 triggered 信号。"
+        ))
+        layout.addWidget(self.events)
+
+        self.tray = SystemTray(
+            # 传 preview 会接管原生 tooltip（两者叠加会双重提示），二者只留一个
+            preview=_TRAY_PREVIEW,
+            items=_TRAY_ITEMS,
+            binds={
+                "left": self._on_left_click,
+                "middle": self._log_middle,
+            },
+            menu_shortcut_labels=True,
+        )
+        self.tray.menu().action.connect(self._on_menu_action)
+        self.tray.triggered.connect(self._log_triggered)
+        self.tray.show()
+        self._log("托盘已挂载，去任务栏右下角找图标")
+
+        for label, handler in (
+            ("隐藏托盘图标", lambda: self.tray.hide()),
+            ("恢复托盘图标", lambda: self.tray.show()),
+            ("关闭悬停预览", lambda: self.tray.set_preview(None)),
+            ("恢复悬停预览", lambda: self.tray.set_preview(_TRAY_PREVIEW)),
+            ("关窗不退程序（托盘常驻）", self._hide_window),
+        ):
+            button = Button(label)
+            button.clicked.connect(handler)
+            layout.addWidget(button)
+
+    def _on_left_click(self):
+        """左键单击回调：把窗口拉回前台。"""
+        self._log("left: 恢复窗口")
+        self.show()
+        self.raise_()
+        self.activateWindow()
+
+    def _log_middle(self):
+        """中键绑定回调。"""
+        self._log("middle: 回调被调用")
+
+    def _on_menu_action(self, key):
+        """托盘菜单动作分发。
+
+        Args:
+            key: 被激活菜单项的键。
+        """
+        self._log(f"menu action: {key}")
+        if key == "open":
+            self.show()
+            self.raise_()
+            self.activateWindow()
+        elif key == "notify":
+            self._log("notify 菜单项（通知归 Notification 组件，此处只记录）")
+        elif key.startswith("theme-"):
+            name = {
+                "theme-light": "浅色",
+                "theme-dark": "深色",
+                "theme-auto": "跟随系统",
+            }.get(key)
+            self._log(f"主题切换：{name or '更多设置'}（主题归 ThemeProvider，此处只记录）")
+        elif key == "quit":
+            self.close()
+
+    def _log_triggered(self, trigger):
+        """未绑定触发器的信号出口。
+
+        Args:
+            trigger: 规范化触发器描述符。
+        """
+        self._log(f"triggered: {trigger}")
+
+    def _hide_window(self):
+        """演示常驻后台：只藏窗口，托盘仍在。"""
+        self._log("窗口隐藏，托盘常驻（左键可唤回）")
+        self.hide()
+
+    def _log(self, line):
+        """追加一行事件日志。
+
+        Args:
+            line: 日志文本。
+        """
+        self.events.set_value(self.events.text() + line + "\n")
+
+    def closeEvent(self, event):
+        """窗口关闭时撤下托盘，不留孤儿图标。"""
+        self.tray.hide()
+        super().closeEvent(event)
+
+
+if __name__ == "__main__":
+    from PySide6.QtWidgets import QApplication
+
+    import hero_side_ui
+
+    app = QApplication(sys.argv)
+    hero_side_ui.HeroSideUIProvider.setup(app, theme="auto")
+    demo = SystemTrayDemo()
+    demo.show()
+
+    def _teardown():
+        """进程退出前撤下托盘图标，避免任务栏残留孤儿图标。"""
+        demo.tray.hide()
+
+    app.aboutToQuit.connect(_teardown)
+    sys.exit(app.exec())

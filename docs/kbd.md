@@ -36,6 +36,7 @@ Kbd(keys="command", radius="full", size="lg")  # 大号胶囊形
 | `platform`    | `"auto" \| "mac" \| "win" \| "linux"`              | `"auto"` | 平台路由：影响 `fn` / `alt` 的 icon；`auto` 由 `sys.platform` 决定        |
 | `theme`       | `"auto" \| "light" \| "dark"`                      | `"auto"` | 主题模式；auto 跟随 `ThemeProvider`                                       |
 | `use_unicode` | `bool`                                             | `False`  | True → 用 unicode 字符（HeroUI 原版形态）；False → 用项目内置 SVG（默认） |
+| `use_label`   | `bool`                                             | `False`  | True → 用可读文字名（如 Control）渲染按键；False → 符号或图标（默认）     |
 | `parent`      | `QWidget`                                          | `None`   | 父级                                                                      |
 
 ## KbdKey 全集（23 个）
@@ -83,6 +84,7 @@ Kbd(keys="command", radius="full", size="lg")  # 大号胶囊形
 | `set_children(text)`    | 重设 children 文字                                            |
 | `children_text()`       | 当前 children 文字                                            |
 | `set_use_unicode(bool)` | 切换 SVG / unicode 字符渲染                                   |
+| `set_use_label(bool)`   | 切换符号图标 / 可读文字名渲染；`use_label()` 读当前开关       |
 | `set_size(size)`        | 切换 sm / md / lg                                             |
 | `set_radius(radius)`    | 切换 none / sm / md / lg / full；传 None 切回“跟随 size 推断” |
 | `set_platform(p)`       | 切换 auto / mac / win / linux                                 |
@@ -101,6 +103,8 @@ Kbd(keys="command", radius="full", size="lg")  # 大号胶囊形
 ## 与 HeroUI 差异
 
 1. HeroUI 走 unicode 字符；本组件默认走内置 SVG，提供 `use_unicode=True` 还原原版形态。
+2. 本组件扩展 `use_label=True` 用可读文字名（Label 列）替代符号与图标，适配菜单快捷键等
+   需要直读文字的场景；HeroUI 原版无此形态。
 2. HeroUI 的 `classNames`（base/abbr/content）是 React tailwind-variants slot；Qt 版改为内部 QFrame + QLabel 子控件，外部用户无需关心 slot 名。
 3. HeroUI 原版无 `size` / `radius` / `platform` variant，本组件按项目惯例扩展。
 4. 拆开 `backspace` 与 `delete` 两个 KbdKey（HeroUI 共用 `delete=⌫`）。

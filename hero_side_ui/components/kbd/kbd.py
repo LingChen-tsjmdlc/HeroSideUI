@@ -28,6 +28,7 @@ from ._keys import (
     KBD_KEY_NAMES,
     KBD_KEYS_GLYPH_MAP,
     KBD_KEYS_LABEL_MAP,
+    KBD_KEYS_SHORT_MAP,
     VALID_PLATFORMS,
     resolve_icon,
 )
@@ -107,6 +108,7 @@ class Kbd(QFrame):
         platform: str = "auto",
         theme: str = "auto",
         use_unicode: bool = False,
+        use_label: bool = False,
         parent: QWidget | None = None,
     ):
         """创建键盘按键组件。
@@ -119,6 +121,7 @@ class Kbd(QFrame):
             platform: 图标平台（auto / mac / win / linux）。
             theme: auto / light / dark。
             use_unicode: 是否用 Unicode 字形替代 SVG。
+            use_label: 是否用可读文字名（如 Control）替代符号与图标。
             parent: Qt 父对象。
         """
         super().__init__(parent)
@@ -128,6 +131,7 @@ class Kbd(QFrame):
         self._children_text = str(children or "")
         self._keys: list[str] = self._normalize_keys(keys)
         self._use_unicode = bool(use_unicode)
+        self._use_label = bool(use_label)
         self._size = self._validate_size(size)
         # radius=None 哨兵：未显式传时跟随 size 推断
         self._radius_explicit = radius is not None
@@ -379,16 +383,28 @@ class Kbd(QFrame):
         spec = self._spec()
         fg = self._fg_color()
 
-        # 1) keys → SVG (默认) / Text(unicode 字符) (use_unicode=True 或无 SVG)
-        for key in self._keys:
-            title = KBD_KEYS_LABEL_MAP.get(key, key)
-            icon_name = None if self._use_unicode else resolve_icon(key, self._platform)
-            if icon_name:
-                w: QWidget = _KbdIconLabel(icon_name, title, spec["icon_size"], fg, self)
-            else:
-                glyph = KBD_KEYS_GLYPH_MAP.get(key, key)
-                w = self._make_text(glyph, title=title)
-            self._add_slot(w)
+        # 1) keys → 文字名(use_label) / SVG (默认) / Text(unicode 字符)
+        #    (use_unicode=True 或无 SVG)；use_label 多键时用加号连接成一个槽位
+        if self._use_label and len(self._keys) > 1:
+            label = "+".join(
+                KBD_KEYS_SHORT_MAP.get(k, KBD_KEYS_LABEL_MAP.get(k, k)) for k in self._keys
+            )
+            self._add_slot(self._make_text(label))
+        else:
+            for key in self._keys:
+                title = KBD_KEYS_LABEL_MAP.get(key, key)
+                if self._use_label:
+                    w: QWidget = self._make_text(
+                        KBD_KEYS_SHORT_MAP.get(key, title)
+                    )
+                else:
+                    icon_name = None if self._use_unicode else resolve_icon(key, self._platform)
+                    if icon_name:
+                        w = _KbdIconLabel(icon_name, title, spec["icon_size"], fg, self)
+                    else:
+                        glyph = KBD_KEYS_GLYPH_MAP.get(key, key)
+                        w = self._make_text(glyph, title=title)
+                self._add_slot(w)
 
         # 2) children 文本
         if self._children_text:
@@ -444,6 +460,26 @@ class Kbd(QFrame):
         self._use_unicode = bool(use_unicode)
         self._rebuild_slots()
         self._apply_styles()
+
+    def set_use_label(self, use_label: bool) -> None:
+        """切换可读文字名 / 符号渲染。
+
+        Args:
+            use_label: True 用可读文字名（如 Control），False 用符号或图标。
+        """
+        if bool(use_label) == self._use_label:
+            return
+        self._use_label = bool(use_label)
+        self._rebuild_slots()
+        self._apply_styles()
+
+    def use_label(self) -> bool:
+        """读取文字名渲染开关。
+
+        Returns:
+            是否用可读文字名替代符号与图标。
+        """
+        return self._use_label
 
     def set_size(self, size: str) -> None:
         """设置尺寸档位。
