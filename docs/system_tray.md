@@ -4,7 +4,7 @@
 
 HeroUI v2 没有对应组件，这是桌面端专属组件，与 Window、Dialog 同级定位。目标：一行代码把应用挂进系统托盘，右键弹出与 ContextMenu 完全同款的菜单，并给开发者完整的点击行为自定义能力。
 
-> 状态：已实现（v0.28.3+）。**Windows 10 优先**，本机为 Windows 10；离屏单测 60 项全绿；真机自动化验证 8/8 通过（程序化驱动：菜单激活、点应用外部关闭、菜单项点击、双击去重）。双击判别手感等主观项仍待日常使用确认；**macOS 原生菜单适配（v0.29+）**：mac 默认走 AppKit 原生 NSMenu（Docker 风格），HeroUI 自绘风格可用 `menu_style="custom"` 强制开启；Win11 / Linux 后续补验证。
+> 状态：已实现（v0.28.3+）。**Windows 10 优先**，本机为 Windows 10；离屏单测 60 项全绿；真机自动化验证 8/8 通过（程序化驱动：菜单激活、点应用外部关闭、菜单项点击、双击去重）。双击判别手感等主观项仍待日常使用确认；**macOS 原生菜单适配（v0.29+）**：mac 默认走 AppKit 原生 NSMenu（Docker 风格），HeroUI 自绘风格可用 `menu_style="custom"` 强制开启；**Linux 原生菜单适配（开发中）**：auto 语义扩展到 StatusNotifier 协议路径，右键菜单由面板代理（须挂 QMenu 才有菜单可请求），左/中键触发器照常；Win11 后续补验证。
 
 ## 它是什么
 
@@ -49,6 +49,10 @@ tray.bind("menu:quit", app.quit)
 # 想在 mac 上用 HeroUI 自绘菜单（右键弹、可定制外观）：
 tray = SystemTray(..., menu_style="custom")
 ```
+
+> **Linux 注意**：托盘右键被桌面面板（StatusNotifier 协议）代理消费——**自绘菜单
+> `custom` 在 Linux 上右键弹不出，Linux 只能用原生菜单**（auto/native）。左键、
+> 中键、修饰键触发器照常可用。详见「平台差异 → Linux」。
 
 ### 自定义点击方案
 
@@ -173,7 +177,7 @@ tray = SystemTray(icon=..., tooltip="我的应用", preview="后台同步运行�
 | `binds`   | `dict[str, action] \| None` | `None`    | 触发器到动作的初始绑定表，等价于逐个 bind()                                                                                       |
 | `menu_size` | `str`                     | `"sm"`    | 自建菜单的尺寸档位；仅 items 路径生效                                                                                             |
 | `menu_shortcut_labels` | `bool`        | `False`   | 自建菜单的数组快捷键是否用可读文字名渲染；仅 items 路径生效；mac 原生菜单恒为符号形态                                               |
-| `menu_style` | `str`                     | `"auto"`  | 菜单风格：`auto`（mac 原生 / 其余平台 HeroUI）、`native`（仅 mac，非 mac 告警回退）、`custom`（恒用 HeroUI 自绘）。见「平台差异」   |
+| `menu_style` | `str`                     | `"auto"`  | 菜单风格：`auto`（mac/Linux 原生 / Windows HeroUI 自绘）、`native`（仅 mac/Linux，Windows 上告警回退 auto）、`custom`（恒用 HeroUI 自绘；**Linux 上右键弹不出，勿在 Linux 用**，见「平台差异」）   |
 | `preview` | `str \| QWidget \| None`    | `None`    | 悬停托盘图标约 0.4 秒后弹出的预览浮层内容（见下文「托盘悬停预览」）；传值后会清空原生 tooltip 避免双重提示，None 恢复常规行为 |
 | `parent`  | `QObject \| None`           | `None`    | 生命周期所有者                                                                                                                    |
 
@@ -217,23 +221,44 @@ tray = SystemTray(icon=..., tooltip="我的应用", preview="后台同步运行�
 
 mac 上 `menu_style="auto"`（默认）路由到 **AppKit 原生菜单**：`QSystemTrayIcon.setContextMenu(QMenu)` 在 cocoa 平台被 Qt 转成 NSMenu 挂到 NSStatusItem（Qt 6.4+ 官方路径），行高、圆角、阴影、勾选、子菜单、快捷键符号（⌘ ⌃ ⌥ ⇧）全部系统绘制——形如 Docker 的原生观感，与本库 HeroUI 风格完全解耦、外观不可定制（这正是设计意图）。
 
-| 事项 | 口径 |
-|------|------|
-| 图标形态 | 模板图标（`QIcon.setIsMask(True)`）：单色图案、系统按状态栏明暗自动反色；品牌图标以纯图案形态渲染 |
-| 快捷键显示 | 恒为符号形态（`menu_shortcut_labels` 无效）；语义交换：HeroUI `ctrl` → ⌃（Control）、`command`/`cmd` → ⌘、`alt`/`option` → ⌥，与 HeroUI Kbd token 语义一致 |
-| 菜单结构 | 图标、文案（description 以 ` — ` 拼合）、勾选（`is_checked`）、禁用、分割线（`show_divider`）、多级子菜单全保留；自定义控件区域（start/end_widget、preview）原生菜单不支持，忽略 |
-| 菜单弹出行为 | AppKit 标准：左键或右键点击图标弹菜单（无 Context 激活）；若 `bind` 了 `left`/`right` 触发器，组件自动卸载原生菜单把点击还给触发器（`unbind` 后重新挂载） |
-| 菜单项动作 | 绑定 `menu:<key>` 触发器接住单项回调；未绑定的项发 `triggered` 信号携带 `"menu:<key>"` |
-| `menu=` 实例 | 原生风格下忽略并告警（原生菜单由 items 树转换而来） |
-| `menu()` | 返回 None；改用 `native_menu()` 拿 QMenu 引用 |
-| 守卫 | 左/右键入口守卫在原生风格下不适用（原生行为固定，菜单入口恒可达） |
-| 强制 HeroUI 风格 | `menu_style="custom"`：与 Windows 完全同款的自绘菜单（含快捷键文字形态开关等全部能力） |
+| 事项             | 口径                                                                                                                                                                             |
+|------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| 图标形态         | 模板图标（`QIcon.setIsMask(True)`）：单色图案、系统按状态栏明暗自动反色；品牌图标以纯图案形态渲染                                                                                |
+| 快捷键显示       | 恒为符号形态（`menu_shortcut_labels` 无效）；语义交换：HeroUI `ctrl` → ⌃（Control）、`command`/`cmd` → ⌘、`alt`/`option` → ⌥，与 HeroUI Kbd token 语义一致                       |
+| 菜单结构         | 图标、文案（description 以 ` — ` 拼合）、勾选（`is_checked`）、禁用、分割线（`show_divider`）、多级子菜单全保留；自定义控件区域（start/end_widget、preview）原生菜单不支持，忽略 |
+| 菜单弹出行为     | AppKit 标准：左键或右键点击图标弹菜单（无 Context 激活）；若 `bind` 了 `left`/`right` 触发器，组件自动卸载原生菜单把点击还给触发器（`unbind` 后重新挂载）                        |
+| 菜单项动作       | 绑定 `menu:<key>` 触发器接住单项回调；未绑定的项发 `triggered` 信号携带 `"menu:<key>"`                                                                                           |
+| `menu=` 实例     | 原生风格下忽略并告警（原生菜单由 items 树转换而来）                                                                                                                              |
+| `menu()`         | 返回 None；改用 `native_menu()` 拿 QMenu 引用                                                                                                                                    |
+| 守卫             | 左/右键入口守卫在原生风格下不适用（原生行为固定，菜单入口恒可达）                                                                                                                |
+| 强制 HeroUI 风格 | `menu_style="custom"`：与 Windows 完全同款的自绘菜单（含快捷键文字形态开关等全部能力）                                                                                           |
 
 > 版本注意：Qt 6.11.0 在 macOS 14+ 上有托盘菜单打开崩溃（`-[NSEvent clickCount]` 断言），6.11.3 修复；本库依赖已升至 PySide6 6.12.1（含修复）。真机 NSStatusItem 挂载、geometry 有效性、模板图标明暗适配已在 macOS 26.2 实测通过。
 
-### 其他平台
+### Linux（原生菜单，v0.29+）
 
-Linux / Win11 的行为差异（菜单弹出方向、图标模板色）实现后补实测记录。接口跨平台不变。
+> **一句话结论：Linux 只能用原生菜单（auto/native）。** `menu_style="custom"` 的右键入口在 Linux 不存在——右键被面板代理消费，自绘菜单没有触发路径。
+
+Linux 桌面的系统托盘走 **AppIndicator / StatusNotifierItem 协议**：托盘图标由桌面面板（GNOME 等）代管，右键时是**面板主动向应用请求菜单**——应用必须先 `setContextMenu()` 挂上 QMenu，面板才有菜单可取。不给菜单时右键表现为无响应且指针转圈（探针实测：GNOME 45 / X11，右键 Context 信号不到达，伴随 `XAyatanaSecondaryActivate` 警告）。因此 Linux 上 `menu_style="auto"`（默认）与 mac 同样路由到原生菜单，`"native"` 也是合法取值。
+
+`NativeMenuBuilder` 产的是纯 Qt QMenu（无 AppKit 专有代码），Qt 在 xcb 平台自动经 StatusNotifier 协议把菜单递给面板按系统样式渲染。
+
+| 事项             | 口径                                                                                                                                                         |
+|------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| 菜单弹出行为     | 与 mac **不同**：挂菜单只拦右键（面板右键时请求菜单），左键/中键照常发 activated 触发器信号——`left`、`middle`、修饰键、双击绑定全部照常生效                  |
+| `right` 绑定     | 原生风格下**收不到**（右键被面板代理消费用于弹菜单，没有其他投递路径）。`left`/`middle`/修饰键/双击绑定不受影响                                                                                              |
+| 菜单挂载         | 有菜单数据恒挂载，绑定不参与判定（mac 规则会因 left/right 绑定卸载菜单，Linux 不能照搬——卸载后右键就是死键）                                                 |
+| 快捷键显示       | 无 mac 符号交换：`ctrl` 直通 Qt Ctrl（面板按桌面主题渲染，通常显示文字如 "Ctrl+O"）                                                                          |
+| 菜单结构         | 图标、文案、勾选、禁用、分割线、子菜单全保留（QMenu 纯 Qt 结构，与 mac 同一份转换代码）                                                                      |
+| 子菜单展开       | **点击展开**，悬停无效（GNOME Shell 渲染菜单，交互策略随面板；实测 Ubuntu 24.04 / GNOME 45）。mac/Windows 原生菜单为悬停展开，属平台习惯差异                 |
+| 悬停预览         | `tray.geometry()` 在部分环境返回无效矩形（图标收在溢出区等），预览自然不弹；X11 + GNOME 实测无效                                                             |
+| 菜单关闭         | QMenu 有正常 `aboutToHide` 信号，会话复位走信号（mac 的 80ms 鼠标轮询不启用）                                                                                |
+| 菜单项动作       | 与 mac 一致：`menu:<key>` 绑定回调优先，未绑定项发 `triggered` 携带 `"menu:<key>"`                                                                           |
+| 强制 HeroUI 风格 | **`menu_style="custom"` 在 Linux 不可用**：自绘菜单可程序化弹出，但右键触发路径被面板拦截——用户右键无任何菜单入口。Linux 恒用原生菜单（auto/native） |
+
+### Windows 11（待验证）
+
+桌面三大平台仅剩 Win11 未实测（Win10 已全量验收，同为 HeroUI 自绘菜单路径）。待核验项：菜单弹出方向、图标模板色。接口跨平台不变。
 
 ## 技术路线
 
@@ -271,6 +296,17 @@ Linux / Win11 的行为差异（菜单弹出方向、图标模板色）实现后
 - [x] `set_items()` 原生菜单重建
 - [x] offscreen 单测 84 项全绿（含 12 项 mac 原生专项）
 - [ ] 原生菜单打开/关闭的交互手感与 macOS 14+ 崩溃修复回归（需日常使用确认）
+
+虚拟机（Ubuntu 24.04 / GNOME 45 / X11 / VMware）逐项核验：
+
+- [x] 探针定位右键失灵根因：面板请求菜单但应用未挂 `setContextMenu`（Left/Middle 激活正常到达）
+- [x] 右键弹出原生菜单（面板代理渲染），指针不再转圈，`XAyatanaSecondaryActivate` 警告消失
+- [x] 菜单项点击回发 `menu:<key>` 动作；触发器绑定、悬停预览、窗口按钮均正常
+- [x] danger 项视觉信号：Linux 下退出项图标染 danger 红（文案无法逐项上色的降级路径）
+- [x] 子菜单**点击展开**，悬停无效——面板 AppIndicator 扩展的交互策略（菜单由 GNOME Shell 渲染，
+      悬停/点击行为应用侧不可控；同系统其他 AppIndicator 托盘应用行为一致）。与 mac（悬停展开）、
+      Windows（悬停展开）属平台原生习惯差异，非缺陷
+- [ ] 托盘图标在顶栏的摆放位置由面板按注册顺序决定（应用侧不可控，非缺陷，无验收项）
 
 ## 确定不做的
 

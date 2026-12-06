@@ -24,6 +24,12 @@ requires_win32 = pytest.mark.skipif(
 )
 # macOS 原生菜单测试：仅在 darwin 上有意义。
 requires_mac = pytest.mark.skipif(sys.platform != "darwin", reason="mac 原生菜单（NSMenu）仅 macOS")
+# 原生菜单合法平台（mac/Linux）：auto 路由到 native，native 不告警。
+native_platform = sys.platform == "darwin" or sys.platform.startswith("linux")
+# Linux 原生菜单测试：StatusNotifier 协议路径（QMenu 由面板代理）。
+requires_linux = pytest.mark.skipif(
+    not sys.platform.startswith("linux"), reason="Linux 托盘 StatusNotifier 路径仅 Linux"
+)
 
 
 _KEEP_ALIVE: list = []
@@ -885,9 +891,9 @@ class TestMacNativeMenu:
     """mac 原生菜单：路由、快捷键语义、挂载策略与动作回发。"""
 
     def test_default_style_routes_by_platform(self, qtbot):
-        """mac 上 auto 路由到原生；menu_style 回读一致。"""
+        """mac/Linux 上 auto 路由到原生；其余平台自绘。"""
         tray = _tray(qtbot, items=[{"key": "a", "content": "A"}])
-        if sys.platform == "darwin":
+        if native_platform:
             assert tray.menu_style() == "native"
             assert tray.menu() is None
         else:
@@ -895,16 +901,16 @@ class TestMacNativeMenu:
             assert tray.menu() is not None
 
     def test_custom_style_forces_heroui_menu(self, qtbot):
-        """menu_style='custom' 在 mac 上也用 HeroUI ContextMenu。"""
+        """menu_style='custom' 在原生平台也用 HeroUI ContextMenu。"""
         tray = _tray(qtbot, items=[{"key": "a", "content": "A"}], menu_style="custom")
         assert tray.menu_style() == "custom"
         assert tray.menu() is not None
         assert tray.native_menu() is None
 
-    def test_native_style_off_mac_warns_and_falls_back(self, qtbot):
-        """非 mac 平台强制 native：告警并回退 auto。"""
-        if sys.platform == "darwin":
-            pytest.skip("mac 上 native 是合法取值，不触发回退")
+    def test_native_style_unsupported_warns_and_falls_back(self, qtbot):
+        """不支持原生菜单的平台强制 native：告警并回退 auto。"""
+        if native_platform:
+            pytest.skip("mac/Linux 上 native 是合法取值，不触发回退")
         with pytest.warns(UserWarning, match="only supported on macOS"):
             tray = _tray(qtbot, items=[{"key": "a", "content": "A"}], menu_style="native")
         assert tray.menu_style() == "custom"
@@ -916,9 +922,7 @@ class TestMacNativeMenu:
 
     def test_default_menu_style_static(self):
         """default_menu_style 按平台返回 native / custom。"""
-        assert SystemTray.default_menu_style() == (
-            "native" if sys.platform == "darwin" else "custom"
-        )
+        assert SystemTray.default_menu_style() == ("native" if native_platform else "custom")
 
     @requires_mac
     def test_native_menu_structure(self, qtbot):
@@ -954,12 +958,81 @@ class TestMacNativeMenu:
         assert light.isCheckable() and light.isChecked()
         assert menu.actions()[0].icon().isNull() is False
 
+    # ---- Linux StatusNotifier 路径（QMenu 纯 Qt 结构，结构断言与 mac 共通）----
+
+    @requires_linux
+    def test_linux_menu_structure_matches_mac(self, qtbot):
+        """Linux 原生菜单结构与 mac 用例同款断言（纯 Qt QMenu 平台无关）。"""
+        tray = _tray(
+            qtbot,
+            items=[
+                {"key": "open", "content": "打开", "icon": "mdi:window-open"},
+                {
+                    "key": "theme",
+                    "content": "主题",
+                    "children": [
+                        {"key": "light", "content": "浅色", "is_checked": True},
+                        {"key": "dark", "content": "深色", "show_divider": True},
+                    ],
+                },
+                {"key": "quit", "content": "退出", "show_divider": True},
+            ],
+            menu_style="native",
+        )
+        menu = tray._ensure_native_menu()
+        texts = [a.text() for a in menu.actions() if not a.isSeparator()]
+        assert texts == ["打开", "主题", "退出"]
+        theme = next(a for a in menu.actions() if a.text() == "主题")
+        assert theme.menu() is not None
+        light = next(a for a in theme.menu().actions() if a.text() == "浅色")
+        assert light.isCheckable() and light.isChecked()
+
+    @requires_linux
+    def test_linux_shortcut_passthrough(self, qtbot):
+        """Linux 无 mac 符号交换：ctrl 直通 Qt Control。"""
+        from PySide6.QtGui import QKeySequence
+
+        from hero_side_ui.components.system_tray._native_menu import mac_key_sequence
+
+        seq = mac_key_sequence(["ctrl", "O"])
+        assert seq.toString() == "Ctrl+O"
+        seq = mac_key_sequence(["command", "D"])
+        # command 在 Linux 无 ⌘ 语义，原样映射 Qt Ctrl（HeroUI command=⌘=Ctrl）
+        assert seq.toString() == "Ctrl+D"
+        assert mac_key_sequence([]) is None
+
+    @requires_linux
+    def test_linux_mount_always_on(self, qtbot):
+        """Linux 挂载规则：有菜单数据恒挂载，绑定不卸载（右键无其他投递路径）。"""
+        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}], menu_style="native")
+        tray.show()
+        assert tray._tray.contextMenu() is not None
+        # mac 规则会因 left/right 绑定卸载菜单；Linux 必须保持挂载。
+        tray.bind("left", lambda: None)
+        assert tray._tray.contextMenu() is not None
+        tray.bind("right", lambda: None)
+        assert tray._tray.contextMenu() is not None
+        tray.hide()
+
+    @requires_linux
+    def test_linux_about_hide_resets_session(self, qtbot):
+        """Linux 菜单关闭走 aboutToHide 复位会话，不依赖鼠标轮询。"""
+        from PySide6.QtCore import QPoint
+
+        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}], menu_style="native")
+        menu = tray._ensure_native_menu()
+        menu.popup(QPoint(10, 10))
+        until(lambda: tray._native_menu_open is True)
+        menu.close()
+        until(lambda: tray._native_menu_open is False)
+        assert tray._native_poll is None or not tray._native_poll.isActive()
+
     @requires_mac
     def test_native_shortcut_symbols(self, qtbot):
         """快捷键 token 经交换后落位正确：ctrl→⌃、command→⌘。"""
         from PySide6.QtGui import QKeySequence
 
-        from hero_side_ui.components.system_tray._native_mac import mac_key_sequence
+        from hero_side_ui.components.system_tray._native_menu import mac_key_sequence
 
         # HeroUI 语义 ctrl = Control 键 = Qt Meta（mac 显示 ⌃）
         seq = mac_key_sequence(["ctrl", "O"])
@@ -991,7 +1064,7 @@ class TestMacNativeMenu:
 
     @requires_mac
     def test_native_menu_action_routing(self, qtbot):
-        """菜单项激活：menu: 键绑定回调优先，否则 triggered 信号。"""
+        """菜单项激活：menu: 键绑定回调优先，否则 triggered 信号（mac 版）。"""
         tray = _tray(qtbot, items=[{"key": "a", "content": "A"}], menu_style="native")
         called = []
         tray.bind("menu:a", lambda: called.append("hit"))
@@ -1002,9 +1075,22 @@ class TestMacNativeMenu:
         tray._on_native_menu_action("nope")
         assert seen == ["menu:nope"]
 
-    @requires_mac
+    @requires_linux
+    def test_linux_action_routing_matches_mac(self, qtbot):
+        """菜单项激活路由在 Linux 同样成立（纯 Qt 信号逻辑）。"""
+        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}], menu_style="native")
+        called = []
+        tray.bind("menu:a", lambda: called.append("hit"))
+        tray._on_native_menu_action("a")
+        assert called == ["hit"]
+        seen = []
+        tray.triggered.connect(lambda t: seen.append(t))
+        tray._on_native_menu_action("nope")
+        assert seen == ["menu:nope"]
+
+    @requires_linux
     def test_native_set_items_rebuilds(self, qtbot):
-        """set_items 置空缓存并重建原生菜单。"""
+        """set_items 置空缓存并重建原生菜单（Linux 同款，mac 版见上）。"""
         tray = _tray(qtbot, items=[{"key": "a", "content": "A"}], menu_style="native")
         tray.show()
         before = tray.native_menu()
@@ -1015,7 +1101,7 @@ class TestMacNativeMenu:
         assert texts == ["B"]
         tray.hide()
 
-    @requires_mac
+    @requires_linux
     def test_native_menu_from_context_menu_items(self, qtbot):
         """ContextMenuSection / ContextMenuItem 实例树也能转原生菜单。"""
         from hero_side_ui import ContextMenuItem, ContextMenuSection
@@ -1032,16 +1118,16 @@ class TestMacNativeMenu:
         assert acts[2].text() == "项二"
         assert acts[2].isEnabled() is False
 
-    @requires_mac
+    @requires_linux
     def test_native_menu_guard_relaxed(self, qtbot):
-        """原生风格不套用左/右键守卫（原生行为固定，点击归 AppKit）。"""
+        """原生风格不套用左/右键守卫（点击语义由平台协议接管）。"""
         tray = _tray(qtbot, items=[{"key": "a", "content": "A"}], menu_style="native")
         # 原生风格下菜单非空但没有 left/right open_menu 绑定也不报错。
         assert tray.bindings() == {}
         tray.bind("middle", lambda: None)
         tray.unbind("middle")
 
-    @requires_mac
+    @requires_linux
     def test_native_style_ignores_external_menu(self, qtbot):
         """原生风格下 menu= 实例被忽略并告警。"""
         from hero_side_ui import ContextMenu

@@ -4,15 +4,21 @@
 图标注入、触发器分发和"在正确的时机弹 ContextMenu"。菜单能力整层复用
 ContextMenu，托盘是它的瘦子。
 
-macOS 菜单风格分叉（menu_style 参数）：
+菜单风格分叉（menu_style 参数）：
 - ``"auto"``（默认）：mac 用原生 AppKit 菜单（setContextMenu → NSMenu，
-  完全系统渲染，形如 Docker / 系统 menubar 三件套），其余平台用
-  HeroUI 自绘 ContextMenu——保持既有行为不变。
-- ``"native"``：强制原生菜单（仅 mac 支持，其他平台回退 auto 并告警）。
-- ``"custom"``：强制 HeroUI 自绘菜单（mac 上也用我们这一套）。
+  完全系统渲染，形如 Docker / 系统 menubar 三件套）；Linux 桌面（GNOME
+  等）经 StatusNotifierItem 协议由面板代管托盘，右键时面板主动向应用
+  请求菜单——不给 setContextMenu 就没菜单，因此 Linux 同样走原生
+  QMenu（由面板绘制，形如系统托盘应用）；Windows 用 HeroUI 自绘
+  ContextMenu——保持既有行为不变。
+- ``"native"``：强制原生菜单（仅 macOS/Linux 支持，Windows 上回退 auto
+  并告警）。
+- ``"custom"``：强制 HeroUI 自绘菜单（mac/Linux 上也用我们这一套；
+  注意 Linux 下自绘路径右键仍被面板拦截，无法弹出——见托盘协议说明）。
 
-原生路径下 ContextMenu 数据树被转换成 QMenu（图标、文案、⌘⌃⌥⇧ 快捷键
-符号、勾选、禁用、分割线、子菜单全保留），点击回发统一的 action 语义。
+原生路径下 ContextMenu 数据树被转换成 QMenu（图标、文案、快捷键符号、
+勾选、禁用、分割线、子菜单全保留），点击回发统一的 action 语义。mac
+的 Ctrl→⌘ 符号交换仅 mac 生效，Linux 快捷键直通 Qt 修饰键。
 """
 
 from __future__ import annotations
@@ -32,7 +38,7 @@ from ...icons import IconSource, get_icon
 from ..context_menu import ContextMenu
 from ..popover import Popover, PopoverContent
 from ..text import Text
-from ._native_mac import NativeMenuBuilder, is_mac
+from ._native_menu import NativeMenuBuilder, is_linux, is_mac
 from ._trigger import (
     NONE,
     OPEN_MENU,
@@ -124,18 +130,19 @@ class SystemTray(QObject):
             menu: 自建 ContextMenu 实例；与 items 二选一，同传时以 menu 为准并告警。
                 原生风格（mac native）下忽略此参数（原生菜单由 items 转换而来）。
             menu_on: 快捷菜单绑定：left / right / both / None；None 交给 bind() 接管。
-                mac 原生菜单下此参数无意义（原生行为固定为点击图标弹菜单），
-                但 bind 的其余触发器绑定仍生效。
+                原生风格（mac/Linux）下此参数不参与默认绑定：mac 点击图标即弹
+                菜单（系统消费点击）；Linux 右键由面板代理弹菜单、左键保持
+                触发器语义，bind 的其余绑定仍生效。
             binds: 触发器到动作的初始绑定表，等价于逐个 bind()。
             menu_size: 自建菜单的尺寸档位，默认 sm。托盘菜单贴着系统原生菜单
                 （行高紧凑、字号 12-13px），应用内 md 档在托盘旁边显得肥大；
                 仅自建菜单生效，外部 menu= 实例的档位归调用方管。
             menu_shortcut_labels: 自建菜单的数组快捷键是否用可读文字名渲染；
                 False 用符号或图标形态。仅自建菜单生效；原生菜单恒为符号形态。
-            menu_style: 菜单风格：auto（mac 原生 / 其余平台 HeroUI）、
-                native（仅 mac，强制原生）、custom（恒用 HeroUI 自绘）。
-                原生风格菜单完全由 AppKit 渲染（快捷键符号、圆角、阴影、
-                子菜单展开动画均为系统样式），不可定制外观。
+            menu_style: 菜单风格：auto（mac/Linux 原生 / Windows HeroUI 自绘）、
+                native（仅 mac/Linux，强制原生）、custom（恒用 HeroUI 自绘）。
+                原生风格菜单完全由系统渲染（mac 为 AppKit 样式；Linux 经
+                StatusNotifierItem 协议由桌面面板绘制），不可定制外观。
             preview: 悬停托盘图标弹出的预览内容（文字或控件）。传入后组件
                 轮询鼠标位置检测悬停，弹出自定义浮层替代系统原生提示；
                 仍想保留原生提示就别传 preview、只设 tooltip。
@@ -150,19 +157,22 @@ class SystemTray(QObject):
             raise ValueError(f"menu_on must be one of {list(_MENU_ON_CHOICES)}")
         if menu_style not in _MENU_STYLE_CHOICES:
             raise ValueError(f"menu_style must be one of {list(_MENU_STYLE_CHOICES)}")
-        if menu_style == "native" and not is_mac():
+        if menu_style == "native" and not (is_mac() or is_linux()):
             warnings.warn(
-                "menu_style='native' is only supported on macOS; falling back to 'auto'\n"
-                "menu_style='native' 仅支持 macOS，已回退为 auto",
+                "menu_style='native' is only supported on macOS/Linux; falling back to 'auto'\n"
+                "menu_style='native' 仅支持 macOS/Linux，已回退为 auto",
                 stacklevel=2,
             )
             menu_style = "auto"
         if menu is not None and items:
             warnings.warn("both menu and items given; using menu and ignoring items", stacklevel=2)
 
-        # 解析最终菜单风格：auto 在 mac 上取原生，其余取自绘。
+        # 解析最终菜单风格：auto 在 mac/Linux 上取原生，Windows 取自绘。
+        # Linux 桌面托盘走 AppIndicator/StatusNotifierItem 协议，面板代管
+        # 菜单（右键时面板向应用要菜单）——不给 setContextMenu 面板要不到
+        # 菜单，右键表现为无响应；挂上 QMenu 后由面板按系统样式渲染。
         self._menu_style = menu_style
-        self._native = (menu_style == "auto" and is_mac()) or menu_style == "native"
+        self._native = (menu_style == "auto" and (is_mac() or is_linux())) or menu_style == "native"
         self._external_menu = menu is not None
         self._items_source = items
         if self._native:
@@ -174,7 +184,7 @@ class SystemTray(QObject):
                     stacklevel=2,
                 )
             self._menu = None
-            self._native_menu: QMenu | None = None
+            self._native_menu = None
             self._native_builder = NativeMenuBuilder(self)
             self._binds: dict[str, object] = {}
         else:
@@ -207,11 +217,6 @@ class SystemTray(QObject):
         if preview is not None:
             # 自定义预览接管悬停提示：原生 tooltip 与自绘浮层同弹很怪。
             self._tray.setToolTip("")
-        if self._native:
-            # 构造期只预构建菜单数据，不挂 contextMenu：
-            # 是否挂载取决于用户是否绑定了鼠标触发器（binds 阶段决定）。
-            self._native_menu = None
-            self._native_builder = NativeMenuBuilder(self)
         self._double_resolver = DoubleClickResolver(
             double_interval_ms=QApplication.doubleClickInterval(),
             on_single=self._dispatch,
@@ -259,9 +264,9 @@ class SystemTray(QObject):
         """返回当前平台的默认菜单风格。
 
         Returns:
-            macOS 返回 "native"，其余平台返回 "custom"。
+            macOS/Linux 返回 "native"，Windows 返回 "custom"。
         """
-        return "native" if is_mac() else "custom"
+        return "native" if (is_mac() or is_linux()) else "custom"
 
     def menu_style(self) -> str:
         """读取生效的菜单风格。
@@ -391,7 +396,7 @@ class SystemTray(QObject):
         return self._menu
 
     def native_menu(self) -> QMenu | None:
-        """返回托盘正在使用的原生 QMenu（mac 原生风格专用）。
+        """返回托盘正在使用的原生 QMenu（原生风格专用，mac/Linux）。
 
         Returns:
             原生菜单 QMenu；非原生风格返回 None。
@@ -402,7 +407,7 @@ class SystemTray(QObject):
         """绑定或覆盖一个触发器动作。
 
         Args:
-            trigger: 触发器描述符，语法 [修饰键+]按键[@双击]；mac 原生
+            trigger: 触发器描述符，语法 [修饰键+]按键[@双击]；原生
                 风格额外支持 ``menu:<key>``（菜单项动作，key 为菜单项键）。
             action: "open_menu"、"none" 或可调用对象。
 
@@ -413,6 +418,8 @@ class SystemTray(QObject):
             mac 原生风格下绑定 left/right 鼠标触发器会把点击从原生菜单
             手里拿回来（菜单改由右键触发的场景：右键绑定后右键归你、
             左键归菜单；两个都绑则菜单只能经 native_menu() 程序化弹出）。
+            Linux 原生风格下 right 绑定收不到（右键被面板代理消费，
+            用于弹菜单），left/中键/修饰键绑定照常生效。
         """
         validate_action(action)
         if trigger.startswith("menu:"):
@@ -495,25 +502,36 @@ class SystemTray(QObject):
                 items = []
             self._native_menu = self._native_builder.build(items)
             self._native_menu.aboutToShow.connect(self._on_native_menu_about)
+            self._native_menu.aboutToHide.connect(self._on_native_menu_hidden)
         return self._native_menu
 
     def _on_native_menu_about(self) -> None:
         """原生菜单即将弹出：登记会话并停掉悬停预览。
 
-        菜单与预览互斥；会话结束（菜单关闭）由 _poll_native_menu_closed
-        的鼠标按下轮询检测后清理。
+        菜单与预览互斥；会话结束（菜单关闭）mac 由 _poll_native_menu_closed
+        的鼠标按下轮询检测后清理（NSMenu 关闭不回传 Qt 信号）；Linux 的
+        QMenu 有正常 aboutToHide，走 _on_native_menu_hidden 复位，无需轮询。
         """
         self._native_menu_open = True
         self.close_preview()
-        if self._native_poll is None:
-            poll = QTimer(self)
-            poll.setInterval(_NATIVE_MENU_POLL_MS)
-            poll.timeout.connect(self._poll_native_menu_closed)
-            self._native_poll = poll
-        self._native_poll.start()
+        if is_mac():
+            if self._native_poll is None:
+                poll = QTimer(self)
+                poll.setInterval(_NATIVE_MENU_POLL_MS)
+                poll.timeout.connect(self._poll_native_menu_closed)
+                self._native_poll = poll
+            self._native_poll.start()
+
+    def _on_native_menu_hidden(self) -> None:
+        """原生菜单关闭（Linux 路径）：复位会话登记。
+
+        mac 不走这里——aboutToHide 在 NSMenu 托盘路径不发射，关闭由
+        _poll_native_menu_closed 轮询推断。
+        """
+        self._native_menu_open = False
 
     def _poll_native_menu_closed(self) -> None:
-        """原生菜单会话的关闭轮询（仅会话登记期运行）。
+        """原生菜单会话的关闭轮询（mac 专属，仅会话登记期运行）。
 
         NSMenu 关闭不回传 Qt 信号。菜单跟踪期间任何鼠标左键按下（点
         菜单项、点外部、点其他图标）都会先结束 AppKit 的菜单跟踪——
@@ -529,7 +547,7 @@ class SystemTray(QObject):
             self._native_poll.stop()
 
     def _sync_native_menu_mount(self) -> None:
-        """按当前触发器绑定同步原生菜单的挂载状态。
+        """按当前触发器绑定同步原生菜单的挂载状态（mac / Linux 规则分叉）。
 
         mac AppKit 规则：NSStatusItem 挂了 menu 后，左键点击被系统
         消费用于弹菜单（activated 不再发 Trigger）。所以：
@@ -541,11 +559,27 @@ class SystemTray(QObject):
           原生风格下触发 popup）。
 
         修饰键绑定（ctrl+left 等）与双击、中键不影响挂载判定。
+
+        Linux StatusNotifier 规则不同：挂菜单只拦右键（面板右键时向
+        应用请求菜单），左键/中键照常发 activated Trigger；且右键菜单
+        没有其他投递路径——不挂菜单右键就是死键（面板请求不到菜单，
+        指针转圈）。所以 Linux 有菜单数据就恒挂载，绑定不参与判定；
+        right 绑定在 Linux 原生风格下收不到（右键被面板消费）。
         """
         if not self._native:
             return
-        plain = [k for k in ("left", "right") if k in self._binds]
-        should_mount = not plain
+        if is_linux():
+            # StatusNotifier 规则：挂菜单只拦右键（面板右键时向应用请求
+            # 菜单），左键/中键照常发 activated；右键菜单没有其他投递
+            # 路径，不挂菜单右键就是死键（面板请求不到菜单，指针转圈）。
+            # 所以有菜单数据就恒挂载，绑定不参与判定（right 绑定在
+            # Linux 原生风格下收不到，右键被面板消费）。
+            should_mount = self._items_source is not None
+        else:
+            # AppKit 规则：挂菜单吃掉左键点击（activated 不再发 Trigger），
+            # 绑了 left/right 就得卸载菜单把点击还给触发器。
+            plain = [k for k in ("left", "right") if k in self._binds]
+            should_mount = not plain
         mounted = self._tray.contextMenu() is not None
         if should_mount and not mounted:
             self._tray.setContextMenu(self._ensure_native_menu())

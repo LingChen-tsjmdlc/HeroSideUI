@@ -142,14 +142,23 @@ class SystemTrayDemo(DemoBase):
             labels_bag: 基类保留的兼容参数。
         """
         self.events = Textarea(is_readonly=True, min_rows=8, max_rows=8, disable_autosize=True)
-        self._native_default = sys.platform == "darwin"
-        if self._native_default:
+        # 原生菜单平台（mac/Linux）走组件自己的判定，别用平台名硬编码。
+        self._native_default = SystemTray.default_menu_style() == "native"
+        if sys.platform == "darwin":
             layout.addWidget(
                 Caption(
                     "托盘图标在屏幕顶部菜单栏右侧（mac 原生 NSMenu：点击图标弹菜单，"
                     "快捷键为 ⌘⌃⌥⇧ 符号形态，勾选、子菜单、分割线全为系统样式，"
                     "形如 Docker）。下方按钮可切换 HeroSideUI 自绘风格菜单；"
                     "中键与修饰键点击走 triggered 信号；悬停图标弹自定义预览。"
+                )
+            )
+        elif sys.platform.startswith("linux"):
+            layout.addWidget(
+                Caption(
+                    "托盘图标由桌面面板代管（StatusNotifier 协议，GNOME 常收在顶栏右侧）。"
+                    "右键弹面板代理的原生菜单（面板渲染系统样式）；左键/中键照常发"
+                    "触发器信号；悬停预览依赖图标矩形，部分环境拿不到则不弹。"
                 )
             )
         else:
@@ -166,16 +175,27 @@ class SystemTrayDemo(DemoBase):
         self._build_tray()
         self.tray.triggered.connect(self._log_triggered)
         self.tray.show()
-        self._log(
-            f"托盘已挂载（菜单风格：{self.tray.menu_style()}），macOS 去屏幕顶栏右侧找图标"
-            if sys.platform == "darwin"
-            else "托盘已挂载，去任务栏右下角找图标"
-        )
+        if sys.platform == "darwin":
+            self._log("托盘已挂载（菜单风格：native），去屏幕顶栏右侧找图标")
+        elif sys.platform.startswith("linux"):
+            self._log(f"托盘已挂载（菜单风格：{self.tray.menu_style()}），去桌面面板托盘区找图标")
+        else:
+            self._log("托盘已挂载，去任务栏右下角找图标")
 
         if self._native_default:
-            switch = Button("切换为 HeroSideUI 菜单风格")
-            switch.clicked.connect(self._switch_menu_style)
-            layout.addWidget(switch)
+            # 风格切换按钮仅 mac 提供：Linux 自绘菜单的右键触发路径被
+            # 面板拦截（StatusNotifier 协议：右键归面板代理弹菜单），
+            # 切过去右键永远弹不出——不提供这个入口避免误导。
+            if sys.platform == "darwin":
+                switch = Button("切换为 HeroSideUI 菜单风格")
+                switch.clicked.connect(self._switch_menu_style)
+                layout.addWidget(switch)
+            else:
+                layout.addWidget(
+                    Caption(
+                        "Linux 下右键由桌面面板代理弹原生菜单，HeroUI 自绘风格不适用（右键路径被面板拦截）。"
+                    )
+                )
 
         for label, handler in (
             ("隐藏托盘图标", lambda: self.tray.hide()),
@@ -191,11 +211,12 @@ class SystemTrayDemo(DemoBase):
     def _build_tray(self):
         """按当前平台默认风格构建托盘。"""
         if self._native_default:
-            # mac 原生：点击图标弹原生菜单（left 不绑，点击归 AppKit）。
+            # mac/Linux 原生：菜单由系统代理（mac 点击弹、Linux 右键弹），
             # 菜单项动作统一走 triggered("menu:<key>")。
+            items = _MAC_TRAY_ITEMS if sys.platform == "darwin" else _TRAY_ITEMS
             self.tray = SystemTray(
                 preview=_TRAY_PREVIEW,
-                items=_MAC_TRAY_ITEMS,
+                items=items,
                 binds={"middle": self._log_middle},
             )
         else:
