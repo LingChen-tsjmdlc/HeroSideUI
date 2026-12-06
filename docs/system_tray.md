@@ -4,7 +4,7 @@
 
 HeroUI v2 没有对应组件，这是桌面端专属组件，与 Window、Dialog 同级定位。目标：一行代码把应用挂进系统托盘，右键弹出与 ContextMenu 完全同款的菜单，并给开发者完整的点击行为自定义能力。
 
-> 状态：已实现（v0.28.3+）。**Windows 10 优先**，本机为 Windows 10；离屏单测 60 项全绿；真机自动化验证 8/8 通过（程序化驱动：菜单激活、点应用外部关闭、菜单项点击、双击去重）。双击判别手感等主观项仍待日常使用确认；Win11 / macOS / Linux 后续补验证。
+> 状态：已实现（v0.28.3+）。**Windows 10 优先**，本机为 Windows 10；离屏单测 60 项全绿；真机自动化验证 8/8 通过（程序化驱动：菜单激活、点应用外部关闭、菜单项点击、双击去重）。双击判别手感等主观项仍待日常使用确认；**macOS 原生菜单适配（v0.29+）**：mac 默认走 AppKit 原生 NSMenu（Docker 风格），HeroUI 自绘风格可用 `menu_style="custom"` 强制开启；Win11 / Linux 后续补验证。
 
 ## 它是什么
 
@@ -38,6 +38,17 @@ tray.menu().action.connect(lambda key: ...)
 ```
 
 默认行为：右键弹菜单，左键、中键、双击未绑定。
+
+**macOS 上**：同一份代码默认改走系统原生菜单（AppKit NSMenu）——点击图标弹菜单、快捷键显示 ⌘⌃⌥⇧ 符号、勾选与子菜单全为系统样式（形如 Docker）。菜单项动作走 `triggered` 信号（携带 `"menu:<key>"`）或 `bind("menu:<key>", ...)`：
+
+```python
+tray = SystemTray(icon="mdi:application-brackets-outline", items=[...])
+tray.triggered.connect(lambda t: handle(t) if t.startswith("menu:") else ...)
+# 或给单项绑回调：
+tray.bind("menu:quit", app.quit)
+# 想在 mac 上用 HeroUI 自绘菜单（右键弹、可定制外观）：
+tray = SystemTray(..., menu_style="custom")
+```
 
 ### 自定义点击方案
 
@@ -161,7 +172,8 @@ tray = SystemTray(icon=..., tooltip="我的应用", preview="后台同步运行�
 | `menu_on` | `str \| None`               | `"right"` | 快捷菜单绑定：`left` / `right` / `both` / `None`。None 表示不自动绑，交给 `bind()` 全权接管                                       |
 | `binds`   | `dict[str, action] \| None` | `None`    | 触发器到动作的初始绑定表，等价于逐个 bind()                                                                                       |
 | `menu_size` | `str`                     | `"sm"`    | 自建菜单的尺寸档位；仅 items 路径生效                                                                                             |
-| `menu_shortcut_labels` | `bool`        | `False`   | 自建菜单的数组快捷键是否用可读文字名渲染；仅 items 路径生效                                                                       |
+| `menu_shortcut_labels` | `bool`        | `False`   | 自建菜单的数组快捷键是否用可读文字名渲染；仅 items 路径生效；mac 原生菜单恒为符号形态                                               |
+| `menu_style` | `str`                     | `"auto"`  | 菜单风格：`auto`（mac 原生 / 其余平台 HeroUI）、`native`（仅 mac，非 mac 告警回退）、`custom`（恒用 HeroUI 自绘）。见「平台差异」   |
 | `preview` | `str \| QWidget \| None`    | `None`    | 悬停托盘图标约 0.4 秒后弹出的预览浮层内容（见下文「托盘悬停预览」）；传值后会清空原生 tooltip 避免双重提示，None 恢复常规行为 |
 | `parent`  | `QObject \| None`           | `None`    | 生命周期所有者                                                                                                                    |
 
@@ -174,7 +186,9 @@ tray = SystemTray(icon=..., tooltip="我的应用", preview="后台同步运行�
 | `set_tooltip(text)`                                        | 更新悬浮提示；传 None 清除                                              |
 | `set_items(items)`                                         | 重建菜单内容（仅 items 路径；menu= 路径下抛 RuntimeError）              |
 | `menu()`                                                   | 返回托盘正在使用的 ContextMenu 引用                                     |
-| `bind(trigger, action)` / `unbind(trigger)` / `bindings()` | 触发器绑定管理；bind 覆盖 menu_on 与既有绑定                            |
+| `bind(trigger, action)` / `unbind(trigger)` / `bindings()` | 触发器绑定管理；bind 覆盖 menu_on 与既有绑定；mac 原生风格额外支持 `menu:<key>` 键绑定菜单项动作 |
+| `menu_style()` | 读取生效菜单风格：native 或 custom |
+| `native_menu()` | mac 原生风格下返回 QMenu 引用（menu() 为 None 时用它）       |
 | `set_preview(value)`                                       | 更新悬停预览内容；传 None 恢复常规行为（不还原构造前的原生 tooltip 文案） |
 | `close_preview()`                                          | 立即关闭当前预览浮层（若在显示）                                        |
 | `preview_visible()`                                        | 预览浮层是否正在显示                                                    |
@@ -197,10 +211,29 @@ tray = SystemTray(icon=..., tooltip="我的应用", preview="后台同步运行�
 | 新装应用托盘图标默认进任务栏 `^` 溢出折叠区 | 系统行为，需用户在任务栏设置里手动固定常驻；demo 首跑须知                                                          |
 | 托盘图标尺寸                                | 系统决定（16 / 20 / 24 px），SVG 按目标尺寸渲染保证高分屏清晰                                                      |
 | 修饰键快照                                  | 激活信号不带修饰键信息，槽内用 `QGuiApplication.queryKeyboardModifiers()` 现场快照（待实测托盘激活时点上的可靠性） |
+| 菜单风格                                    | 恒为 HeroUI 自绘（`menu_style` 传 `"native"` 会告警回退）                                                          |
+
+### macOS（原生菜单，v0.29+）
+
+mac 上 `menu_style="auto"`（默认）路由到 **AppKit 原生菜单**：`QSystemTrayIcon.setContextMenu(QMenu)` 在 cocoa 平台被 Qt 转成 NSMenu 挂到 NSStatusItem（Qt 6.4+ 官方路径），行高、圆角、阴影、勾选、子菜单、快捷键符号（⌘ ⌃ ⌥ ⇧）全部系统绘制——形如 Docker 的原生观感，与本库 HeroUI 风格完全解耦、外观不可定制（这正是设计意图）。
+
+| 事项 | 口径 |
+|------|------|
+| 图标形态 | 模板图标（`QIcon.setIsMask(True)`）：单色图案、系统按状态栏明暗自动反色；品牌图标以纯图案形态渲染 |
+| 快捷键显示 | 恒为符号形态（`menu_shortcut_labels` 无效）；语义交换：HeroUI `ctrl` → ⌃（Control）、`command`/`cmd` → ⌘、`alt`/`option` → ⌥，与 HeroUI Kbd token 语义一致 |
+| 菜单结构 | 图标、文案（description 以 ` — ` 拼合）、勾选（`is_checked`）、禁用、分割线（`show_divider`）、多级子菜单全保留；自定义控件区域（start/end_widget、preview）原生菜单不支持，忽略 |
+| 菜单弹出行为 | AppKit 标准：左键或右键点击图标弹菜单（无 Context 激活）；若 `bind` 了 `left`/`right` 触发器，组件自动卸载原生菜单把点击还给触发器（`unbind` 后重新挂载） |
+| 菜单项动作 | 绑定 `menu:<key>` 触发器接住单项回调；未绑定的项发 `triggered` 信号携带 `"menu:<key>"` |
+| `menu=` 实例 | 原生风格下忽略并告警（原生菜单由 items 树转换而来） |
+| `menu()` | 返回 None；改用 `native_menu()` 拿 QMenu 引用 |
+| 守卫 | 左/右键入口守卫在原生风格下不适用（原生行为固定，菜单入口恒可达） |
+| 强制 HeroUI 风格 | `menu_style="custom"`：与 Windows 完全同款的自绘菜单（含快捷键文字形态开关等全部能力） |
+
+> 版本注意：Qt 6.11.0 在 macOS 14+ 上有托盘菜单打开崩溃（`-[NSEvent clickCount]` 断言），6.11.3 修复；本库依赖已升至 PySide6 6.12.1（含修复）。真机 NSStatusItem 挂载、geometry 有效性、模板图标明暗适配已在 macOS 26.2 实测通过。
 
 ### 其他平台
 
-macOS / Linux / Win11 的行为差异（菜单弹出方向、图标模板色）实现后补实测记录。接口跨平台不变。
+Linux / Win11 的行为差异（菜单弹出方向、图标模板色）实现后补实测记录。接口跨平台不变。
 
 ## 技术路线
 
@@ -226,6 +259,18 @@ macOS / Linux / Win11 的行为差异（菜单弹出方向、图标模板色）�
 - [ ] `geometry()` 在本机返回有效矩形的比例（当前退回鼠标位置的兜底已验证可用）
 
 > Win10 注意：新应用的托盘图标默认收在任务栏 `^` 溢出区，且前几次点击可能需要展开溢出面板。溢出面板关闭不影响菜单会话（菜单为独立激活窗口，失活即关）。
+
+本机（macOS 26.2 / Qt 6.12.1）逐项核验：
+
+- [x] NSStatusItem 真实挂载（`geometry()` 返回有效矩形，图标在状态栏可见）
+- [x] 原生菜单结构转换：图标、文案、⌘⌃⌥⇧ 快捷键符号、勾选、禁用、分割线、多级子菜单
+- [x] 快捷键语义交换：`ctrl`→⌃、`command`→⌘（与 HeroUI Kbd token 一致）
+- [x] 模板图标（isMask）适配状态栏明暗
+- [x] 菜单挂载策略：绑定 left/right 后卸载、unbind 后恢复
+- [x] 菜单项动作回发（`menu:<key>` 绑定回调与 triggered 兜底）
+- [x] `set_items()` 原生菜单重建
+- [x] offscreen 单测 84 项全绿（含 12 项 mac 原生专项）
+- [ ] 原生菜单打开/关闭的交互手感与 macOS 14+ 崩溃修复回归（需日常使用确认）
 
 ## 确定不做的
 

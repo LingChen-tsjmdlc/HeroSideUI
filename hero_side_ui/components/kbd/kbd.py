@@ -394,9 +394,7 @@ class Kbd(QFrame):
             for key in self._keys:
                 title = KBD_KEYS_LABEL_MAP.get(key, key)
                 if self._use_label:
-                    w: QWidget = self._make_text(
-                        KBD_KEYS_SHORT_MAP.get(key, title)
-                    )
+                    w: QWidget = self._make_text(KBD_KEYS_SHORT_MAP.get(key, title))
                 else:
                     icon_name = None if self._use_unicode else resolve_icon(key, self._platform)
                     if icon_name:

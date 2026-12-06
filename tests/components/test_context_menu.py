@@ -131,7 +131,6 @@ class TestDataAndOwnership:
 
     def test_shortcut_labels_toggle_rebuilds_kbd(self, make_menu):
         """菜单级 shortcut_labels 下发到每行 Kbd，切换时立即重建。"""
-        from hero_side_ui.components.context_menu.item import ContextMenuItem
         from hero_side_ui.components.kbd.kbd import _KbdIconLabel
 
         item = ContextMenuItem(key="x", content="打开", shortcut=["ctrl", "O"])
@@ -162,7 +161,7 @@ class TestDataAndOwnership:
         """
         from hero_side_ui.components.context_menu._preview import PreviewPopup
         from hero_side_ui.core import ThemeProvider
-        from hero_side_ui.core.shadow_paint import shadow_margin, layers_for
+        from hero_side_ui.core.shadow_paint import layers_for, shadow_margin
 
         class _Owner:
             _theme = ThemeProvider.instance().current_theme

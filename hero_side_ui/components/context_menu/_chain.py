@@ -266,7 +266,9 @@ class MenuChain(MenuNavigation, QObject):
         host = (
             None
             if topmost
-            else host_window(source) if source is not None else host_window(active_window)
+            else host_window(source)
+            if source is not None
+            else host_window(active_window)
         )
         if isinstance(host, MenuWindow):
             host = None
@@ -881,8 +883,18 @@ class MenuChain(MenuNavigation, QObject):
         self.area = popup_area_at(self.pos, live(self.host_ref), self.source(), (margin,) * 4)
         size = root.measured_size(owner, self.area)
         if self.anchor is not None:
+            anchor = self.anchor
+            gap = 6
+            if self.topmost and anchor.bottom() < self.area.top():
+                # macOS 托盘场景：图标整体在屏幕可用区上方的菜单栏里，
+                # 锚矩形 below 候选会被 clamp 压到 area 顶，与图标之间
+                # 撑出一条大空隙（阴影留白高度）。把锚底边贴到 area 顶
+                # 并去掉额外 gap：阴影留白已是缓冲，菜单紧贴菜单栏下沿
+                # 弹出（与原生 NSMenu 行为一致）。
+                anchor = QRect(anchor.x(), self.area.top() - 1, anchor.width(), 2)
+                gap = 0
             rect, _ = anchored_rect(
-                self.anchor, size, self.area, self.anchor_side, centered=True, gap=6
+                anchor, size, self.area, self.anchor_side, centered=True, gap=gap
             )
         else:
             rect = root_rect(self.pos, size, self.area)

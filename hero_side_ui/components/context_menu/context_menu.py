@@ -214,6 +214,11 @@ class ContextMenu(QObject):
         点击应用外部的任何区域（桌面、其他程序）都会触发应用失活并关闭菜单，
         对齐原生托盘菜单的行为。锚矩形无效时退回当前鼠标位置按点弹出。
 
+        macOS 贴顶约束：菜单窗口带阴影留白且系统强制窗口整体落在屏幕
+        可用区内——托盘图标在菜单栏（可用区上方），md 阴影的 48px 留白
+        会让菜单主体被压出大空隙。托盘会话临时降为 sm 阴影（18px），
+        弹出结束恢复原配置；窗口外观几乎无差，菜单紧贴菜单栏下沿。
+
         Args:
             global_rect: 托盘图标的全局矩形；无效时退回鼠标位置。
 
@@ -222,20 +227,26 @@ class ContextMenu(QObject):
         """
         if not isinstance(global_rect, QRect):
             raise TypeError("global_rect must be a QRect")
-        if not global_rect.isValid():
-            self._chain.popup(QCursor.pos(), None, topmost=True)
-            return
-        # anchor 传 None：锚点信息只用于定位，不进入被动模式。
-        # topmost 必须开：系统托盘面板（隐藏图标弹窗）是置顶窗口，
-        # 普通层级菜单即使拿到前台也会被它整个盖住。
-        self._chain.popup(
-            global_rect.center(),
-            None,
-            anchor=global_rect,
-            anchor_side="up",
-            passive=False,
-            topmost=True,
-        )
+        saved_shadow = self._shadow
+        if self._shadow not in ("none", "sm"):
+            self._shadow = "sm"
+        try:
+            if not global_rect.isValid():
+                self._chain.popup(QCursor.pos(), None, topmost=True)
+                return
+            # anchor 传 None：锚点信息只用于定位，不进入被动模式。
+            # topmost 必须开：系统托盘面板（隐藏图标弹窗）是置顶窗口，
+            # 普通层级菜单即使拿到前台也会被它整个盖住。
+            self._chain.popup(
+                global_rect.center(),
+                None,
+                anchor=global_rect,
+                anchor_side="up",
+                passive=False,
+                topmost=True,
+            )
+        finally:
+            self._shadow = saved_shadow
 
     @staticmethod
     def _validate_source(source):

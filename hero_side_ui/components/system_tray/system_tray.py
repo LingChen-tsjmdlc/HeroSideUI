@@ -3,17 +3,27 @@
 系统托盘的本体（图标绘制、悬浮提示、点击行为）归操作系统；本组件只做
 图标注入、触发器分发和"在正确的时机弹 ContextMenu"。菜单能力整层复用
 ContextMenu，托盘是它的瘦子。
+
+macOS 菜单风格分叉（menu_style 参数）：
+- ``"auto"``（默认）：mac 用原生 AppKit 菜单（setContextMenu → NSMenu，
+  完全系统渲染，形如 Docker / 系统 menubar 三件套），其余平台用
+  HeroUI 自绘 ContextMenu——保持既有行为不变。
+- ``"native"``：强制原生菜单（仅 mac 支持，其他平台回退 auto 并告警）。
+- ``"custom"``：强制 HeroUI 自绘菜单（mac 上也用我们这一套）。
+
+原生路径下 ContextMenu 数据树被转换成 QMenu（图标、文案、⌘⌃⌥⇧ 快捷键
+符号、勾选、禁用、分割线、子菜单全保留），点击回发统一的 action 语义。
 """
 
 from __future__ import annotations
 
 import ctypes
 import sys
-import weakref
+import warnings
 
-from PySide6.QtCore import QObject, QRect, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QObject, QPoint, QRect, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QCursor, QGuiApplication, QIcon, QPixmap
-from PySide6.QtWidgets import QApplication, QSystemTrayIcon, QWidget
+from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget
 from shiboken6 import isValid
 
 from ..._shared.brand import brand_image
@@ -22,22 +32,28 @@ from ...icons import IconSource, get_icon
 from ..context_menu import ContextMenu
 from ..popover import Popover, PopoverContent
 from ..text import Text
+from ._native_mac import NativeMenuBuilder, is_mac
 from ._trigger import (
-    DoubleClickResolver,
     NONE,
     OPEN_MENU,
+    DoubleClickResolver,
     guard_menu_entry,
     normalize_trigger,
     snapshot_to_trigger,
-    validate_action,
     split_trigger,
+    validate_action,
 )
 
 _MENU_ON_CHOICES = ("left", "right", "both", None)
+_MENU_STYLE_CHOICES = ("auto", "native", "custom")
 
 # Windows 任务栏托盘图标的目标尺寸（系统按 DPI 选 16/20/24），渲染一版全尺寸
 # 交给系统缩放，保证高分屏下清晰。
 _TRAY_ICON_PX = 64
+
+# macOS 状态栏图标目标尺寸（NSStatusItem 标准约 16-18pt；取 18 保证
+# 品牌图案在菜单栏里清晰可辨）。
+_MAC_TRAY_ICON_PX = 18
 
 # 菜单外鼠标按下监视：轮询间隔与要查的虚拟键（左键、右键、中键）。
 _OUTSIDE_POLL_MS = 30
@@ -53,6 +69,9 @@ _REPLAY_DELAY_MS = 350
 # 托盘图标悬停检测的轮询间隔与进入图标后的预览延迟（毫秒）。
 _HOVER_POLL_MS = 120
 _HOVER_SHOW_DELAY_MS = 400
+
+# 原生菜单会话关闭检测的轮询间隔（毫秒）。
+_NATIVE_MENU_POLL_MS = 80
 
 
 class _TrayAnchor(QWidget):
@@ -92,6 +111,7 @@ class SystemTray(QObject):
         binds: dict | None = None,
         menu_size: str = "sm",
         menu_shortcut_labels: bool = False,
+        menu_style: str = "auto",
         preview=None,
         parent: QObject | None = None,
     ):
@@ -102,40 +122,75 @@ class SystemTray(QObject):
             tooltip: 悬浮提示；None 不设置。
             items: 菜单项或分组序列，格式与 ContextMenu 一致。
             menu: 自建 ContextMenu 实例；与 items 二选一，同传时以 menu 为准并告警。
+                原生风格（mac native）下忽略此参数（原生菜单由 items 转换而来）。
             menu_on: 快捷菜单绑定：left / right / both / None；None 交给 bind() 接管。
+                mac 原生菜单下此参数无意义（原生行为固定为点击图标弹菜单），
+                但 bind 的其余触发器绑定仍生效。
             binds: 触发器到动作的初始绑定表，等价于逐个 bind()。
             menu_size: 自建菜单的尺寸档位，默认 sm。托盘菜单贴着系统原生菜单
                 （行高紧凑、字号 12-13px），应用内 md 档在托盘旁边显得肥大；
                 仅自建菜单生效，外部 menu= 实例的档位归调用方管。
             menu_shortcut_labels: 自建菜单的数组快捷键是否用可读文字名渲染；
-                False 用符号或图标形态。仅自建菜单生效。
+                False 用符号或图标形态。仅自建菜单生效；原生菜单恒为符号形态。
+            menu_style: 菜单风格：auto（mac 原生 / 其余平台 HeroUI）、
+                native（仅 mac，强制原生）、custom（恒用 HeroUI 自绘）。
+                原生风格菜单完全由 AppKit 渲染（快捷键符号、圆角、阴影、
+                子菜单展开动画均为系统样式），不可定制外观。
             preview: 悬停托盘图标弹出的预览内容（文字或控件）。传入后组件
                 轮询鼠标位置检测悬停，弹出自定义浮层替代系统原生提示；
                 仍想保留原生提示就别传 preview、只设 tooltip。
             parent: 生命周期所有者。
 
         Raises:
-            ValueError: menu_on、binds 键或菜单入口守卫校验失败。
+            ValueError: menu_on、menu_style、binds 键或菜单入口守卫校验失败。
             TypeError: binds 的键或动作类型不合法。
         """
         super().__init__(parent)
         if menu_on not in _MENU_ON_CHOICES:
             raise ValueError(f"menu_on must be one of {list(_MENU_ON_CHOICES)}")
-        if menu is not None and items:
-            import warnings
-
-            warnings.warn("both menu and items given; using menu and ignoring items", stacklevel=2)
-        self._external_menu = menu is not None
-        if menu is not None:
-            self._menu = menu
-        else:
-            self._menu = ContextMenu(
-                items=items,
-                size=menu_size,
-                shortcut_labels=menu_shortcut_labels,
-                parent=self,
+        if menu_style not in _MENU_STYLE_CHOICES:
+            raise ValueError(f"menu_style must be one of {list(_MENU_STYLE_CHOICES)}")
+        if menu_style == "native" and not is_mac():
+            warnings.warn(
+                "menu_style='native' is only supported on macOS; falling back to 'auto'\n"
+                "menu_style='native' 仅支持 macOS，已回退为 auto",
+                stacklevel=2,
             )
-        self._binds: dict[str, object] = {}
+            menu_style = "auto"
+        if menu is not None and items:
+            warnings.warn("both menu and items given; using menu and ignoring items", stacklevel=2)
+
+        # 解析最终菜单风格：auto 在 mac 上取原生，其余取自绘。
+        self._menu_style = menu_style
+        self._native = (menu_style == "auto" and is_mac()) or menu_style == "native"
+        self._external_menu = menu is not None
+        self._items_source = items
+        if self._native:
+            # 原生风格：menu= 实例被忽略（原生菜单由 items 树转换而来）。
+            if menu is not None:
+                warnings.warn(
+                    "menu= instance is ignored with native menu style\n"
+                    "原生菜单风格下 menu= 实例不生效，请改用 items",
+                    stacklevel=2,
+                )
+            self._menu = None
+            self._native_menu: QMenu | None = None
+            self._native_builder = NativeMenuBuilder(self)
+            self._binds: dict[str, object] = {}
+        else:
+            self._native_menu = None
+            self._native_builder = None
+            if menu is not None:
+                self._menu = menu
+            else:
+                self._menu = ContextMenu(
+                    items=items,
+                    size=menu_size,
+                    shortcut_labels=menu_shortcut_labels,
+                    parent=self,
+                )
+            self._binds: dict[str, object] = {}
+
         self._outside_watch: QTimer | None = None
         self._button_down = False
         self._preview_value = preview
@@ -152,6 +207,11 @@ class SystemTray(QObject):
         if preview is not None:
             # 自定义预览接管悬停提示：原生 tooltip 与自绘浮层同弹很怪。
             self._tray.setToolTip("")
+        if self._native:
+            # 构造期只预构建菜单数据，不挂 contextMenu：
+            # 是否挂载取决于用户是否绑定了鼠标触发器（binds 阶段决定）。
+            self._native_menu = None
+            self._native_builder = NativeMenuBuilder(self)
         self._double_resolver = DoubleClickResolver(
             double_interval_ms=QApplication.doubleClickInterval(),
             on_single=self._dispatch,
@@ -159,16 +219,28 @@ class SystemTray(QObject):
         )
         self._tray.activated.connect(self._on_activated)
         # 默认绑定在显式 binds 之前建立，保证后者可以覆盖 menu_on。
-        if menu_on == "right":
-            self._binds["right"] = OPEN_MENU
-        elif menu_on == "left":
-            self._binds["left"] = OPEN_MENU
-        elif menu_on == "both":
-            self._binds["left"] = OPEN_MENU
-            self._binds["right"] = OPEN_MENU
+        if not self._native:
+            if menu_on == "right":
+                self._binds["right"] = OPEN_MENU
+            elif menu_on == "left":
+                self._binds["left"] = OPEN_MENU
+            elif menu_on == "both":
+                self._binds["left"] = OPEN_MENU
+                self._binds["right"] = OPEN_MENU
         for trigger, action in (binds or {}).items():
             self.bind(trigger, action)
-        guard_menu_entry(self._binds, self._has_items())
+        if not self._native:
+            guard_menu_entry(self._binds, self._has_items())
+        # 原生菜单风格下 mac 主题联动：系统明暗切换时刷新模板图标。
+        self._color_scheme_connected = False
+        # 原生菜单会话登记：aboutToShow 置位，鼠标按下轮询清位。
+        self._native_menu_open = False
+        self._native_poll: QTimer | None = None
+        if self._native:
+            self._connect_color_scheme()
+            # mac 原生默认行为：点击图标弹菜单（AppKit 消费点击）。
+            # 若用户绑定了 left/right 触发器则不挂菜单，把点击还给触发器。
+            self._sync_native_menu_mount()
         ThemeProvider.instance().register(self)
 
     # ---- 公开 API ----
@@ -182,17 +254,37 @@ class SystemTray(QObject):
         """
         return QSystemTrayIcon.isSystemTrayAvailable()
 
+    @staticmethod
+    def default_menu_style() -> str:
+        """返回当前平台的默认菜单风格。
+
+        Returns:
+            macOS 返回 "native"，其余平台返回 "custom"。
+        """
+        return "native" if is_mac() else "custom"
+
+    def menu_style(self) -> str:
+        """读取生效的菜单风格。
+
+        Returns:
+            "native" 或 "custom"（构造后即固定，不做运行时切换）。
+        """
+        return "native" if self._native else "custom"
+
     def show(self) -> None:
         """把图标挂上系统托盘。
 
         系统不支持托盘时发 Python warning，不崩溃。
         """
         if not self.is_available():
-            import warnings
-
-            warnings.warn("system tray is not available on this platform. \n 此系统平台还不支持托盘这个组件。", stacklevel=2)
+            warnings.warn(
+                "system tray is not available on this platform. \n 此系统平台还不支持托盘这个组件。",
+                stacklevel=2,
+            )
             return
         self._tray.show()
+        if self._native:
+            self._sync_native_menu_mount()
         if self._preview_value is not None:
             self._start_hover_watch()
 
@@ -272,9 +364,18 @@ class SystemTray(QObject):
             RuntimeError: 菜单来自构造时传入的 menu= 实例，内容归调用方管。
             ValueError: 新内容让菜单失去左/右键入口。
         """
+        if self._native:
+            self._items_source = items
+            self._native_menu = None
+            if self._tray.contextMenu() is not None:
+                # 已挂载状态：立即重建并重新挂载。
+                self._tray.setContextMenu(None)
+                self._tray.setContextMenu(self._ensure_native_menu())
+            return
         if self._external_menu:
             raise RuntimeError(
-                "set_items() is unavailable when the tray uses an external menu= instance \n 当托盘使用外部菜单等于 instance 时，Set_items（）不可用"
+                "set_items() is unavailable when the tray uses an external menu= instance \n"
+                " 当托盘使用外部菜单等于 instance 时，Set_items（）不可用"
             )
         self._menu.set_items(items)
         guard_menu_entry(self._binds, self._has_items())
@@ -282,45 +383,81 @@ class SystemTray(QObject):
     def menu(self) -> ContextMenu:
         """返回托盘正在使用的 ContextMenu 引用。
 
+        原生菜单风格（mac native）下没有 ContextMenu 实例，返回 None。
+
         Returns:
-            托盘菜单的 ContextMenu 实例。
+            托盘菜单的 ContextMenu 实例；原生风格返回 None。
         """
         return self._menu
+
+    def native_menu(self) -> QMenu | None:
+        """返回托盘正在使用的原生 QMenu（mac 原生风格专用）。
+
+        Returns:
+            原生菜单 QMenu；非原生风格返回 None。
+        """
+        return self._native_menu
 
     def bind(self, trigger: str, action) -> None:
         """绑定或覆盖一个触发器动作。
 
         Args:
-            trigger: 触发器描述符，语法 [修饰键+]按键[@双击]。
+            trigger: 触发器描述符，语法 [修饰键+]按键[@双击]；mac 原生
+                风格额外支持 ``menu:<key>``（菜单项动作，key 为菜单项键）。
             action: "open_menu"、"none" 或可调用对象。
 
         Raises:
             ValueError / TypeError: 触发器或动作非法；或覆盖后违反菜单入口守卫。
+
+        Note:
+            mac 原生风格下绑定 left/right 鼠标触发器会把点击从原生菜单
+            手里拿回来（菜单改由右键触发的场景：右键绑定后右键归你、
+            左键归菜单；两个都绑则菜单只能经 native_menu() 程序化弹出）。
         """
-        normalized = normalize_trigger(trigger)
         validate_action(action)
+        if trigger.startswith("menu:"):
+            # 原生菜单项动作：键形如 menu:open；不做触发器解析。
+            key = trigger[5:]
+            if not key or ":" in key:
+                raise ValueError(f"menu action trigger {trigger!r} must be 'menu:<item-key>'")
+            next_binds = dict(self._binds)
+            next_binds[trigger] = NONE if action == NONE else action
+            self._binds = next_binds
+            return
+        normalized = normalize_trigger(trigger)
         next_binds = dict(self._binds)
         if action == NONE:
             next_binds[normalized] = NONE
         else:
             next_binds[normalized] = action
-        guard_menu_entry(next_binds, self._has_items())
+        if not self._native:
+            guard_menu_entry(next_binds, self._has_items())
         self._binds = next_binds
+        if self._native:
+            self._sync_native_menu_mount()
 
     def unbind(self, trigger: str) -> None:
         """移除一个触发器绑定。
 
         Args:
-            trigger: 触发器描述符。
+            trigger: 触发器描述符（或 menu:<key>）。
 
         Raises:
-            ValueError / TypeError: 触发器非法或移除后违反菜单入口守卫。
+            ValueError: 触发器非法或移除后违反菜单入口守卫。
         """
+        if trigger.startswith("menu:"):
+            next_binds = dict(self._binds)
+            next_binds.pop(trigger, None)
+            self._binds = next_binds
+            return
         normalized = normalize_trigger(trigger)
         next_binds = dict(self._binds)
         next_binds.pop(normalized, None)
-        guard_menu_entry(next_binds, self._has_items())
+        if not self._native:
+            guard_menu_entry(next_binds, self._has_items())
         self._binds = next_binds
+        if self._native:
+            self._sync_native_menu_mount()
 
     def bindings(self) -> dict:
         """返回当前绑定的只读快照。
@@ -339,6 +476,109 @@ class SystemTray(QObject):
         self._tray_icon = self._render_icon(self._icon_source, theme=theme)
         self._tray.setIcon(self._tray_icon)
 
+    # ---- macOS 原生菜单 ----
+
+    def _ensure_native_menu(self) -> QMenu:
+        """构建原生菜单（按需）并返回。
+
+        构建源为最近一次 set_items/items 的数据树；已构建时直接复用，
+        set_items 会置空缓存触发重建。挂 aboutToShow 信号登记会话状态：
+        NSMenu 的跟踪循环不回传 Qt 信号（aboutToHide 在托盘路径不发射），
+        关闭时机靠 activated（点菜单项）与轮询鼠标左键按下兜底推断。
+
+        Returns:
+            原生 QMenu 实例。
+        """
+        if self._native_menu is None:
+            items = self._items_source
+            if items is None:
+                items = []
+            self._native_menu = self._native_builder.build(items)
+            self._native_menu.aboutToShow.connect(self._on_native_menu_about)
+        return self._native_menu
+
+    def _on_native_menu_about(self) -> None:
+        """原生菜单即将弹出：登记会话并停掉悬停预览。
+
+        菜单与预览互斥；会话结束（菜单关闭）由 _poll_native_menu_closed
+        的鼠标按下轮询检测后清理。
+        """
+        self._native_menu_open = True
+        self.close_preview()
+        if self._native_poll is None:
+            poll = QTimer(self)
+            poll.setInterval(_NATIVE_MENU_POLL_MS)
+            poll.timeout.connect(self._poll_native_menu_closed)
+            self._native_poll = poll
+        self._native_poll.start()
+
+    def _poll_native_menu_closed(self) -> None:
+        """原生菜单会话的关闭轮询（仅会话登记期运行）。
+
+        NSMenu 关闭不回传 Qt 信号。菜单跟踪期间任何鼠标左键按下（点
+        菜单项、点外部、点其他图标）都会先结束 AppKit 的菜单跟踪——
+        以 80ms 轮询检测"会话登记后的首次左键按下"来结束登记。误差
+        一轮无碍：用途只是重新允许悬停预览弹出。
+        """
+        if not self._native_menu_open:
+            self._native_poll.stop()
+            return
+        buttons = QApplication.mouseButtons()
+        if buttons & Qt.MouseButton.LeftButton:
+            self._native_menu_open = False
+            self._native_poll.stop()
+
+    def _sync_native_menu_mount(self) -> None:
+        """按当前触发器绑定同步原生菜单的挂载状态。
+
+        mac AppKit 规则：NSStatusItem 挂了 menu 后，左键点击被系统
+        消费用于弹菜单（activated 不再发 Trigger）。所以：
+
+        - 没有任何 left/right（无修饰、单击）绑定 → 挂菜单（原生默认：
+          点击弹菜单，等价 Docker 等原生应用）。
+        - 绑定了 left 或 right 单击触发器 → 卸载菜单把点击还给触发器
+          （菜单仍可通过 native_menu() 程序化弹出；open_menu 动作在
+          原生风格下触发 popup）。
+
+        修饰键绑定（ctrl+left 等）与双击、中键不影响挂载判定。
+        """
+        if not self._native:
+            return
+        plain = [k for k in ("left", "right") if k in self._binds]
+        should_mount = not plain
+        mounted = self._tray.contextMenu() is not None
+        if should_mount and not mounted:
+            self._tray.setContextMenu(self._ensure_native_menu())
+        elif not should_mount and mounted:
+            self._tray.setContextMenu(None)
+
+    def _on_native_menu_action(self, key: str) -> None:
+        """接收原生菜单项激活并转发给 action 语义回调。
+
+        Args:
+            key: 被激活菜单项的键。
+        """
+        binding = self._binds.get(f"menu:{key}")
+        if callable(binding):
+            try:
+                binding()
+            except Exception:
+                import traceback
+
+                traceback.print_exc()
+            return
+        # 未绑定 menu: 前缀回调时走 triggered 信号携带 menu:<key>，
+        # 开发者统一接住即可（与 triggered 的兜底语义对齐）。
+        self.triggered.emit(f"menu:{key}")
+
+    def _connect_color_scheme(self) -> None:
+        """连接系统配色方案变化信号以刷新模板图标。
+
+        mac 状态栏模板图标（isMask）由系统自动反色，无需手动重渲染；
+        此方法保留给非模板彩色图标的刷新时机。当前实现仅登记状态。
+        """
+        self._color_scheme_connected = True
+
     # ---- 内部实现 ----
 
     def _start_hover_watch(self) -> None:
@@ -347,7 +587,7 @@ class SystemTray(QObject):
         QSystemTrayIcon 没有 hover 事件，只能定时比对鼠标坐标与图标
         矩形。图标收在未展开的溢出区里时 geometry 无效，此时自然跳过。
         """
-        if sys.platform != "win32" or not self._tray.isVisible():
+        if not self._tray.isVisible():
             return
         if self._hover_watch is None:
             watch = QTimer(self)
@@ -381,6 +621,16 @@ class SystemTray(QObject):
         # 进出图标都要等稳定延迟：鼠标扫过任务栏时会瞬时掠过图标。
         QTimer.singleShot(_HOVER_SHOW_DELAY_MS, self._show_preview_if_still_hovering)
 
+    def _menu_session_open(self) -> bool:
+        """返回当前是否处于菜单会话（自绘菜单展开或原生菜单跟踪中）。
+
+        原生菜单打开时 NSMenu 处于模态跟踪循环，且 macOS 规定状态项
+        的提示与菜单互斥——菜单开着绝不能再弹悬停预览。
+        """
+        if self._menu is not None and isValid(self._menu) and self._menu.is_open():
+            return True
+        return bool(self._native_menu_open)
+
     def _show_preview_if_still_hovering(self) -> None:
         """延迟期满后确认鼠标仍在图标上才真正弹出预览。"""
         if self._preview_value is None or not self._hover_inside:
@@ -390,8 +640,8 @@ class SystemTray(QObject):
             return
         if not self._tray.isVisible():
             return
-        if isValid(self._menu) and self._menu.is_open():
-            # 菜单开着时不弹预览，避免盖住菜单。
+        if self._menu_session_open():
+            # 菜单开着时不弹预览（原生菜单与提示互斥，见上）。
             return
         if self.preview_visible():
             # 已在显示：绝不能走 close_preview——它会把 _hover_inside
@@ -401,7 +651,10 @@ class SystemTray(QObject):
         self._ensure_anchor(anchor)
         if self._preview_popup is None:
             popup = Popover(
-                shadow="sm",
+                # macOS 贴顶场景窗口被限制在菜单栏下方，阴影留白会被算成
+                # 额外空隙——none 档零留白，气泡紧贴图标（与原生 tooltip
+                # 观感一致）；Windows 任务栏无此限制，维持 sm 阴影。
+                shadow="none" if is_mac() else "sm",
                 placement="top",
                 arrow=True,
                 allow_flip=False,
@@ -457,6 +710,8 @@ class SystemTray(QObject):
         Returns:
             菜单含至少一个菜单项时为 True。
         """
+        if self._native:
+            return bool(self._items_source)
         if self._external_menu:
             return bool(self._menu.items())
         entries = getattr(self._menu, "_entries", None)
@@ -466,7 +721,9 @@ class SystemTray(QObject):
         """渲染托盘图标；None 时使用 HeroSideUI 品牌标志。
 
         品牌标志与 SplashScreen 示例同源（蓝色圆角方块 + 白色双竖条
-        横档），带白色图案，任务栏明暗两种背景下都可读，不随主题切换。
+        横档），带白色图案，任务栏/菜单栏明暗两种背景下都可读，不随
+        主题切换。mac 与其他平台共用同一套彩色品牌渲染——彩色图标在
+        macOS 菜单栏同样成立（Docker 鲸鱼等），用户要求保留品牌色彩。
 
         Args:
             icon: 图标来源；None 用品牌标志。
@@ -476,8 +733,12 @@ class SystemTray(QObject):
             渲染好的 QIcon。
         """
         if icon is None:
-            image = brand_image(_TRAY_ICON_PX, device_pixel_ratio=2.0)
+            image = brand_image(
+                _MAC_TRAY_ICON_PX if is_mac() else _TRAY_ICON_PX, device_pixel_ratio=2.0
+            )
             return QIcon(QPixmap.fromImage(image))
+        if is_mac():
+            return get_icon(icon, size=_MAC_TRAY_ICON_PX)
         return get_icon(icon, size=_TRAY_ICON_PX)
 
     def _on_activated(self, reason) -> None:
@@ -489,6 +750,9 @@ class SystemTray(QObject):
         # Qt 语义：Trigger=左键单击、DoubleClick=左键双击、Context=右键、
         # MiddleClick=中键。右键没有独立的系统双击事件，右键双击触发器
         # 会在两次 Context 到来时由判别器合成。
+        # mac 原生菜单行为：有 contextMenu 时左/右键都被 AppKit 消费来
+        # 开菜单，activated 只报告 Trigger（单击/双击由双击判别器合成）、
+        # DoubleClick 与 MiddleClick。
         mapping = {
             QSystemTrayIcon.ActivationReason.Trigger: ("left", False),
             QSystemTrayIcon.ActivationReason.DoubleClick: ("left", True),
@@ -572,7 +836,19 @@ class SystemTray(QObject):
         激活模式（popup_tray）下菜单接管焦点，点击应用外部任何区域（桌面、
         其他程序、任务栏）都会触发应用失活并关闭菜单，对齐原生托盘菜单
         行为。锚矩形无效时（部分平台 geometry 不可用）退回鼠标位置按点弹出。
+
+        原生风格下 open_menu 动作程序化弹出原生 QMenu（贴图标位置）。
         """
+        if self._native:
+            # 原生菜单正常由 NSStatusItem 的点击消费（AppKit 行为）；
+            # 程序化弹出只在 open_menu 被显式触发（如绑定了触发器的
+            # 用户）时需要：把 QMenu 按 Qt 路径贴图标弹出。
+            menu = self._ensure_native_menu()
+            anchor = self._tray.geometry()
+            if anchor is None or not anchor.isValid():
+                anchor = QRect(QCursor.pos(), QSize(1, 1))
+            menu.popup(QPoint(anchor.center().x(), anchor.bottom()))
+            return
         if not isValid(self._menu):
             return
         if self._menu.is_open():
@@ -667,9 +943,7 @@ class SystemTray(QObject):
         panel = user32.FindWindowW("NotifyIconOverflowWindow", None)
         if panel:
             user32.SetForegroundWindow(panel)
-        QTimer.singleShot(
-            _REPLAY_DELAY_MS, lambda: user32.mouse_event(down, 0, 0, 0, 0)
-        )
+        QTimer.singleShot(_REPLAY_DELAY_MS, lambda: user32.mouse_event(down, 0, 0, 0, 0))
         QTimer.singleShot(
             _REPLAY_DELAY_MS + _REPLAY_GAP_MS, lambda: user32.mouse_event(up, 0, 0, 0, 0)
         )

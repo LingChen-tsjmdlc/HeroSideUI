@@ -136,9 +136,7 @@ def validate_action(action) -> None:
     if isinstance(action, str):
         if action in (OPEN_MENU, NONE):
             return
-        raise ValueError(
-            f"action {action!r} is unknown; use 'open_menu', 'none' or a callable"
-        )
+        raise ValueError(f"action {action!r} is unknown; use 'open_menu', 'none' or a callable")
     raise TypeError(f"action must be 'open_menu', 'none' or a callable, got {type(action)!r}")
 
 
@@ -177,8 +175,13 @@ class DoubleClickResolver:
     - 不同按键互不影响，各自独立判别。
     """
 
-    def __init__(self, *, double_interval_ms: int, on_single: Callable[[str], None],
-                 on_double: Callable[[str], None]):
+    def __init__(
+        self,
+        *,
+        double_interval_ms: int,
+        on_single: Callable[[str], None],
+        on_double: Callable[[str], None],
+    ):
         """初始化判别器。
 
         Args:

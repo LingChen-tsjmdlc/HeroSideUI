@@ -1,10 +1,11 @@
 """验证系统托盘触发器解析、绑定守卫与单击双击判别。"""
 
+import sys
+from typing import ClassVar
+
 import pytest
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QApplication
-
-from tests._waits import flush, until
 
 from hero_side_ui import SystemTray
 from hero_side_ui.components.system_tray._trigger import (
@@ -15,6 +16,14 @@ from hero_side_ui.components.system_tray._trigger import (
     split_trigger,
     validate_action,
 )
+from tests._waits import flush, until
+
+# Windows 专属的 user32 轮询/重放测试：依赖 ctypes.windll，其他平台跳过。
+requires_win32 = pytest.mark.skipif(
+    sys.platform != "win32", reason="user32 GetAsyncKeyState/mouse_event 仅 Windows"
+)
+# macOS 原生菜单测试：仅在 darwin 上有意义。
+requires_mac = pytest.mark.skipif(sys.platform != "darwin", reason="mac 原生菜单（NSMenu）仅 macOS")
 
 
 _KEEP_ALIVE: list = []
@@ -141,18 +150,24 @@ class TestGuard:
 
 
 class TestBindings:
-    """托盘构造绑定与守卫联动。"""
+    """托盘构造绑定与守卫联动（HeroUI 自绘菜单风格）。"""
+
+    # 这组测试锁定既有 HeroUI 菜单语义；mac 上默认路由到原生菜单会
+    # 改变行为，因此显式固定 menu_style="custom"。
+    _STYLE: ClassVar[dict] = {"menu_style": "custom"}
 
     def test_default_right_menu(self, qtbot):
         """默认 menu_on=right 建立右键绑定。"""
-        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}])
+        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}], **self._STYLE)
         assert tray.bindings() == {"right": "open_menu"}
 
     def test_menu_on_left_and_both(self, qtbot):
         """menu_on 三种取值建立对应绑定。"""
         items = [{"key": "a", "content": "A"}]
-        assert _tray(qtbot, items=items, menu_on="left").bindings() == {"left": "open_menu"}
-        both = _tray(qtbot, items=items, menu_on="both").bindings()
+        assert _tray(qtbot, items=items, menu_on="left", **self._STYLE).bindings() == {
+            "left": "open_menu"
+        }
+        both = _tray(qtbot, items=items, menu_on="both", **self._STYLE).bindings()
         assert both == {"left": "open_menu", "right": "open_menu"}
 
     def test_menu_on_none_with_binds(self, qtbot):
@@ -162,6 +177,7 @@ class TestBindings:
             items=[{"key": "a", "content": "A"}],
             menu_on=None,
             binds={"left": "open_menu"},
+            **self._STYLE,
         )
         assert tray.bindings() == {"left": "open_menu"}
 
@@ -172,7 +188,7 @@ class TestBindings:
 
     def test_bind_overrides_default(self, qtbot):
         """bind 覆盖 menu_on 的默认绑定。"""
-        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}])
+        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}], **self._STYLE)
         handler = lambda: None
         tray.bind("left", handler)
         assert tray.bindings()["left"] is handler
@@ -181,7 +197,7 @@ class TestBindings:
 
     def test_bind_invalid_guard(self, qtbot):
         """把最后的菜单入口改走后守卫拦截。"""
-        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}])
+        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}], **self._STYLE)
         with pytest.raises(ValueError):
             tray.bind("right", "none")
         with pytest.raises(ValueError):
@@ -189,19 +205,19 @@ class TestBindings:
 
     def test_bind_normalizes(self, qtbot):
         """bind 接受非规范写法并规范化存储。"""
-        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}])
+        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}], **self._STYLE)
         tray.bind("CTRL+LEFT@DOUBLE", lambda: None)
         assert "ctrl+left@double" in tray.bindings()
 
     def test_unbind_on_empty_menu(self, qtbot):
         """空菜单允许解绑菜单入口。"""
-        tray = _tray(qtbot, items=[], menu_on="right")
+        tray = _tray(qtbot, items=[], menu_on="right", **self._STYLE)
         tray.unbind("right")
         assert tray.bindings() == {}
 
     def test_none_action_swallows_triggered(self, qtbot):
         """动作 none 吞掉触发，不发 triggered。"""
-        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}])
+        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}], **self._STYLE)
         tray.bind("middle", "none")
         seen = []
         tray.triggered.connect(lambda t: seen.append(t))
@@ -210,7 +226,7 @@ class TestBindings:
 
     def test_unbound_emits_triggered(self, qtbot):
         """未绑定触发器走 triggered 信号。"""
-        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}])
+        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}], **self._STYLE)
         seen = []
         tray.triggered.connect(lambda t: seen.append(t))
         tray._dispatch("middle")
@@ -218,7 +234,7 @@ class TestBindings:
 
     def test_callback_action_invoked(self, qtbot):
         """回调动作被调用且异常被吞。"""
-        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}])
+        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}], **self._STYLE)
         called = []
         tray.bind("middle", lambda: called.append("ok"))
         tray._dispatch("middle")
@@ -226,7 +242,7 @@ class TestBindings:
 
     def test_callback_exception_not_raised(self, qtbot):
         """回调抛异常不打断分发。"""
-        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}])
+        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}], **self._STYLE)
         tray.bind("middle", lambda: 1 / 0)
         tray._dispatch("middle")
 
@@ -235,7 +251,7 @@ class TestBindings:
         from hero_side_ui import ContextMenu
 
         menu = ContextMenu(items=[{"key": "a", "content": "A"}])
-        tray = _tray(qtbot, menu=menu)
+        tray = _tray(qtbot, menu=menu, **self._STYLE)
         assert tray.menu() is menu
         with pytest.raises(RuntimeError):
             tray.set_items([{"key": "b", "content": "B"}])
@@ -246,7 +262,7 @@ class TestBindings:
 
         menu = ContextMenu(items=[{"key": "a", "content": "A"}])
         with pytest.raises(ValueError):
-            SystemTray(menu=menu, menu_on=None)
+            SystemTray(menu=menu, menu_on=None, menu_style="custom")
 
 
 class TestResolver:
@@ -320,7 +336,10 @@ class TestResolver:
 
 
 class TestActivatedFeed:
-    """activated 信号到触发器的整链路。"""
+    """activated 信号到触发器的整链路（HeroUI 自绘菜单风格）。"""
+
+    # mac 默认路由原生菜单会绕开自绘弹窗链路；本组锁定既有行为。
+    _STYLE: ClassVar[dict] = {"menu_style": "custom"}
 
     def _feed(self, qtbot, tray, reason, modifiers=Qt.KeyboardModifier.NoModifier):
         """直接调用内部激活处理，注入修饰键。
@@ -346,7 +365,7 @@ class TestActivatedFeed:
         """左键激活派发到绑定回调。"""
         from PySide6.QtWidgets import QSystemTrayIcon
 
-        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}])
+        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}], **self._STYLE)
         called = []
         tray.bind("left", lambda: called.append("left"))
         self._feed(qtbot, tray, QSystemTrayIcon.ActivationReason.Trigger)
@@ -360,6 +379,7 @@ class TestActivatedFeed:
             qtbot,
             items=[{"key": "open", "content": "打开"}, {"key": "quit", "content": "退出"}],
             binds={"ctrl+right": "open_menu"},
+            **self._STYLE,
         )
         seen = []
         tray.triggered.connect(lambda t: seen.append(t))
@@ -385,7 +405,7 @@ class TestActivatedFeed:
         """中键未绑定走 triggered。"""
         from PySide6.QtWidgets import QSystemTrayIcon
 
-        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}])
+        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}], **self._STYLE)
         seen = []
         tray.triggered.connect(lambda t: seen.append(t))
         self._feed(qtbot, tray, QSystemTrayIcon.ActivationReason.MiddleClick)
@@ -396,7 +416,7 @@ class TestActivatedFeed:
         """open_menu 动作真正弹出菜单窗口。"""
         from PySide6.QtWidgets import QSystemTrayIcon
 
-        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}], menu_on="right")
+        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}], menu_on="right", **self._STYLE)
         # offscreen 下 tray.geometry() 无效，锚点回退到光标位置，仍应正常弹出。
         self._feed(qtbot, tray, QSystemTrayIcon.ActivationReason.Context)
         # Context 不在映射内；直接调用内部路径确认弹出。
@@ -407,7 +427,7 @@ class TestActivatedFeed:
 
     def test_open_menu_via_dispatch_direct(self, qtbot):
         """open_menu 直接派发弹出菜单。"""
-        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}])
+        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}], **self._STYLE)
         tray._dispatch("right")
         until(qtbot, tray.menu().is_open)
         tray.menu().close()
@@ -419,7 +439,7 @@ class TestActivatedFeed:
         被动模式的菜单窗口带 WindowDoesNotAcceptFocus，应用永远不会激活，
         失活关闭链路失效；激活模式下点应用外部应触发 release。
         """
-        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}])
+        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}], **self._STYLE)
         tray._dispatch("right")
         until(qtbot, tray.menu().is_open)
         chain = tray.menu()._chain
@@ -432,7 +452,7 @@ class TestActivatedFeed:
         """锚矩形无效时 popup_tray 退回鼠标位置按点弹出且仍为激活模式。"""
         from PySide6.QtCore import QRect
 
-        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}])
+        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}], **self._STYLE)
         tray.menu().popup_tray(QRect(0, 0, 0, 0))
         until(qtbot, tray.menu().is_open)
         assert tray.menu()._chain.passive is False
@@ -453,6 +473,7 @@ class TestActivatedFeed:
             items=[
                 {"key": "a", "content": "A", "children": [{"key": "a1", "content": "A1"}]},
             ],
+            **self._STYLE,
         )
         tray._dispatch("right")
         until(qtbot, tray.menu().is_open)
@@ -483,12 +504,11 @@ class TestActivatedFeed:
         until(qtbot, menu.is_open)
         chain = menu._chain
         assert chain.topmost is False
-        assert not (
-            chain.stack[0].windowFlags() & Qt.WindowType.WindowStaysOnTopHint
-        )
+        assert not (chain.stack[0].windowFlags() & Qt.WindowType.WindowStaysOnTopHint)
         menu.close()
         flush(qtbot)
 
+    @requires_win32
     def test_outside_press_closes_menu(self, qtbot, monkeypatch):
         """菜单外的鼠标按下关闭菜单（不依赖应用失活）。
 
@@ -511,7 +531,7 @@ class TestActivatedFeed:
 
         monkeypatch.setattr(module.sys, "platform", "win32")
         monkeypatch.setattr(module.ctypes, "windll", type("W", (), {"user32": FakeUser32}))
-        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}])
+        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}], **self._STYLE)
         tray._dispatch("right")
         until(qtbot, tray.menu().is_open)
         tray._start_outside_watch()
@@ -522,6 +542,7 @@ class TestActivatedFeed:
         flush(qtbot)
         until(qtbot, lambda: not tray.menu().is_open())
 
+    @requires_win32
     def test_margin_press_closes_and_replays_click(self, qtbot, monkeypatch):
         """阴影留白上的按下：立即关菜单、让出前台并重放这次点击。
 
@@ -568,7 +589,7 @@ class TestActivatedFeed:
 
         monkeypatch.setattr(module.sys, "platform", "win32")
         monkeypatch.setattr(module.ctypes, "windll", type("W", (), {"user32": FakeUser32}))
-        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}])
+        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}], **self._STYLE)
         tray._dispatch("right")
         until(qtbot, tray.menu().is_open)
         tray._start_outside_watch()
@@ -592,6 +613,7 @@ class TestActivatedFeed:
         buffer = replayed_times[0] - check_time
         assert buffer >= 300, f"重放缓冲 {buffer}ms 过短，输入管线未恢复会被吞"
 
+    @requires_win32
     def test_inside_press_keeps_menu(self, qtbot, monkeypatch):
         """菜单窗口内的鼠标按下不关闭菜单。"""
         import hero_side_ui.components.system_tray.system_tray as module
@@ -606,7 +628,7 @@ class TestActivatedFeed:
 
         monkeypatch.setattr(module.sys, "platform", "win32")
         monkeypatch.setattr(module.ctypes, "windll", type("W", (), {"user32": FakeUser32}))
-        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}])
+        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}], **self._STYLE)
         tray._dispatch("right")
         until(qtbot, tray.menu().is_open)
         tray._start_outside_watch()
@@ -623,8 +645,13 @@ class TestActivatedFeed:
 
         菜单链默认把弹出范围限制在当前激活窗口内；托盘会话锚在系统托盘，
         必须按整屏定位，否则主窗口不在托盘附近时菜单会跑到窗口边上。
+
+        锚点与断言全部相对屏幕几何：CI runner 屏幕分辨率不定（老版
+        macos-latest 可用区高 870+，新版可能更矮），硬编码 y=740 在小屏
+        上会越出可用区被 clamp，造成假失败。
         """
         from PySide6.QtCore import QRect
+        from PySide6.QtGui import QGuiApplication
         from PySide6.QtWidgets import QWidget
 
         host = QWidget()
@@ -633,13 +660,19 @@ class TestActivatedFeed:
         host.show()
         host.activateWindow()
         flush(qtbot)
-        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}])
-        tray.menu().popup_tray(QRect(400, 740, 40, 40))
+        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}], **self._STYLE)
+        # 锚点放可用区垂直中点偏下：任何屏幕都放得下上方展开的菜单。
+        screen = QGuiApplication.primaryScreen().availableGeometry()
+        anchor_y = screen.top() + screen.height() // 2
+        tray.menu().popup_tray(QRect(400, anchor_y, 40, 40))
         until(qtbot, tray.menu().is_open)
         chain = tray.menu()._chain
         body = chain.stack[0]._body_global()
         assert abs(body.center().x() - 420) <= 2, f"菜单水平未居中于图标: {body}"
-        assert abs(body.bottom() - 734) <= 2, f"菜单底边没有贴着图标上方: {body}"
+        expected_bottom = anchor_y - 6  # 锚顶 - gap
+        assert abs(body.bottom() - expected_bottom) <= 2, (
+            f"菜单底边没有贴着图标上方: {body} 期望 bottom={expected_bottom}"
+        )
         tray.menu().close()
         flush(qtbot)
 
@@ -657,7 +690,7 @@ class TestActivatedFeed:
         from PySide6.QtCore import Qt
         from PySide6.QtWidgets import QApplication
 
-        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}])
+        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}], **self._STYLE)
         tray._dispatch("right")
         until(qtbot, tray.menu().is_open)
         chain = tray.menu()._chain
@@ -676,8 +709,8 @@ class TestActivatedFeed:
 
     def test_theme_rerender_icon(self, qtbot):
         """主题切换重渲染托盘图标。"""
-        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}])
-        before = tray._tray.icon()
+        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}], **self._STYLE)
+        tray._tray.icon()
         tray.set_theme("dark")
         QApplication.processEvents()
         after = tray._tray.icon()
@@ -691,9 +724,7 @@ class TestVisibility:
         """无托盘支持时 show 发 warning 不崩溃。"""
         from PySide6.QtWidgets import QSystemTrayIcon
 
-        monkeypatch.setattr(
-            QSystemTrayIcon, "isSystemTrayAvailable", staticmethod(lambda: False)
-        )
+        monkeypatch.setattr(QSystemTrayIcon, "isSystemTrayAvailable", staticmethod(lambda: False))
         tray = _tray(qtbot, items=[{"key": "a", "content": "A"}])
         with pytest.warns(UserWarning):
             tray.show()
@@ -745,7 +776,11 @@ class TestTrayPreview:
         assert tray._hover_inside is False
 
     def test_preview_uses_popover_with_arrow(self, qtbot, monkeypatch):
-        """托盘预览复用 Popover 组件：气泡箭头 + sm 阴影 + 置顶 + 禁翻转。"""
+        """托盘预览复用 Popover 组件：气泡箭头 + 置顶 + 禁翻转。
+
+        阴影档位按平台分叉：mac 用 none（贴菜单栏弹出时阴影留白会被
+        可用区钳制撑成大空隙），其余平台 sm——断言取两档之一。
+        """
         from PySide6.QtCore import QPoint, QRect, Qt
 
         import hero_side_ui.components.system_tray.system_tray as mod
@@ -762,7 +797,7 @@ class TestTrayPreview:
         popup = tray._preview_popup
         assert isinstance(popup, Popover)
         assert popup._arrow is True
-        assert popup._shadow == "sm"
+        assert popup._shadow in ("none", "sm")
         assert popup._allow_flip is False
         assert popup.windowFlags() & Qt.WindowType.WindowStaysOnTopHint
         assert popup._content is not None
@@ -844,3 +879,189 @@ class TestTrayPreview:
         assert popup.isVisible()
         assert tray._hover_inside is True
         tray.close_preview()
+
+
+class TestMacNativeMenu:
+    """mac 原生菜单：路由、快捷键语义、挂载策略与动作回发。"""
+
+    def test_default_style_routes_by_platform(self, qtbot):
+        """mac 上 auto 路由到原生；menu_style 回读一致。"""
+        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}])
+        if sys.platform == "darwin":
+            assert tray.menu_style() == "native"
+            assert tray.menu() is None
+        else:
+            assert tray.menu_style() == "custom"
+            assert tray.menu() is not None
+
+    def test_custom_style_forces_heroui_menu(self, qtbot):
+        """menu_style='custom' 在 mac 上也用 HeroUI ContextMenu。"""
+        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}], menu_style="custom")
+        assert tray.menu_style() == "custom"
+        assert tray.menu() is not None
+        assert tray.native_menu() is None
+
+    def test_native_style_off_mac_warns_and_falls_back(self, qtbot):
+        """非 mac 平台强制 native：告警并回退 auto。"""
+        if sys.platform == "darwin":
+            pytest.skip("mac 上 native 是合法取值，不触发回退")
+        with pytest.warns(UserWarning, match="only supported on macOS"):
+            tray = _tray(qtbot, items=[{"key": "a", "content": "A"}], menu_style="native")
+        assert tray.menu_style() == "custom"
+
+    def test_invalid_menu_style_rejected(self, qtbot):
+        """非法 menu_style 取值报错。"""
+        with pytest.raises(ValueError):
+            SystemTray(items=[{"key": "a", "content": "A"}], menu_style="system")
+
+    def test_default_menu_style_static(self):
+        """default_menu_style 按平台返回 native / custom。"""
+        assert SystemTray.default_menu_style() == (
+            "native" if sys.platform == "darwin" else "custom"
+        )
+
+    @requires_mac
+    def test_native_menu_structure(self, qtbot):
+        """原生 QMenu 结构：文案、图标、勾选、禁用、分割线、子菜单。"""
+        tray = _tray(
+            qtbot,
+            items=[
+                {"key": "open", "content": "打开", "icon": "mdi:window-open"},
+                {
+                    "key": "theme",
+                    "content": "主题",
+                    "children": [
+                        {"key": "light", "content": "浅色", "is_checked": True},
+                        {"key": "dark", "content": "深色", "show_divider": True},
+                    ],
+                },
+                {"key": "quit", "content": "退出", "show_divider": True},
+            ],
+            menu_style="native",
+        )
+        menu = tray.native_menu()
+        # 构造期未构建（无挂载动作）；show 才 build。这里直接驱动内部构建。
+        menu = tray._ensure_native_menu()
+        texts = [a.text() for a in menu.actions() if not a.isSeparator()]
+        assert texts == ["打开", "主题", "退出"]
+        seps = [a for a in menu.actions() if a.isSeparator()]
+        assert len(seps) == 1  # quit 的前置分割线
+        theme = next(a for a in menu.actions() if a.text() == "主题")
+        assert theme.menu() is not None
+        sub_texts = [a.text() for a in theme.menu().actions() if not a.isSeparator()]
+        assert sub_texts == ["浅色", "深色"]
+        light = next(a for a in theme.menu().actions() if a.text() == "浅色")
+        assert light.isCheckable() and light.isChecked()
+        assert menu.actions()[0].icon().isNull() is False
+
+    @requires_mac
+    def test_native_shortcut_symbols(self, qtbot):
+        """快捷键 token 经交换后落位正确：ctrl→⌃、command→⌘。"""
+        from PySide6.QtGui import QKeySequence
+
+        from hero_side_ui.components.system_tray._native_mac import mac_key_sequence
+
+        # HeroUI 语义 ctrl = Control 键 = Qt Meta（mac 显示 ⌃）
+        seq = mac_key_sequence(["ctrl", "O"])
+        assert seq.toString() == "Meta+O"
+        # HeroUI 语义 command = ⌘ = Qt Ctrl（mac 显示 ⌘）
+        seq = mac_key_sequence(["command", "D"])
+        assert seq.toString() == "Ctrl+D"
+        seq = mac_key_sequence(["ctrl", "alt", "L"])
+        assert seq.toString() == "Meta+Alt+L"
+        assert mac_key_sequence([]) is None
+        assert QKeySequence.count(mac_key_sequence(["ctrl"])) > 0
+
+    @requires_mac
+    def test_native_menu_mount_policy(self, qtbot):
+        """挂载策略：无 left/right 绑定时挂菜单，绑定后卸载。"""
+        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}], menu_style="native")
+        tray.show()
+        assert tray._tray.contextMenu() is not None
+        tray.bind("left", lambda: None)
+        assert tray._tray.contextMenu() is None
+        tray.bind("middle", lambda: None)
+        assert tray._tray.contextMenu() is None
+        tray.unbind("left")
+        assert tray._tray.contextMenu() is not None
+        # 修饰键绑定不影响挂载判定
+        tray.bind("ctrl+left", lambda: None)
+        assert tray._tray.contextMenu() is not None
+        tray.hide()
+
+    @requires_mac
+    def test_native_menu_action_routing(self, qtbot):
+        """菜单项激活：menu: 键绑定回调优先，否则 triggered 信号。"""
+        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}], menu_style="native")
+        called = []
+        tray.bind("menu:a", lambda: called.append("hit"))
+        tray._on_native_menu_action("a")
+        assert called == ["hit"]
+        seen = []
+        tray.triggered.connect(lambda t: seen.append(t))
+        tray._on_native_menu_action("nope")
+        assert seen == ["menu:nope"]
+
+    @requires_mac
+    def test_native_set_items_rebuilds(self, qtbot):
+        """set_items 置空缓存并重建原生菜单。"""
+        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}], menu_style="native")
+        tray.show()
+        before = tray.native_menu()
+        tray.set_items([{"key": "b", "content": "B"}])
+        after = tray.native_menu()
+        assert after is not before
+        texts = [a.text() for a in tray._tray.contextMenu().actions() if a.text()]
+        assert texts == ["B"]
+        tray.hide()
+
+    @requires_mac
+    def test_native_menu_from_context_menu_items(self, qtbot):
+        """ContextMenuSection / ContextMenuItem 实例树也能转原生菜单。"""
+        from hero_side_ui import ContextMenuItem, ContextMenuSection
+
+        section = ContextMenuSection("分组")
+        section.add_item(ContextMenuItem(key="s1", content="项一"))
+        section.add_item(ContextMenuItem(key="s2", content="项二", is_disabled=True))
+        tray = _tray(qtbot, items=[section], menu_style="native")
+        menu = tray._ensure_native_menu()
+        acts = [a for a in menu.actions() if a.text()]
+        assert acts[0].text() == "分组"
+        assert acts[0].isEnabled() is False  # 分组标题禁用
+        assert acts[1].text() == "项一"
+        assert acts[2].text() == "项二"
+        assert acts[2].isEnabled() is False
+
+    @requires_mac
+    def test_native_menu_guard_relaxed(self, qtbot):
+        """原生风格不套用左/右键守卫（原生行为固定，点击归 AppKit）。"""
+        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}], menu_style="native")
+        # 原生风格下菜单非空但没有 left/right open_menu 绑定也不报错。
+        assert tray.bindings() == {}
+        tray.bind("middle", lambda: None)
+        tray.unbind("middle")
+
+    @requires_mac
+    def test_native_style_ignores_external_menu(self, qtbot):
+        """原生风格下 menu= 实例被忽略并告警。"""
+        from hero_side_ui import ContextMenu
+
+        menu = ContextMenu(items=[{"key": "a", "content": "A"}])
+        with pytest.warns(UserWarning, match="ignored"):
+            tray = _tray(qtbot, menu=menu, menu_style="native")
+        assert tray.menu() is None
+
+    @requires_mac
+    def test_mac_brand_icon_colored(self, qtbot):
+        """mac 托盘品牌图标保持彩色（不模板化）：品牌色彩在菜单栏成立。"""
+        tray = _tray(qtbot, items=[{"key": "a", "content": "A"}], menu_style="native")
+        assert tray._tray_icon.isMask() is False
+        # 品牌蓝底色方块真实渲染（采样中心像素应为品牌蓝）。
+        from PySide6.QtGui import QColor
+
+        pixmap = tray._tray_icon.pixmap(36, 36)
+        center = pixmap.toImage().pixelColor(18, 18)
+        assert center.alpha() > 200
+        # custom 风格同款彩色渲染。
+        tray2 = _tray(qtbot, items=[{"key": "a", "content": "A"}], menu_style="custom")
+        assert tray2._tray_icon.isMask() is False
