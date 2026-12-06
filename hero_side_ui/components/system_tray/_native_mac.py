@@ -234,20 +234,20 @@ class NativeMenuBuilder:
         return menu
 
     @staticmethod
-    def _preload_remote_icons(items, timeout_ms: int = 3000) -> None:
+    def _preload_remote_icons(items) -> None:
         """同步预加载菜单用到的远程 Iconify 图标。
 
         ``mdi:xxx`` 这类远程名走 iconify 在线 API 异步下载；原生 QMenu
         的图标在构建时快照成 pixmap，异步下载完成后**不会自动刷新**
         （转成 NSMenu 后更是完全脱离 Qt 控件树）——不预加载就是空白。
-        这里在构建前用 client.load().wait() 同步等一轮，失败（离线/
-        名字错误）不阻塞，按现有行为渲染空图标。已有磁盘缓存的图标
-        立即返回，不做网络请求。
+        下载本体由 icons 边界层的 preload_remote_icons 承担（网络策略
+        归 icons，组件层不做依赖穿透）。
 
         Args:
             items: 菜单项或分组序列（与 build 相同格式）。
-            timeout_ms: 整批下载的最长等待毫秒数。
         """
+        from ..context_menu import ContextMenuItem
+
         names: list[str] = []
 
         def collect(values) -> None:
@@ -255,25 +255,21 @@ class NativeMenuBuilder:
             for value in values or []:
                 if isinstance(value, dict):
                     icon = value.get("icon")
-                    if isinstance(icon, str) and ":" in icon and not icon.startswith("herosideui:"):
+                    if isinstance(icon, str):
                         names.append(icon)
                     collect(value.get("children") or [])
                 elif isinstance(value, ContextMenuItem):
                     icon = value._values.get("icon")
-                    if isinstance(icon, str) and ":" in icon and not icon.startswith("herosideui:"):
+                    if isinstance(icon, str):
                         names.append(icon)
                     collect(value.children())
-
-        try:
-            from ..context_menu import ContextMenuItem
-        except ImportError:
-            return
 
         collect(items)
         if not names:
             return
-        # 内置别名（foo--bar 形式）已在本地，无需网络；只挑远程名。
-        from ...icons import resolve_icon
+        # 内置名（含 foo--bar 别名）已在本地；resolve_icon 对远程名透传
+        # 原名、对非法名抛错——过滤后只留下需要联网的远程名。
+        from ...icons import preload_remote_icons, resolve_icon
 
         remote = []
         for name in dict.fromkeys(names):
@@ -281,21 +277,11 @@ class NativeMenuBuilder:
                 resolved = resolve_icon(name)
             except Exception:
                 continue
-            if ":" in resolved and not resolved.startswith("herosideui:"):
+            if resolved == name and ":" in name:
                 remote.append(name)
         if not remote:
             return
-        try:
-            from pyside_iconify.network.client import default_client
-
-            client = default_client()
-            if client.is_offline():
-                return
-            request = client.load(remote)
-            request.wait(timeout_ms=timeout_ms)
-        except Exception:
-            # 网络失败不阻塞菜单构建：图标保持空（与旧行为一致）。
-            pass
+        preload_remote_icons(remote)
 
     def _fill(self, menu: QMenu, items, level: int) -> None:
         """递归填充一层菜单。
