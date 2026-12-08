@@ -64,6 +64,7 @@ class ContextMenu(QObject):
         disabled_keys=None,
         disallow_empty_selection=False,
         hide_selected_icon=False,
+        shortcut_labels=False,
         variant="solid",
         color="default",
         size="md",
@@ -95,6 +96,8 @@ class ContextMenu(QObject):
             disabled_keys (Iterable[str] | None): 禁用菜单项的键。
             disallow_empty_selection (bool): 是否阻止用户取消最后一个已选项。
             hide_selected_icon (bool): 是否隐藏勾选标记。
+            shortcut_labels (bool): 数组快捷键是否用可读文字名（如 Control）渲染；
+                False 用符号或图标形态。
             variant (str): 菜单项的悬停变体。
             color (str): 菜单项的语义配色。
             size (str): 尺寸档位：sm、md 或 lg。
@@ -135,6 +138,7 @@ class ContextMenu(QObject):
         self._submenu_side = submenu_side if submenu_side in ("left", "right") else "right"
         self._disallow_empty_selection = bool(disallow_empty_selection)
         self._hide_selected_icon = bool(hide_selected_icon)
+        self._shortcut_labels = bool(shortcut_labels)
         self._variant = variant if variant in self.VALID_VARIANTS else "solid"
         self._color = color if color in self.VALID_COLORS else "default"
         self._size = size if size in self.VALID_SIZES else "md"
@@ -202,6 +206,47 @@ class ContextMenu(QObject):
             anchor=global_rect,
             anchor_side="up" if placement == "top" else "down",
         )
+
+    def popup_tray(self, global_rect):
+        """贴着托盘图标以激活模式弹出菜单。
+
+        与 popup_near 不同：菜单窗口走普通激活路径（接管焦点），
+        点击应用外部的任何区域（桌面、其他程序）都会触发应用失活并关闭菜单，
+        对齐原生托盘菜单的行为。锚矩形无效时退回当前鼠标位置按点弹出。
+
+        macOS 贴顶约束：菜单窗口带阴影留白且系统强制窗口整体落在屏幕
+        可用区内——托盘图标在菜单栏（可用区上方），md 阴影的 48px 留白
+        会让菜单主体被压出大空隙。托盘会话临时降为 sm 阴影（18px），
+        弹出结束恢复原配置；窗口外观几乎无差，菜单紧贴菜单栏下沿。
+
+        Args:
+            global_rect: 托盘图标的全局矩形；无效时退回鼠标位置。
+
+        Raises:
+            TypeError: 矩形类型不合法。
+        """
+        if not isinstance(global_rect, QRect):
+            raise TypeError("global_rect must be a QRect")
+        saved_shadow = self._shadow
+        if self._shadow not in ("none", "sm"):
+            self._shadow = "sm"
+        try:
+            if not global_rect.isValid():
+                self._chain.popup(QCursor.pos(), None, topmost=True)
+                return
+            # anchor 传 None：锚点信息只用于定位，不进入被动模式。
+            # topmost 必须开：系统托盘面板（隐藏图标弹窗）是置顶窗口，
+            # 普通层级菜单即使拿到前台也会被它整个盖住。
+            self._chain.popup(
+                global_rect.center(),
+                None,
+                anchor=global_rect,
+                anchor_side="up",
+                passive=False,
+                topmost=True,
+            )
+        finally:
+            self._shadow = saved_shadow
 
     @staticmethod
     def _validate_source(source):
@@ -543,6 +588,7 @@ class ContextMenu(QObject):
             hide_selected_icon=self._hide_selected_icon,
             disable_animation=self._disable_animation,
             overflow=self._overflow,
+            shortcut_labels=self._shortcut_labels,
         )
         horizontal = (
             {*self._entries, *level_items(self._entries)}
@@ -649,6 +695,23 @@ class ContextMenu(QObject):
             left 或 right。
         """
         return self._submenu_side
+
+    def set_shortcut_labels(self, value):
+        """设置数组快捷键的文字名渲染开关。
+
+        Args:
+            value: True 用可读文字名（如 Control），False 用符号或图标。
+        """
+        self._shortcut_labels = bool(value)
+        self._refresh(reflow=False)
+
+    def shortcut_labels(self):
+        """读取数组快捷键的文字名渲染开关。
+
+        Returns:
+            数组快捷键是否用可读文字名渲染。
+        """
+        return self._shortcut_labels
 
     def set_is_disabled(self, value):
         """设置整串菜单的禁用状态。

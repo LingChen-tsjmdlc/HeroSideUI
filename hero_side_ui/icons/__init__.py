@@ -5,6 +5,7 @@ from pyside_iconify import IconNotFoundError
 from pyside_iconify import get_icon as _get_icon
 from pyside_iconify import get_pixmap as _get_pixmap
 
+from ._preload import preload_remote_icons
 from ._sources import IconSource, builtin_icon_names, resolve_icon
 
 __all__ = [
@@ -13,6 +14,7 @@ __all__ = [
     "builtin_icon_names",
     "get_icon",
     "get_pixmap",
+    "preload_remote_icons",
     "resolve_icon",
 ]
 

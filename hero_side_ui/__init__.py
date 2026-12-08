@@ -1,6 +1,6 @@
 """基于 PySide6 复现 HeroUI v2 的桌面组件库。"""
 
-__version__ = "0.28.4"
+__version__ = "0.29.1"
 
 from importlib import import_module
 from typing import TYPE_CHECKING
@@ -90,6 +90,7 @@ if TYPE_CHECKING:
         SplitView,
         Subtitle,
         Switch,
+        SystemTray,
         TabItem,
         Table,
         Tabs,
@@ -227,6 +228,7 @@ __all__ = [
     "StatePalette",
     "Subtitle",
     "Switch",
+    "SystemTray",
     "TabItem",
     "Table",
     "Tabs",

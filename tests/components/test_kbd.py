@@ -164,6 +164,49 @@ class TestKbdUnicodeMode:
         assert w._slots[0] is first
 
 
+class TestKbdLabelMode:
+    """use_label=True 时 keys 用可读简名渲染，多键合并为加号连接的单槽位。"""
+
+    def test_default_uses_symbol(self, qtbot):
+        w = Kbd(keys="command")
+        qtbot.addWidget(w)
+        assert w._use_label is False
+        assert isinstance(w._slots[0], _KbdIconLabel)
+
+    def test_use_label_joins_with_plus(self, qtbot):
+        w = Kbd(keys=["ctrl", "alt", "L"], use_label=True)
+        qtbot.addWidget(w)
+        assert [s.text() for s in w._slots] == ["Ctrl+Alt+L"]
+
+    def test_label_single_key_no_plus(self, qtbot):
+        w = Kbd(keys=["PrtSc"], use_label=True)
+        qtbot.addWidget(w)
+        assert [s.text() for s in w._slots] == ["PrtSc"]
+
+    def test_label_takes_priority_over_unicode(self, qtbot):
+        w = Kbd(keys="command", use_unicode=True, use_label=True)
+        qtbot.addWidget(w)
+        assert w._slots[0].text() == "Cmd"
+
+    def test_set_use_label_toggle(self, qtbot):
+        w = Kbd(keys="ctrl")
+        qtbot.addWidget(w)
+        assert isinstance(w._slots[0], _KbdIconLabel)
+        w.set_use_label(True)
+        assert w._slots[0].text() == "Ctrl"
+        assert w.use_label() is True
+        w.set_use_label(False)
+        assert isinstance(w._slots[0], _KbdIconLabel)
+        assert w.use_label() is False
+
+    def test_set_use_label_idempotent(self, qtbot):
+        w = Kbd(keys="ctrl", use_label=True)
+        qtbot.addWidget(w)
+        first = w._slots[0]
+        w.set_use_label(True)  # 同值 no-op
+        assert w._slots[0] is first
+
+
 # ------------------------------------------------------------
 # size
 # ------------------------------------------------------------

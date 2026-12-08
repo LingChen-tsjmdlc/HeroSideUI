@@ -23,6 +23,7 @@ from ...themes import LISTBOX_SIZES
 from ._data import live
 from ._geometry import anchored_rect, child_rect, root_rect
 from ._navigation import MenuNavigation
+from ._preview import PreviewPopup
 from ._selection_trigger import SelectionTrigger
 from ._window import MenuWindow, menu_size
 
@@ -55,12 +56,19 @@ class MenuChain(MenuNavigation, QObject):
         self.anchor = None
         self.anchor_side = "up"
         self.passive = False
+        self.topmost = False
         self.area = QRect()
         self.side = "right"
         self._opening = self._filter_installed = self._disposed = False
         self._generation = 0
         self._pending = None
         self._keyboard_generation = None
+        self._preview_pending = None
+        self._preview_ref = None  # 当前预览浮层的强引用，关闭时 deleteLater
+        self._preview_timer = QTimer(self)
+        self._preview_timer.setSingleShot(True)
+        self._preview_timer.setInterval(350)
+        self._preview_timer.timeout.connect(self._open_preview)
         self.selection = SelectionTrigger(self)
         self._hover_timer = QTimer(self)
         self._hover_timer.setSingleShot(True)
@@ -233,7 +241,7 @@ class MenuChain(MenuNavigation, QObject):
                     return origin.mapToGlobal(rect.bottomLeft())
         return target.mapToGlobal(target.rect().center())
 
-    def popup(self, pos, source, *, anchor=None, anchor_side="up"):
+    def popup(self, pos, source, *, anchor=None, anchor_side="up", passive=None, topmost=False):
         """建立新会话并显示已定位的根菜单。
 
         Args:
@@ -241,6 +249,10 @@ class MenuChain(MenuNavigation, QObject):
             source: 本次借用的触发控件，允许为 None。
             anchor: 可选的全局锚矩形。
             anchor_side: 矩形锚的首选方向，up 或 down。
+            passive: 显式覆盖被动模式；None 表示沿用锚点与横排的默认判定。
+                False 用于托盘等需要激活窗口、失活即关的会话。
+            topmost: 是否置顶菜单窗口。托盘会话必须置顶：系统托盘面板
+                是置顶窗口，普通层级菜单会被它盖住（真机截图实锤）。
         """
         owner = self.owner()
         if owner is None or owner._is_disabled:
@@ -249,7 +261,15 @@ class MenuChain(MenuNavigation, QObject):
         MenuChain._serial += 1
         serial = MenuChain._serial
         focus, active_window = QApplication.focusWidget(), QApplication.activeWindow()
-        host = host_window(source) if source is not None else host_window(active_window)
+        # 置顶的托盘会话锚在系统托盘上，不受任何应用窗口的范围约束，
+        # 也不挂到当前激活窗口名下；否则菜单会被夹进主窗口的边界里。
+        host = (
+            None
+            if topmost
+            else host_window(source)
+            if source is not None
+            else host_window(active_window)
+        )
         if isinstance(host, MenuWindow):
             host = None
         old = live(MenuChain._active)
@@ -263,7 +283,12 @@ class MenuChain(MenuNavigation, QObject):
         self.pos = QPoint(pos)
         self.anchor = QRect(anchor) if anchor is not None else None
         self.anchor_side = anchor_side
-        self.passive = self.anchor is not None or owner._orientation == "horizontal"
+        self.passive = (
+            (self.anchor is not None or owner._orientation == "horizontal")
+            if passive is None
+            else bool(passive)
+        )
+        self.topmost = bool(topmost)
         self.source_ref = weakref.ref(source) if source is not None else None
         if source is not None:
             chain_ref = weakref.ref(self)
@@ -291,6 +316,7 @@ class MenuChain(MenuNavigation, QObject):
         self._opening = False
         root = self.root()
         root.set_passive(self.passive)
+        root.set_topmost(self.topmost)
         self._place_root(root, owner)
         host = live(self.host_ref)
         self._bind_host(root, host)
@@ -341,6 +367,7 @@ class MenuChain(MenuNavigation, QObject):
         self._generation += 1
         generation = self._generation
         self.cancel_pending()
+        self.close_preview()
         self._deactivate_timer.stop()
         was_open = bool(self.stack)
         focus = QApplication.focusWidget()
@@ -435,6 +462,7 @@ class MenuChain(MenuNavigation, QObject):
             return
         self.owner_ref = None
         self.release(restore=False, animated=False)
+        self.close_preview()
         self._disposed = True
         app = live(self._app_ref)
         if app is not None and isValid(self):
@@ -518,7 +546,7 @@ class MenuChain(MenuNavigation, QObject):
         self._pending = None
 
     def hover(self, item):
-        """同步悬停高亮并安排子菜单展开。
+        """同步悬停高亮并安排子菜单或预览浮层展开。
 
         Args:
             item: 鼠标进入的菜单项。
@@ -527,6 +555,7 @@ class MenuChain(MenuNavigation, QObject):
         if window is None or not item.isEnabled():
             return
         self.cancel_pending()
+        self.close_preview()
         window.view.set_focus_item(item, ensure=False)
         depth = self.stack.index(window)
         if len(self.stack) > depth + 1 and self.stack[depth + 1].parent_item is item:
@@ -535,6 +564,56 @@ class MenuChain(MenuNavigation, QObject):
         if item.children():
             self._pending = (weakref.ref(item), weakref.ref(window), self._generation)
             self._hover_timer.start()
+        elif item._preview is not None:
+            self._preview_pending = (weakref.ref(item), weakref.ref(window), self._generation)
+            self._preview_timer.start()
+
+    def close_preview(self):
+        """立即关闭当前预览浮层并取消待弹出任务。"""
+        self._preview_timer.stop()
+        self._preview_pending = None
+        popup = self._preview_ref
+        self._preview_ref = None
+        if popup is not None and isValid(popup):
+            popup.hide()
+            popup.deleteLater()
+
+    def _open_preview(self):
+        """校验待弹出任务并显示悬停预览浮层。"""
+        pending, self._preview_pending = self._preview_pending, None
+        if pending is None:
+            return
+        window = live(pending[1])
+        item = live(pending[0])
+        if (
+            window is None
+            or item is None
+            or window not in self.stack
+            or pending[2] != self._generation
+            or not item.isEnabled()
+            or not item._hover
+            or item._preview is None
+        ):
+            return
+        owner = self.owner()
+        if owner is None:
+            return
+        self.close_preview()
+        popup = PreviewPopup(owner, item)
+        row = window.row_rect(item)
+        width, height = popup._content_size()
+        rect, _ = child_rect(row, QSize(width, height), self.area, "right")
+        popup.place(rect)
+        host = live(self.host_ref)
+        if host is not None:
+            popup.winId()
+            register_host(popup, self.source() or host, borrowed=True)
+            handle = popup.windowHandle()
+            if handle is not None and isValid(handle):
+                handle.setTransientParent(host.windowHandle())
+        popup.show()
+        # 强引用持有：局部变量退出后浮层不能靠 Qt 父子关系存活。
+        self._preview_ref = popup
 
     def _open_pending(self):
         """校验待展开任务并展开当前有效目标。"""
@@ -561,6 +640,7 @@ class MenuChain(MenuNavigation, QObject):
                 and item.isEnabled()
                 and item._hover
             ):
+                self.close_preview()
                 self.open_child(item, keyboard=False)
 
     def _item_under_cursor(self, window):
@@ -683,6 +763,7 @@ class MenuChain(MenuNavigation, QObject):
         if parent is None or not item.isEnabled() or not item.children():
             return
         self.cancel_pending()
+        self.close_preview()
         depth = self.stack.index(parent)
         if len(self.stack) > depth + 1 and self.stack[depth + 1].parent_item is item:
             child = self.stack[depth + 1]
@@ -692,6 +773,7 @@ class MenuChain(MenuNavigation, QObject):
                 self.windows[item] = MenuWindow(self, item.children(), item)
             child = self.windows[item]
             child.set_passive(self.passive)
+            child.set_topmost(self.topmost)
             child.configure(self.owner())
             rect, child.side = self.child_placement(item)
             child.place(rect)
@@ -746,6 +828,7 @@ class MenuChain(MenuNavigation, QObject):
         """
         if window in self.stack:
             self.close_after(window, ensure=False)
+            self.close_preview()
             if resume_hover:
                 # 空目标表示等待计时结束后重新命中菜单项。
                 # 每次滚动均替换任务并重置延迟。
@@ -755,6 +838,7 @@ class MenuChain(MenuNavigation, QObject):
     def reset_views(self):
         """重建根视图并释放缓存的子菜单窗口。"""
         self.cancel_pending()
+        self.close_preview()
         root = self.windows.get(None)
         if root is not None and root in self.stack:
             self.close_after(root)
@@ -799,8 +883,18 @@ class MenuChain(MenuNavigation, QObject):
         self.area = popup_area_at(self.pos, live(self.host_ref), self.source(), (margin,) * 4)
         size = root.measured_size(owner, self.area)
         if self.anchor is not None:
+            anchor = self.anchor
+            gap = 6
+            if self.topmost and anchor.bottom() < self.area.top():
+                # macOS 托盘场景：图标整体在屏幕可用区上方的菜单栏里，
+                # 锚矩形 below 候选会被 clamp 压到 area 顶，与图标之间
+                # 撑出一条大空隙（阴影留白高度）。把锚底边贴到 area 顶
+                # 并去掉额外 gap：阴影留白已是缓冲，菜单紧贴菜单栏下沿
+                # 弹出（与原生 NSMenu 行为一致）。
+                anchor = QRect(anchor.x(), self.area.top() - 1, anchor.width(), 2)
+                gap = 0
             rect, _ = anchored_rect(
-                self.anchor, size, self.area, self.anchor_side, centered=True, gap=6
+                anchor, size, self.area, self.anchor_side, centered=True, gap=gap
             )
         else:
             rect = root_rect(self.pos, size, self.area)

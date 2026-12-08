@@ -68,6 +68,7 @@ if TYPE_CHECKING:
     from .splash_screen import SplashScreen
     from .split_view import SplitView
     from .switch import Switch
+    from .system_tray import SystemTray
     from .table import Table
     from .tabs import TabItem, Tabs
     from .text import Body, Caption, Subtitle, Text, Title
@@ -173,6 +174,7 @@ _EXPORTS = {
     "SplitView": ".split_view",
     "Subtitle": ".text",
     "Switch": ".switch",
+    "SystemTray": ".system_tray",
     "TabItem": ".tabs",
     "Table": ".table",
     "Tabs": ".tabs",
@@ -285,6 +287,7 @@ __all__ = [
     "SplitView",
     "Subtitle",
     "Switch",
+    "SystemTray",
     "TabItem",
     "Table",
     "Tabs",

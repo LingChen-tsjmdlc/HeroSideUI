@@ -129,6 +129,87 @@ class TestDataAndOwnership:
         with pytest.raises(ValueError):
             make_menu(items=[dict(content=Text("Widget"))])
 
+    def test_shortcut_labels_toggle_rebuilds_kbd(self, make_menu):
+        """菜单级 shortcut_labels 下发到每行 Kbd，切换时立即重建。"""
+        from hero_side_ui.components.kbd.kbd import _KbdIconLabel
+
+        item = ContextMenuItem(key="x", content="打开", shortcut=["ctrl", "O"])
+        menu = make_menu(items=[item])
+        row = menu.item_by_key("x")
+        kbd = row._regions["shortcut"]
+        assert kbd.use_label() is False
+        assert isinstance(kbd._slots[0], _KbdIconLabel)  # ctrl → 图标
+        assert kbd._slots[1].text() == "O"
+        menu.set_shortcut_labels(True)
+        assert row._shortcut_labels is True
+        assert menu.shortcut_labels() is True
+        assert [w.text() for w in kbd._slots] == ["Ctrl+O"]
+        menu.set_shortcut_labels(False)
+        assert isinstance(kbd._slots[0], _KbdIconLabel)
+        assert kbd._slots[1].text() == "O"
+
+    def test_preview_rejects_invalid_type(self, make_menu):
+        """preview 只接受字符串或控件，其他类型抛 TypeError。"""
+        with pytest.raises(TypeError):
+            make_menu(items=[dict(key="bad", content="Bad", preview=42)])
+
+    def test_preview_popup_implies_hit_through_contract(self, make_menu, host, qtbot):
+        """PreviewPopup 必须实现 _body_global 且主体不含阴影留白。
+
+        缺实现时每条 WM_NCHITTEST 消息抛 NotImplementedError；把整窗
+        当主体时留白区抢走下层窗口（如托盘图标）的鼠标事件。
+        """
+        from hero_side_ui.components.context_menu._preview import PreviewPopup
+        from hero_side_ui.core import ThemeProvider
+        from hero_side_ui.core.shadow_paint import layers_for, shadow_margin
+
+        class _Owner:
+            _theme = ThemeProvider.instance().current_theme
+            _radius = "md"
+            _shadow = "md"
+
+        popup = PreviewPopup(_Owner(), "文字预览")
+        popup.resize(200, 120)
+        qtbot.addWidget(popup)
+        margin = shadow_margin(layers_for("md", popup._theme))
+        body = popup._body_global()
+        # 主体矩形四周留出阴影留白，不与整窗矩形重合
+        assert body.width() <= popup.width() - 2 * margin
+        assert body.height() <= popup.height() - 2 * margin
+
+    def test_hover_preview_lifecycle(self, make_menu, host, qtbot):
+        """悬停带预览的行弹出浮层，移开或收起菜单时关闭。"""
+        from hero_side_ui.components.context_menu._preview import PreviewPopup
+
+        menu = make_menu(
+            items=[
+                dict(key="a", content="带预览", preview="文字预览"),
+                dict(key="b", content="控件预览", preview=Text("控件")),
+                "普通项",
+            ]
+        )
+        show_menu(menu, host, QPoint(300, 200))
+        chain = menu._chain
+        item = menu.item_by_key("a")
+        item._hover = True
+        chain.hover(item)
+        assert chain._preview_timer.isActive()
+        until(qtbot, lambda: chain._preview_ref is not None)
+        popup = chain._preview_ref
+        assert isinstance(popup, PreviewPopup) and popup.isVisible()
+        # 悬停到普通行：预览立即关闭
+        plain = menu.item_by_key("普通项")
+        plain._hover = True
+        chain.hover(plain)
+        assert chain._preview_ref is None
+        # 再次悬停后整体关闭菜单：预览一并清理
+        item2 = menu.item_by_key("b")
+        item2._hover = True
+        chain.hover(item2)
+        until(qtbot, lambda: chain._preview_ref is not None)
+        menu.close()
+        assert chain._preview_ref is None
+
     def test_five_regions_update_independently(self, make_menu, qtbot):
         start, end = Text("Team"), Text("Internal")
         menu = make_menu(

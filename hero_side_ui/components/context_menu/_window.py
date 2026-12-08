@@ -101,6 +101,20 @@ class MenuWindow(HitThroughMixin, QWidget):
             self.setWindowFlags(flags)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, passive)
 
+    def set_topmost(self, topmost):
+        """在窗口显示前配置是否置顶。
+
+        托盘会话必须置顶：系统托盘面板（任务栏隐藏图标弹窗）是置顶窗口，
+        普通层级菜单即使拿到前台也会被它盖住；原生托盘菜单本身即置顶弹窗。
+
+        Args:
+            topmost: True 时加 WindowStaysOnTopHint；False 清除。
+        """
+        flag = Qt.WindowType.WindowStaysOnTopHint
+        flags = (self.windowFlags() | flag) if topmost else (self.windowFlags() & ~flag)
+        if self.windowFlags() != flags:
+            self.setWindowFlags(flags)
+
     def configure(self, owner):
         """同步控制器的主题、圆角与动画配置。
 

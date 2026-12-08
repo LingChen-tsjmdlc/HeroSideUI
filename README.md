@@ -174,12 +174,12 @@ Icon 基于 [pyside-iconify](https://github.com/LingChen-tsjmdlc/pyside-iconify)
 
 > HeroUI 是 Web 组件库，以下为 HeroSideUI 针对桌面 GUI 场景自行补充的组件。
 
-| 组件                   | 说明                                      | 难度       | 必要性   | 状态                                        |
-| ---------------------- | ----------------------------------------- | ---------- | -------- | ------------------------------------------- |
-| SystemTray 系统托盘    | 最小化到托盘 + 托盘菜单 + 桌面通知        | ⭐⭐⭐     | ❤️❤️❤️❤️ | 🔲 待开发                                   |
-| AudioPlayer 音频播放器 | 播放列表、进度、音量与八个独立扩展分区    | ⭐⭐⭐⭐   | ❤️❤️❤️❤️ | ✅ [文档](docs/audio_player.md)             |
-| VideoPlayer 视频播放器 | 浮层控制、内嵌字幕、画中画与两种全屏      | ⭐⭐⭐⭐⭐ | ❤️❤️❤️❤️ | ✅ [文档](docs/video_player.md)             |
-| MenuBar 菜单栏         | 窗口内的「文件」「编辑」等分类菜单        | —          | —        | 🔲 最低优先级，其他计划组件全部完成后再开发 |
+| 组件                   | 说明                                     | 难度       | 必要性   | 状态                                        |
+| ---------------------- | ---------------------------------------- | ---------- | -------- | ------------------------------------------- |
+| SystemTray 系统托盘    | 最小化到托盘 + 托盘菜单 + 自定义点击方案 | ⭐⭐⭐     | ❤️❤️❤️❤️ | ✅ [文档](docs/system_tray.md)              |
+| AudioPlayer 音频播放器 | 播放列表、进度、音量与八个独立扩展分区   | ⭐⭐⭐⭐   | ❤️❤️❤️❤️ | ✅ [文档](docs/audio_player.md)             |
+| VideoPlayer 视频播放器 | 浮层控制、内嵌字幕、画中画与两种全屏     | ⭐⭐⭐⭐⭐ | ❤️❤️❤️❤️ | ✅ [文档](docs/video_player.md)             |
+| MenuBar 菜单栏         | 窗口内的「文件」「编辑」等分类菜单       | —          | —        | 🔲 最低优先级，其他计划组件全部完成后再开发 |
 
 > **难度 ⭐**（1~5）：⭐ 复用现有组件直接拼装；⭐⭐⭐ 需新交互逻辑但可复用现有基础设施；⭐⭐⭐⭐⭐ 涉及焦点管理 / 键盘导航 / 架构级上下文。
 > **必要性 ❤️**（1~5）：❤️❤️❤️❤️❤️ 高频刚需；❤️❤️❤️ 常用但可被组合替代；❤️ 偏 Web 语义或复用度低。
@@ -196,7 +196,7 @@ Icon 基于 [pyside-iconify](https://github.com/LingChen-tsjmdlc/pyside-iconify)
 | DotPagination 圆点分页 | 已有 Pagination，圆点指示器只是视觉换皮                                                      |
 | Router 路由            | Web 概念，桌面端 Tabs + QStackedWidget 即可实现页面切换                                      |
 
-> **进度**：HeroUI v2 复刻 **51 / 51 全部完成**。桌面端专属已完成 Icon、Window、Dialog、ContextMenu、Tree、SplitView、三个颜色组件、ShortcutEditor、FlowLayout、Carousel、SplashScreen、AudioPlayer 和 VideoPlayer，其余见上表。
+> **进度**：HeroUI v2 复刻 **51 / 51 全部完成**。桌面端专属已完成 Icon、Window、Dialog、ContextMenu、Tree、SplitView、三个颜色组件、ShortcutEditor、FlowLayout、Carousel、SplashScreen、SystemTray、AudioPlayer 和 VideoPlayer，其余见上表。
 
 ---
 
