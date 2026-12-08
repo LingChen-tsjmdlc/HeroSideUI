@@ -7,6 +7,7 @@ import math
 from PySide6.QtCore import QPointF, QRectF
 from PySide6.QtGui import QFontMetrics
 
+from ..._shared.sliders.values import clamp_value, ratio_of, snap_value, value_at_ratio
 from ...core import make_text_qfont
 from ...themes import RADIUS
 
@@ -99,19 +100,6 @@ def track_visual_geom(
     )
 
 
-def ratio_of(v: float, vmin: float, vmax: float) -> float:
-    """把值线性映射为 0..1 比例，越界时截断。"""
-    if vmax <= vmin:
-        return 0.0
-    return max(0.0, min(1.0, (v - vmin) / (vmax - vmin)))
-
-
-def value_at_ratio(r: float, vmin: float, vmax: float) -> float:
-    """把 0..1 比例线性映射回值，r 越界时截断。"""
-    r = max(0.0, min(1.0, r))
-    return vmin + r * (vmax - vmin)
-
-
 def thumb_centers(
     track: QRectF,
     orientation: str,
@@ -199,17 +187,3 @@ def resolve_thumb_radius(radius_token: str, thumb_size: float) -> float:
     if r in ("lg", "large"):
         return float(RADIUS["lg"].rstrip("px")) / 1.5  # 14/1.5
     return thumb_size / 2.0  # full
-
-
-def clamp_value(v: float, vmin: float, vmax: float) -> float:
-    """把值截断到 [vmin, vmax] 区间。"""
-    return max(vmin, min(vmax, v))
-
-
-def snap_value(v: float, vmin: float, vmax: float, step: float) -> float:
-    """按 step snap 并 clamp。"""
-    if step <= 0:
-        return clamp_value(v, vmin, vmax)
-    n = round((v - vmin) / step)
-    snapped = vmin + n * step
-    return clamp_value(round(snapped, 10), vmin, vmax)

@@ -34,7 +34,8 @@ layout.addWidget(dd)  # Dropdown 自身是 QWidget，直接进布局
 | `trigger`                                 | `QWidget \| None`                                            | `None`          | 触发器；`None` 时自建默认 Button                                     |
 | `items`                                   | `Iterable[dict \| tuple \| str \| DropdownItem]`             | `None`          | 菜单项列表，字段见「菜单项数据」                                     |
 | **开合**                                  |                                                              |                 |                                                                      |
-| `placement`                               | `str`                                                        | `"bottom"`      | 12 种首选方位；沿用 Popover 默认避让，越界时自动翻转并调整对齐       |
+| `placement`                               | `str`                                                        | `"bottom"`      | 12 种首选方位，默认沿用 Popover 的避让逻辑                            |
+| `allow_flip`                              | `bool`                                                       | `True`          | 空间不足时是否允许翻转方位。传 `False` 保持指定方向和对齐           |
 | `close_on_select`                         | `bool`                                                       | `True`          | 点击菜单项后是否关闭                                                 |
 | `min_width`                               | `int \| None`                                                | `None`          | 菜单最小宽度；`None` 为 200（官方 min-w-[200px]，不分档）            |
 | `max_height`                              | `int \| None`                                                | `None`          | 菜单固定高度；`None` 时高度完全由内容撑开（只被屏幕剩余空间截断）    |

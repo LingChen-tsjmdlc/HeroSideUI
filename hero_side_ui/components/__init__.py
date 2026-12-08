@@ -51,6 +51,7 @@ if TYPE_CHECKING:
     from .link import Link
     from .listbox import Listbox, ListboxItem, ListboxSection
     from .markdown import Markdown
+    from .media_player import AudioPlayer, AudioTrack, VideoPlayer
     from .number_input import NumberInput
     from .pagination import Pagination
     from .popover import Popover, PopoverContent
@@ -91,6 +92,9 @@ _EXPORTS = {
     "Accordion": ".accordion",
     "AccordionItem": ".accordion",
     "Alert": ".alert",
+    "AudioPlayer": ".media_player",
+    "AudioTrack": ".media_player",
+    "VideoPlayer": ".media_player",
     "Autocomplete": ".autocomplete",
     "AutocompleteItem": ".autocomplete",
     "AutocompleteSection": ".autocomplete",
@@ -201,6 +205,8 @@ __all__ = [
     "Accordion",
     "AccordionItem",
     "Alert",
+    "AudioPlayer",
+    "AudioTrack",
     "Autocomplete",
     "AutocompleteItem",
     "AutocompleteSection",
@@ -293,6 +299,7 @@ __all__ = [
     "Tooltip",
     "Tree",
     "TreeItem",
+    "VideoPlayer",
     "Window",
     "add_toast",
     "clear_toasts",

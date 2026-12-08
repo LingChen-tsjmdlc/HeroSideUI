@@ -1,13 +1,13 @@
-"""Slider thumb tip 显隐 mixin（show_tooltip=True 时启用），依赖 _SliderThumbTip。"""
+"""Slider 的数值提示显隐逻辑，show_tooltip=True 时启用。"""
 
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF
 from PySide6.QtWidgets import QWidget
 
+from ..._shared.sliders.thumb_tip import SliderThumbTip
 from ._geometry import thumb_centers
 from ._marks import format_value
-from ._thumb_tip import _SliderThumbTip
 
 __all__ = ["_SliderTooltipMixin"]
 
@@ -26,7 +26,7 @@ class _SliderTooltipMixin:
         """
         # _tip_anchors 保留为空 list（_api.py 重建逻辑兼容）
         self._tip_anchors: list[QWidget] = []
-        self._tooltips: list[_SliderThumbTip] = []
+        self._tooltips: list[SliderThumbTip] = []
         if not getattr(self, "_show_tooltip", False):
             return
         n = 2 if self._is_range else 1  # type: ignore[attr-defined]
@@ -36,7 +36,7 @@ class _SliderTooltipMixin:
         theme = props.get("theme", self._theme_mode)  # type: ignore[attr-defined]
         disable_anim = bool(props.get("disable_animation", False))
         for _ in range(n):
-            tip = _SliderThumbTip(
+            tip = SliderThumbTip(
                 self._canvas,  # type: ignore[attr-defined]
                 color=color,
                 size=size,

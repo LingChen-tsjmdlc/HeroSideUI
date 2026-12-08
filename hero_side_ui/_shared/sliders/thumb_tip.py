@@ -1,4 +1,4 @@
-"""在 Slider 滑块上方显示独立的自绘数值提示。"""
+"""在滑块上方显示独立的自绘数值提示。"""
 
 from __future__ import annotations
 
@@ -11,13 +11,13 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QWidget
 
-from ..._shared.overlays.bounds import clip_to_host
-from ..._shared.overlays.native_frame import suppress_native_frame
 from ...animation import tween_property
 from ...core import ThemeProvider, make_text_qfont
 from ...core.shadow_paint import layers_for, paint_inset, paint_shadow, tier_margin
 from ...themes import HEROUI_COLORS, RADIUS, TOOLTIP_SIZES
 from ...themes.theme_values import get_color_foreground, get_foreground, get_popup_background
+from ..overlays.bounds import clip_to_host
+from ..overlays.native_frame import suppress_native_frame
 
 # 箭头三角尺寸
 _ARROW = 5
@@ -28,7 +28,7 @@ _GAP = 6
 _SHADOW_TIER = "sm"
 
 
-class _SliderThumbTip(QWidget):
+class SliderThumbTip(QWidget):
     """单个 thumb 的轻量自绘 tooltip。"""
 
     def __init__(
@@ -78,6 +78,7 @@ class _SliderThumbTip(QWidget):
 
         # 淡入淡出 —— 顶层窗口用 windowOpacity
         self.setWindowOpacity(0.0)
+        self._opacity_target = 0.0
         self._anim = None
         self._fade_done_cb = None  # 当前已连接的 finished 回调
 
@@ -102,34 +103,54 @@ class _SliderThumbTip(QWidget):
         return ThemeProvider.instance().current_theme
 
     def set_theme(self, theme: str):
-        """切换主题模式并重解析当前主题、触发重绘。"""
+        """切换主题模式并重绘提示。
+
+        Args:
+            theme: 主题模式，可为 auto、light 或 dark。
+        """
         self._theme_mode = theme
         self._theme = self._resolve_theme(theme)
         self.update()
 
     def _on_theme_changed(self, theme: str):
-        """auto 模式下响应主题广播并重绘。"""
+        """自动主题模式下响应主题变化。
+
+        Args:
+            theme: 当前生效的主题。
+        """
         if self._theme_mode == "auto":
             self._theme = theme
             self.update()
 
     # ---- 颜色 ----
     def _bg_color(self) -> QColor:
-        """返回 tooltip 主体背景色，default 随主题翻转。"""
+        """读取提示的主体填色。
+
+        Returns:
+            默认色跟随主题，其余使用对应语义色。
+        """
         if self._color == "default":
             return QColor(get_popup_background(self._theme))
         c = HEROUI_COLORS.get(self._color, HEROUI_COLORS["primary"])
         return QColor(c[500])
 
     def _text_color(self) -> QColor:
-        """返回 tooltip 文字颜色：default 取 foreground，其余取实色字色。"""
+        """读取提示的文字色。
+
+        Returns:
+            与填色对应的主题前景色。
+        """
         if self._color == "default":
             return QColor(get_foreground(self._theme))
         return QColor(get_color_foreground(self._color, self._theme))
 
     # ---- 内容 ----
     def set_text(self, text: str):
-        """更新 tooltip 文字并重新排版，文本相同时忽略。"""
+        """更新提示文字并重新排版。
+
+        Args:
+            text: 新的提示文字。文字相同则忽略。
+        """
         if text == self._text:
             return
         self._text = text
@@ -137,12 +158,20 @@ class _SliderThumbTip(QWidget):
         self.update()
 
     def _font(self):
-        """按尺寸档位返回文字 QFont。"""
+        """读取当前档位的字体。
+
+        Returns:
+            对应大小和字重的 QFont。
+        """
         cfg = TOOLTIP_SIZES[self._size]
         return make_text_qfont(size=cfg["font_size"], weight="medium")
 
     def _padding(self) -> int:
-        """返回当前尺寸档位的内边距。"""
+        """读取当前尺寸档位的内边距。
+
+        Returns:
+            以逻辑像素计的内边距。
+        """
         return TOOLTIP_SIZES[self._size]["padding"]
 
     def _relayout(self):
@@ -159,7 +188,11 @@ class _SliderThumbTip(QWidget):
 
     # ---- 位置 ----
     def show_at(self, thumb_top_center: QPointF):
-        """thumb 顶部中心（canvas 局部坐标）→ 转全局，tip 箭头尖端对齐到该点上方 _GAP 处。"""
+        """把提示的箭头对齐到滑块上方。
+
+        Args:
+            thumb_top_center: 滑块顶部中心在锚点控件内的坐标。
+        """
         self._relayout()
         w = self.width()
         h = self.height()
@@ -171,14 +204,14 @@ class _SliderThumbTip(QWidget):
         y = gp.y() - _GAP - arrow_tip_in_widget
         self.move(x, y)
         clip_to_host(self, self._anchor)
-        if not self.isVisible():
+        if not self.isVisible() or self._opacity_target != 1.0:
             self.show()
-        self.raise_()
-        self._fade(1.0)
+            self.raise_()
+            self._fade(1.0)
 
     def fade_out(self):
         """淡出 tooltip，不可见时直接返回。"""
-        if not self.isVisible():
+        if not self.isVisible() or self._opacity_target == 0.0:
             return
         self._fade(0.0, on_done=self.hide)
 
@@ -189,6 +222,7 @@ class _SliderThumbTip(QWidget):
             target: 目标窗口透明度。
             on_done: 结束回调，淡出时用于隐藏窗口。
         """
+        self._opacity_target = target
         tween_property(
             self,
             "_anim",
@@ -211,7 +245,11 @@ class _SliderThumbTip(QWidget):
 
     # ---- 绘制 ----
     def paintEvent(self, _event):
-        """绘制阴影、主体、底部箭头与文字。"""
+        """绘制阴影、主体、底部箭头与文字。
+
+        Args:
+            _event: Qt 绘制事件。
+        """
         if not self._text:
             return
         p = QPainter(self)
@@ -257,4 +295,4 @@ class _SliderThumbTip(QWidget):
         p.drawText(text_rect, Qt.AlignmentFlag.AlignCenter, self._text)
 
 
-__all__ = ["_SliderThumbTip"]
+__all__ = ["SliderThumbTip"]

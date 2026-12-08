@@ -1,6 +1,6 @@
 """基于 PySide6 复现 HeroUI v2 的桌面组件库。"""
 
-__version__ = "0.28.3"
+__version__ = "0.28.4"
 
 from importlib import import_module
 from typing import TYPE_CHECKING
@@ -10,6 +10,8 @@ if TYPE_CHECKING:
         Accordion,
         AccordionItem,
         Alert,
+        AudioPlayer,
+        AudioTrack,
         Autocomplete,
         AutocompleteItem,
         AutocompleteSection,
@@ -102,6 +104,7 @@ if TYPE_CHECKING:
         Tooltip,
         Tree,
         TreeItem,
+        VideoPlayer,
         Window,
         add_toast,
         clear_toasts,
@@ -139,6 +142,8 @@ __all__ = [
     "Accordion",
     "AccordionItem",
     "Alert",
+    "AudioPlayer",
+    "AudioTrack",
     "Autocomplete",
     "AutocompleteItem",
     "AutocompleteSection",
@@ -237,6 +242,7 @@ __all__ = [
     "Tooltip",
     "Tree",
     "TreeItem",
+    "VideoPlayer",
     "Window",
     "add_toast",
     "clear_toasts",

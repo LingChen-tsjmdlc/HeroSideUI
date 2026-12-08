@@ -68,6 +68,7 @@ class Dropdown(_DropdownStylingMixin, _DropdownTriggerMixin, QWidget):
         items: Iterable[dict | tuple | str | ListboxItem] | None = None,
         *,
         placement: str = "bottom",
+        allow_flip: bool = True,
         close_on_select: bool = True,
         # ---- 选中 ----
         selection_mode: str = "none",
@@ -94,12 +95,13 @@ class Dropdown(_DropdownStylingMixin, _DropdownTriggerMixin, QWidget):
         theme: str = "auto",
         parent: QWidget | None = None,
     ):
-        """创建下拉菜单：trigger + Popover + ScrollShadow + Listbox。
+        """创建触发器、弹层和可滚动的下拉列表。
 
         Args:
             trigger: 自定义触发器；None 时自建 Button("Open Menu")。
             items: 初始菜单项，支持 dict / tuple / str / ListboxItem。
             placement: 弹层方位。
+            allow_flip: 是否允许空间不足时翻转弹层方位。
             close_on_select: 选中后是否自动收起。
             selection_mode: none / single / multiple。
             selected_keys: 受控选中 key 集合。
@@ -197,6 +199,7 @@ class Dropdown(_DropdownStylingMixin, _DropdownTriggerMixin, QWidget):
         self._popover = Popover(
             color="default",
             placement=placement,
+            allow_flip=allow_flip,
             shadow=shadow,
             radius=self._popover_radius(),
             backdrop=backdrop,

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from PySide6.QtGui import QColor
 
+from ..._shared.sliders.palette import track_bg_color
 from ...themes import HEROUI_COLORS
 from ...themes.theme_values import get_background, get_foreground
 
@@ -29,14 +30,6 @@ def resolve_color(name: str, theme: str) -> QColor:
         return QColor(get_foreground(theme))
     palette = HEROUI_COLORS.get(name, HEROUI_COLORS["primary"])
     return QColor(palette[500])
-
-
-def track_bg_color(theme: str) -> QColor:
-    """返回 track 背景色，亮底取 default-300/50、暗底取 600/50。"""
-    is_dark = theme == "dark"
-    c = QColor(HEROUI_COLORS["default"][600 if is_dark else 300])
-    c.setAlphaF(0.5)
-    return c
 
 
 def filler_color(name: str, theme: str) -> QColor:

@@ -68,6 +68,8 @@ app.exec()
 > 单个组件可用 `theme="light"` / `"dark"` 覆盖全局主题，`"auto"` 跟随 Provider。
 > Text、Input、Textarea 等文本组件默认使用统一右键菜单，开关和外观可在 `setup()` 中配置，也可局部禁用、恢复原生或挂接自定义菜单，见 [统一文本右键菜单配置](docs/theme-customization.md#39-统一文本右键菜单)。
 
+媒体播放需要安装 `herosideui[media]`。参见 [AudioPlayer 音频播放器](docs/audio_player.md)、[VideoPlayer 视频播放器](docs/video_player.md) 和 [共享播放控制器与控制条](docs/media-controls.md)。
+
 ### 运行示例
 
 每个组件都有对应的交互式示例（含全参数展示）：
@@ -81,6 +83,9 @@ uv run python examples/splash_screen/demo.py # SplashScreen + 组件展厅
 uv run python examples/input_otp/demo.py  # InputOTP
 uv run python examples/spacer/demo.py     # Spacer
 uv run python examples/icon/demo.py       # Icon：内置离线图标 + pyside-iconify
+uv run --extra media python examples/media_player/demo.py # 共享播放控制条和弹性滑块
+uv run --extra media python examples/audio_player/demo.py # AudioPlayer 音频播放器
+uv run --extra media python examples/video_player/demo.py # VideoPlayer 视频播放器
 # ... 其余见 examples/ 目录，一律 examples/<组件>/demo.py
 ```
 
@@ -172,8 +177,8 @@ Icon 基于 [pyside-iconify](https://github.com/LingChen-tsjmdlc/pyside-iconify)
 | 组件                   | 说明                                      | 难度       | 必要性   | 状态                                        |
 | ---------------------- | ----------------------------------------- | ---------- | -------- | ------------------------------------------- |
 | SystemTray 系统托盘    | 最小化到托盘 + 托盘菜单 + 桌面通知        | ⭐⭐⭐     | ❤️❤️❤️❤️ | 🔲 待开发                                   |
-| AudioPlayer 音频播放器 | 播放控件 + 进度条 + 音量 + 支持主流格式   | ⭐⭐⭐⭐   | ❤️❤️❤️❤️ | 🔲 待开发                                   |
-| VideoPlayer 视频播放器 | 视频画面 + 播放控件 + 全屏 + 支持主流格式 | ⭐⭐⭐⭐⭐ | ❤️❤️❤️❤️ | 🔲 待开发                                   |
+| AudioPlayer 音频播放器 | 播放列表、进度、音量与八个独立扩展分区    | ⭐⭐⭐⭐   | ❤️❤️❤️❤️ | ✅ [文档](docs/audio_player.md)             |
+| VideoPlayer 视频播放器 | 浮层控制、内嵌字幕、画中画与两种全屏      | ⭐⭐⭐⭐⭐ | ❤️❤️❤️❤️ | ✅ [文档](docs/video_player.md)             |
 | MenuBar 菜单栏         | 窗口内的「文件」「编辑」等分类菜单        | —          | —        | 🔲 最低优先级，其他计划组件全部完成后再开发 |
 
 > **难度 ⭐**（1~5）：⭐ 复用现有组件直接拼装；⭐⭐⭐ 需新交互逻辑但可复用现有基础设施；⭐⭐⭐⭐⭐ 涉及焦点管理 / 键盘导航 / 架构级上下文。
@@ -191,7 +196,7 @@ Icon 基于 [pyside-iconify](https://github.com/LingChen-tsjmdlc/pyside-iconify)
 | DotPagination 圆点分页 | 已有 Pagination，圆点指示器只是视觉换皮                                                      |
 | Router 路由            | Web 概念，桌面端 Tabs + QStackedWidget 即可实现页面切换                                      |
 
-> **进度**：HeroUI v2 复刻 **51 / 51 全部完成**。桌面端专属已完成 Icon、Window、Dialog、ContextMenu、Tree、SplitView、三个颜色组件、ShortcutEditor、FlowLayout、Carousel 和 SplashScreen，其余见上表。
+> **进度**：HeroUI v2 复刻 **51 / 51 全部完成**。桌面端专属已完成 Icon、Window、Dialog、ContextMenu、Tree、SplitView、三个颜色组件、ShortcutEditor、FlowLayout、Carousel、SplashScreen、AudioPlayer 和 VideoPlayer，其余见上表。
 
 ---
 
