@@ -2,7 +2,6 @@
 
 from PySide6.QtCore import QSignalBlocker, Qt, Signal
 from PySide6.QtWidgets import QGridLayout
-from pyside_iconify import IconNotFoundError, get_icon_data
 
 from ..button import Button
 from ..icon import Icon
@@ -76,12 +75,7 @@ class VideoIconButton(Button):
             widget.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
             layout.addWidget(widget, 0, 0, Qt.AlignmentFlag.AlignCenter)
         self._glyph.statusChanged.connect(self._sync_status)
-        try:
-            get_icon_data(self._glyph.iconName())
-        except IconNotFoundError:
-            self._sync_status("loading")
-        else:
-            self._sync_status("ready")
+        self._fallback.setVisible(not self._glyph.has_cached_data())
 
     def set_symbol(self, name: str, *, label: str | None = None):
         """切换按钮的 Iconify 图标。

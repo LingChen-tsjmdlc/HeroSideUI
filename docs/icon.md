@@ -108,7 +108,7 @@ icon.failed.connect(lambda name, error: print("failed:", name, error))
 icon.statusChanged.connect(lambda status: print("status:", status))
 ```
 
-资源已在本地时，构造过程就可能就绪，不应依赖构造后连接的 `loaded` 信号补发通知。在线加载由依赖库负责，`Icon` 不增加第二套请求状态机。
+资源已在本地时，构造过程就可能就绪。需要决定初始占位内容时，可以在连接 `statusChanged` 后调用 `has_cached_data()`，读取当前图标的数据是否可用。该方法只查询已有数据，在线加载仍由依赖库负责。
 
 ```python
 animated = Icon("heroicons--clock", animation="spin", animation_period=1.0)

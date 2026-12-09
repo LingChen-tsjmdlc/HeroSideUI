@@ -421,8 +421,16 @@ class TestPlacementOnScreen:
                 visible: 是否显示窗口。
             """
             native_set_visible(widget, visible)
-            if widget is dialog and visible:
-                widget.move(place(ref, widget.size(), "center", (0, 0), available))
+            if widget is not dialog or not visible:
+                return
+            center = place(ref, widget.size(), "center", (0, 0), available)
+            widget.move(center)
+
+            def center_native():
+                """模拟事件循环稍后送达的原生位置更新。"""
+                widget.windowHandle().setPosition(center)
+
+            QTimer.singleShot(0, widget, lambda: QTimer.singleShot(0, widget, center_native))
 
         monkeypatch.setattr(Window, "setVisible", center_on_show)
         dialog.open()
@@ -433,6 +441,17 @@ class TestPlacementOnScreen:
         assert dialog.geometry().topLeft() == place(
             ref, dialog.size(), placement, (0, 0), available
         )
+        dialog.reject()
+
+    def test_explicit_move_after_open_cancels_pending_placement(self, qtbot):
+        """调用方立即移动对话框时，首显确认不覆盖新位置。"""
+        parent = _parent(qtbot)
+        dialog = _dialog(qtbot, parent, placement="top-left")
+        dialog.open()
+        target = dialog.pos() + QPoint(40, 40)
+        dialog.move(target)
+        flush(qtbot)
+        assert dialog.pos() == target
         dialog.reject()
 
     def test_center_on_parent(self, qtbot):

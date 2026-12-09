@@ -1,7 +1,7 @@
 """HeroSideUI theme and resource adapter for pyside-iconify's IconWidget."""
 
 from PySide6.QtGui import QPalette
-from pyside_iconify import IconWidget, get_icon_data
+from pyside_iconify import IconNotFoundError, IconWidget, get_icon_data
 
 from ...core import ThemeProvider, resolve_text_color
 from ...icons import IconSource, resolve_icon
@@ -197,6 +197,18 @@ class Icon(IconWidget):
             icon: 新图标来源。
         """
         self.setIcon(icon)
+
+    def has_cached_data(self) -> bool:
+        """检查当前图标的数据是否已加载到图标注册表。
+
+        Returns:
+            数据可用时为 True。此检查不会发起网络请求。
+        """
+        try:
+            get_icon_data(self.iconName())
+        except IconNotFoundError:
+            return False
+        return True
 
     def setSize(self, size):
         """覆写 setSize：支持尺寸 token。

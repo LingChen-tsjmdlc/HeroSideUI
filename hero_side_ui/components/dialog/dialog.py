@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QAbstractButton, QVBoxLayout, QWidget
 
@@ -175,6 +175,7 @@ class Dialog(_QuickMixin, _ResultMixin, _GeometryMixin, Window):
 
         self._active = False
         self._reshowing = False
+        self._pending_placement = None
         self._result = REJECTED
         self._result_data = None
         self._data_provider = None
@@ -511,8 +512,29 @@ class Dialog(_QuickMixin, _ResultMixin, _GeometryMixin, Window):
 
     def _on_done(self):
         """关闭时：遮罩淡出并隐藏窗口。"""
+        self._pending_placement = None
         self._shade.fade_out()
         self.hide()
+
+    def _confirm_initial_placement(self):
+        """在窗口系统送达首次显示的几何事件后确认位置。"""
+        token = self._pending_placement = object()
+
+        def settle():
+            """仅校正仍属于本次打开的待确认位置。"""
+            if self._pending_placement is token:
+                self._pending_placement = None
+                if self._active and self.isVisible() and not self.isMinimized():
+                    self._reposition()
+                    # QWidget 的位置可能已经正确，原生窗口的更新却尚未回写。
+                    handle = self.windowHandle()
+                    position = self.pos()
+                    if handle is not None and handle.framePosition() != position:
+                        handle.setFramePosition(position)
+
+        # Cocoa 一轮先处理 Qt 投递事件，再处理原生几何事件。
+        # 从投递回调再排一轮，让首次显示的原生事件先送达。
+        QTimer.singleShot(0, self, lambda: QTimer.singleShot(0, self, settle))
 
     def setVisible(self, visible: bool):
         """统一显示入口，并在原生窗口显示后确认定位。
@@ -529,6 +551,17 @@ class Dialog(_QuickMixin, _ResultMixin, _GeometryMixin, Window):
             self.activateWindow()
             if opening:
                 self._reposition()
+                self._confirm_initial_placement()
+
+    def moveEvent(self, event):
+        """调用方主动移动时取消本次首显定位确认。
+
+        Args:
+            event: Qt 移动事件。
+        """
+        if not event.spontaneous():
+            self._pending_placement = None
+        super().moveEvent(event)
 
     def closeEvent(self, event):
         """标题栏关闭按钮、close() 都视为取消。"""
