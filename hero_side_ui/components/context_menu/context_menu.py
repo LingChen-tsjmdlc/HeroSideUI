@@ -39,6 +39,8 @@ class ContextMenu(QObject):
     about_to_show = Signal(QPoint)
     opened = Signal()
     closed = Signal()
+    model_changed = Signal()
+    root_navigation_requested = Signal(int)
 
     VALID_VARIANTS = CONTEXT_MENU_VARIANTS
     VALID_COLORS = tuple(HEROUI_COLORS)
@@ -183,13 +185,25 @@ class ContextMenu(QObject):
         self._validate_source(source)
         self._chain.popup(QCursor.pos() if global_pos is None else global_pos, source)
 
-    def popup_near(self, global_rect, *, source=None, placement="top"):
-        """贴着全局矩形弹出菜单，同时保留源控件焦点。
+    def popup_near(
+        self,
+        global_rect,
+        *,
+        source=None,
+        placement="top",
+        alignment="center",
+        preserve_focus=True,
+        keep_source_open=False,
+    ):
+        """贴着全局矩形弹出菜单。
 
         Args:
             global_rect: 全局坐标下的有效 QRect。
             source: 本次借用的来源控件。
             placement: 首选垂直方向，top 或 bottom。
+            alignment: 水平对齐，center 或 start（左边缘）。
+            preserve_focus: 打开时是否保留来源焦点。
+            keep_source_open: 点击来源控件内部时是否让来源决定关闭。
 
         Raises:
             TypeError: 矩形或来源的类型不合法。
@@ -200,11 +214,16 @@ class ContextMenu(QObject):
             raise TypeError("global_rect must be a QRect")
         if not global_rect.isValid() or placement not in ("top", "bottom"):
             raise ValueError("popup_near requires a valid rectangle and top or bottom placement")
+        if alignment not in ("center", "start"):
+            raise ValueError("alignment must be center or start")
         self._chain.popup(
             global_rect.center(),
             source,
             anchor=global_rect,
             anchor_side="up" if placement == "top" else "down",
+            centered=alignment == "center",
+            passive=preserve_focus,
+            keep_source_open=keep_source_open,
         )
 
     def popup_tray(self, global_rect):
@@ -618,6 +637,7 @@ class ContextMenu(QObject):
             window.configure(self)
         if reflow:
             self._chain.relayout()
+        self.model_changed.emit()
 
     def _row_changed(self):
         """响应菜单项变化并同步菜单外观与布局。"""
@@ -722,6 +742,8 @@ class ContextMenu(QObject):
         self._is_disabled = bool(value)
         if self._is_disabled:
             self.close()
+        if isValid(self):
+            self.model_changed.emit()
 
     def is_disabled(self):
         """读取整串菜单的禁用状态。

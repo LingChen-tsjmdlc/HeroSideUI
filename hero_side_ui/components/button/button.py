@@ -106,7 +106,7 @@ class Button(ButtonConfigMixin, ButtonVisualMixin, QPushButton):
         self._apply_geometry()
 
         self._ripple_overlay = None
-        self._press_scale = PressScaleEffect(target=self)
+        self._press_scale = PressScaleEffect(target=self, paint_in_proxy=True)
         QPushButton.setEnabled(self, not self._is_disabled)
         self._options_ready = True
         self._sync_animations()

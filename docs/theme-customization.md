@@ -28,22 +28,22 @@
 
 主题取值相关参数如下，另外提供 2 个统一文本右键菜单参数：
 
-| 参数                     | 写法                                             | 默认                   | 管什么                                 |
-| ------------------------ | ------------------------------------------------ | ---------------------- | -------------------------------------- |
-| `colors` | `{色名: 色阶列表或字典}` | HeroSide 色板 | 6 个语义色系的 `50`–`950` 色阶，兼容旧版十档写法 |
-| `color_foreground`       | `{色名: "#hex" 或 {"light","dark"}}`             | 近白字，warning 深色字 | 实色底上的文字 / 图标色                |
-| `radius`                 | `{"sm","md","lg"}` 整数 px                       | 4 / 8 / 14             | 三档圆角                               |
-| `background`             | `{"light","dark"}` hex                           | `#FAFBFD` / `#0D0D0F`  | 窗口底色                               |
-| `foreground`             | 同上                                             | `#11181C` / `#ECEDEE`  | 所有文字、图标默认色                   |
-| `content_background`     | 同上                                             | `#FEFEFF` / `#18181B`  | 内容面底色（Card 等）                  |
-| `popup_background`       | 同上                                             | `#FEFEFF` / `#27272A`  | 弹出层底色（Popover 等）               |
-| `shadow`                 | `{"light","dark"}` × `{"sm","md","lg"}` × 层列表 | 官方 HeroUI 三档       | 阴影                                   |
-| `mono_family`            | 字体名或字体文件路径                             | 内置 Maple Mono        | 代码字体                               |
-| `font_size`              | `{"xs","sm","md","lg","xl"}` 整数 px             | 10 / 13 / 16 / 19 / 22 | 五档字号                               |
-| `font_family`（已有）    | 字体名或字体文件路径                             | 内置思源黑体           | 正文字体，新增路径写法与校验           |
-| `font_base_size`（已有） | 整数 px                                          | 16                     | 收敛为 `font_size["md"]` 的简写        |
-| `context_menu`           | `True` / `False`                                 | `True`                 | 是否自动接管库内文本组件的右键菜单     |
-| `context_menu_options`   | 菜单选项字典或 `None`                            | ContextMenu 默认外观   | 统一文本菜单的外观、尺寸与行为，见 3.9 |
+| 参数                     | 写法                                             | 默认                   | 管什么                                           |
+| ------------------------ | ------------------------------------------------ | ---------------------- | ------------------------------------------------ |
+| `colors`                 | `{色名: 色阶列表或字典}`                         | HeroSide 色板          | 6 个语义色系的 `50`–`950` 色阶，兼容旧版十档写法 |
+| `color_foreground`       | `{色名: "#hex" 或 {"light","dark"}}`             | 近白字，warning 深色字 | 实色底上的文字 / 图标色                          |
+| `radius`                 | `{"sm","md","lg"}` 整数 px                       | 4 / 8 / 14             | 三档圆角                                         |
+| `background`             | `{"light","dark"}` hex                           | `#FAFBFD` / `#0D0D0F`  | 窗口底色                                         |
+| `foreground`             | 同上                                             | `#11181C` / `#ECEDEE`  | 所有文字、图标默认色                             |
+| `content_background`     | 同上                                             | `#FEFEFF` / `#18181B`  | 内容面底色（Card 等）                            |
+| `popup_background`       | 同上                                             | `#FEFEFF` / `#27272A`  | 弹出层底色（Popover 等）                         |
+| `shadow`                 | `{"light","dark"}` × `{"sm","md","lg"}` × 层列表 | 官方 HeroUI 三档       | 阴影                                             |
+| `mono_family`            | 字体名或字体文件路径                             | 内置 Maple Mono        | 代码字体                                         |
+| `font_size`              | `{"xs","sm","md","lg","xl"}` 整数 px             | 10 / 13 / 16 / 19 / 22 | 五档字号                                         |
+| `font_family`（已有）    | 字体名或字体文件路径                             | 内置思源黑体           | 正文字体，新增路径写法与校验                     |
+| `font_base_size`（已有） | 整数 px                                          | 16                     | 收敛为 `font_size["md"]` 的简写                  |
+| `context_menu`           | `True` / `False`                                 | `True`                 | 是否自动接管库内文本组件的右键菜单               |
+| `context_menu_options`   | 菜单选项字典或 `None`                            | ContextMenu 默认外观   | 统一文本菜单的外观、尺寸与行为，见 3.9           |
 
 ### 完整示例：全部写成默认值
 

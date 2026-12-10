@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import json
 
-from PySide6.QtCore import QRect
+from PySide6.QtCore import QEvent, QRect, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtTest import QSignalSpy, QTest
+from PySide6.QtWidgets import QApplication, QGraphicsScene, QGraphicsView, QWidget
 
 from hero_side_ui.animation import PressScaleEffect
 
@@ -88,6 +89,61 @@ def validate_probe(report: dict) -> None:
     assert report["snapshots"]["normal"] == report["snapshots"]["released"]
 
 
+def render_proxy_button(app: QApplication, zoom: float) -> dict:
+    """测量图形场景中按钮的按压绘制结果。
+
+    Args:
+        app: 测试使用的 Qt 应用实例。
+        zoom: 图形视图在两个轴上的缩放倍数。
+
+    Returns:
+        按下前、按下后和松手后的绘制边界，以及点击信号次数。
+    """
+    from hero_side_ui import Button
+
+    scene = QGraphicsScene()
+    scene.setSceneRect(-500, -500, 1_000, 1_000)
+    body = _Canvas()
+    body.resize(216, 164)
+    # 按钮离代理原点一段距离，复现 Qt 对嵌入式子控件的绘制问题。
+    button = Button("Press", variant="solid", theme="dark", disable_ripple=True, parent=body)
+    button.setGeometry(32, 76, 144, 44)
+    proxy = scene.addWidget(body)
+    view = QGraphicsView(scene)
+    view.resize(620, 440)
+    view.scale(zoom, zoom)
+    view.centerOn(108, 82)
+    view.show()
+    app.processEvents()
+    viewport = view.viewport()
+    rect = view.mapFromScene(proxy.mapToScene(QRectF(button.geometry()))).boundingRect()
+    clicked = QSignalSpy(button.clicked)
+    try:
+        before = _bounds(viewport.grab(rect).toImage())
+        QTest.mousePress(viewport, Qt.MouseButton.LeftButton, pos=rect.center())
+        assert button.isDown()
+        animation = button._press_scale._anim
+        animation.setCurrentTime(animation.duration())
+        pressed = _bounds(viewport.grab(rect).toImage())
+        QTest.mouseRelease(viewport, Qt.MouseButton.LeftButton, pos=rect.center())
+        animation.setCurrentTime(animation.duration())
+        restored = _bounds(viewport.grab(rect).toImage())
+        return {
+            "before": before,
+            "pressed": pressed,
+            "restored": restored,
+            "clicked": clicked.count(),
+        }
+    finally:
+        view.close()
+        view.setScene(None)
+        scene.clear()
+        view.deleteLater()
+        app.sendPostedEvents(None, int(QEvent.Type.DeferredDelete))
+
+
 if __name__ == "__main__":
     application = QApplication([])
-    print(json.dumps(render_probe(application)))
+    report = render_probe(application)
+    report["proxy_buttons"] = [render_proxy_button(application, zoom) for zoom in (1.0, 2.0)]
+    print(json.dumps(report))

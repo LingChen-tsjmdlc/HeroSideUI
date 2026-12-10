@@ -33,10 +33,10 @@ from ._frame import _FrameOverlay, _GripSet, rounded_path
 from ._platform import _PlatformMixin
 from ._sizing import _SizeMixin
 from ._style import window_colors
-from ._title_bar import _TitleBar, _TitleWidget
+from ._title_bar import _Slot, _TitleBar, _TitleWidget
 
 _VALID_THEMES = ("auto", "light", "dark")
-_SLOT_NAMES = ("left", "center", "right")
+_SLOT_NAMES = ("left", "center", "right", "menu")
 
 
 class Window(_ConfigMixin, _SizeMixin, _PlatformMixin, QWidget):
@@ -159,6 +159,10 @@ class Window(_ConfigMixin, _SizeMixin, _PlatformMixin, QWidget):
 
         # ---- 子件 ----
         self._title_bar = _TitleBar(self)
+        self._menu_row = _Slot(Qt.AlignmentFlag.AlignLeft, self)
+        menu_pad = WINDOW_SPEC["slot_padding"]
+        self._menu_row.setContentsMargins(menu_pad, 0, menu_pad, 0)
+        self._menu_row.hide()
         self._content_host = QWidget(self)
         self._content_layout = QVBoxLayout(self._content_host)
         self._content_layout.setContentsMargins(0, 0, 0, 0)
@@ -167,6 +171,7 @@ class Window(_ConfigMixin, _SizeMixin, _PlatformMixin, QWidget):
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
         root.addWidget(self._title_bar)
+        root.addWidget(self._menu_row)
         root.addWidget(self._content_host, 1)
         self._root_layout = root
         self._overhang = (0, 0, 0, 0)
@@ -317,16 +322,56 @@ class Window(_ConfigMixin, _SizeMixin, _PlatformMixin, QWidget):
             safe_delete(old)
         self._title_bar.refresh_layout()
 
+    def set_menu_bar(self, widget: QWidget | None):
+        """挂载菜单栏槽，旧控件由窗口销毁。
+
+        Args:
+            widget: 新控件，传 None 清空菜单栏槽。
+
+        Raises:
+            TypeError: 控件类型非法。
+            ValueError: 控件会形成父子关系循环。
+        """
+        if widget is not None:
+            if not isinstance(widget, QWidget):
+                raise TypeError("menu bar must be a QWidget or None")
+            if widget is self or widget.isAncestorOf(self):
+                raise ValueError("menu bar cannot contain its window")
+        self._set_slot("menu", widget)
+
+    def menu_bar_widget(self) -> QWidget | None:
+        """读取菜单栏槽。
+
+        Returns:
+            当前挂载的 QWidget，空槽返回 None。
+        """
+        return self._user_slots["menu"]
+
+    def set_title_text_visible(self, visible: bool):
+        """切换默认标题文字的可见性，保留窗口图标。
+
+        Args:
+            visible: 是否显示默认标题文字。
+        """
+        self._default_title.set_text_visible(visible)
+        self._title_bar.refresh_layout()
+
     def _place_titles(self, system: str):
         """按风格把默认标题放进默认槽（windows / linux 在左，mac 在中），其余槽放自定义控件。"""
         target = "center" if system == "mac" else "left"
-        for name in _SLOT_NAMES:
+        for name in ("left", "center", "right"):
             desired = self._user_slots[name]
             if desired is None and name == target:
                 desired = self._default_title
             slot = self._title_bar.slot(name)
             if slot.content() is not desired:
                 slot.set_content(desired)
+        menu = self.menu_bar_widget()
+        title_slot = self._title_bar.slot("menu")
+        title_slot.set_content(menu if system == "windows" else None)
+        row_menu = menu if system != "windows" else None
+        self._menu_row.set_content(row_menu)
+        self._menu_row.setVisible(row_menu is not None)
         self._title_bar.refresh_layout()
 
     def _make_title_widget(self) -> _TitleWidget:

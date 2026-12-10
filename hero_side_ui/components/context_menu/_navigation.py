@@ -64,6 +64,8 @@ class MenuNavigation:
                 while self.stack and self.stack[-1] is not window:
                     self.close_last()
                 self.close_last()
+            elif window.side is None:
+                self.owner().root_navigation_requested.emit(1 if direction == "right" else -1)
         else:
             return False
         event.accept()

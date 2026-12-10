@@ -24,6 +24,8 @@ mac:              [ 关闭 最小化 缩放 ] [ 左槽 ] [ 中槽: 图标+标题
 | linux   | 图标+标题 | 空        | 空       | 最右         |
 | mac     | 空        | 图标+标题 | 空       | 最左         |
 
+默认标题使用主题的 `sm` 字号，标准主题下为 13 个逻辑像素。
+
 ### 槽的宽度
 
 | 布局            | 固定宽度（按内容） | 弹性宽度（均分剩余空间，1:1） |
@@ -145,6 +147,8 @@ child.show()
 | `set_content(w)`                                                                 | 设置内容区，旧内容由窗口销毁                                                       |
 | `content_widget()`                                                               | 内容区容器（已带无边距的 `QVBoxLayout`），想自己往里加布局时用                     |
 | `set_left(w)` / `set_center(w)` / `set_right(w)`                                 | 替换对应的槽，旧控件由窗口销毁；传 `None` 恢复默认                                 |
+| `set_menu_bar(w)` / `menu_bar_widget()` | 设置或读取菜单栏槽，接受任意 QWidget。Windows 放在左槽之后，Linux 放在标题栏下方。macOS 的 MenuBar 将分类交给系统菜单，其自定义控件放在标题栏下方。传 `None` 清空，旧控件由窗口销毁 |
+| `set_title_text_visible(visible)` | 控制默认标题文字的显示。默认显示，隐藏时保留窗口图标和 Qt 的 `windowTitle()` |
 | `default_title_widget()`                                                         | 取一个新的"图标+标题"小部件，想保留标题时放进别的槽                                |
 | `set_system(s)` / `system()`                                                     | 切换风格；传 `None` 恢复继承；`system()` 返回自己设的值（可能是 `None`）           |
 | `resolved_system()`                                                              | 继承和 `auto` 都解析完后的实际风格                                                 |

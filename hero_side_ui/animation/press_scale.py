@@ -10,20 +10,23 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import QGraphicsEffect, QWidget
+from shiboken6 import isValid
 
 
 class _ScaleEffect(QGraphicsEffect):
     """将控件的缩放和透明度合并到同一张源图。"""
 
-    def __init__(self, parent: QObject | None = None):
+    def __init__(self, parent: QWidget, *, paint_in_proxy: bool = False):
         """初始化缩放效果。
 
         Args:
-            parent: Qt 父对象。
+            parent: 接受图形效果的控件。
+            paint_in_proxy: 嵌入场景代理时由控件自身的画笔处理效果。
         """
         super().__init__(parent)
         self._scale = 1.0
         self._opacity = 1.0
+        self._paint_in_proxy = paint_in_proxy
         self.setEnabled(False)
 
     def scale(self) -> float:
@@ -62,11 +65,22 @@ class _ScaleEffect(QGraphicsEffect):
 
     def _refresh(self) -> None:
         """同步图形效果开关与重绘请求。"""
-        enabled = self._scale < 0.999 or self._opacity < 1.0
+        direct = self._uses_widget_painter()
+        enabled = (self._scale < 0.999 or self._opacity < 1.0) and not direct
         if enabled != self.isEnabled():
             self.setEnabled(enabled)
         elif enabled:
             self.update()
+        if direct:
+            self.parent().update()
+
+    def _uses_widget_painter(self) -> bool:
+        """判断按压效果是否由控件画笔绘制。
+
+        Returns:
+            已启用代理绘制且宿主窗口嵌入 Qt 图形场景时为 True。
+        """
+        return self._paint_in_proxy and self.parent().window().graphicsProxyWidget() is not None
 
     def draw(self, painter: QPainter):
         """将源图像按缩放比例居中绘制。
@@ -108,6 +122,8 @@ class PressScaleEffect(QObject):
         press_duration: int = 80,
         release_duration: int = 150,
         parent: QObject | None = None,
+        *,
+        paint_in_proxy: bool = False,
     ):
         """安装并初始化按压效果。
 
@@ -117,6 +133,7 @@ class PressScaleEffect(QObject):
             press_duration: 按下过渡毫秒数。
             release_duration: 松开过渡毫秒数。
             parent: Qt 父对象；省略时使用 target。
+            paint_in_proxy: 嵌入场景时交给能自行应用缩放和透明度的控件绘制。
         """
         super().__init__(parent or target)
         self._scale_factor = scale_factor
@@ -124,7 +141,7 @@ class PressScaleEffect(QObject):
         self._release_duration = release_duration
         self._enabled = True
 
-        self._effect = _ScaleEffect(target)
+        self._effect = _ScaleEffect(target, paint_in_proxy=paint_in_proxy)
         target.setGraphicsEffect(self._effect)
 
         self._anim = QPropertyAnimation(self, b"scale_value", self)
@@ -153,6 +170,23 @@ class PressScaleEffect(QObject):
             self._anim.stop()
 
     scale_value = Property(float, _get_scale, _set_scale)
+
+    def _widget_paint_state(self) -> tuple[float, float]:
+        """读取由控件画笔应用的按压效果。
+
+        Returns:
+            缩放比例与不透明度。由图形效果负责绘制时返回 (1.0, 1.0)。
+        """
+        effect = self._effect
+        if isValid(effect) and effect._uses_widget_painter():
+            scale, opacity = effect.scale(), effect.opacity()
+            return (scale if scale < 0.999 else 1.0), opacity
+        return 1.0, 1.0
+
+    def _sync_paint_target(self) -> None:
+        """控件重新挂载或显示后，根据当前宿主同步绘制路径。"""
+        if isValid(self._effect):
+            self._effect._refresh()
 
     def press(self):
         """过渡到按下缩放比例。"""

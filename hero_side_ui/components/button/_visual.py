@@ -1,7 +1,8 @@
 """同步按钮拼接轮廓、语义色阴影与键盘焦点。"""
 
 from PySide6.QtCore import QEvent, QRectF, Qt
-from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtGui import QColor, QPainter, QPen, QTransform
+from PySide6.QtWidgets import QStyle, QStyleOptionButton, QStylePainter
 from shiboken6 import isValid
 
 from ...core.shadow_paint import ShadowLayer, clip_root
@@ -62,7 +63,24 @@ class ButtonVisualMixin:
 
     def _ripple_path(self):
         """返回与当前按钮轮廓一致的水波纹裁剪路径。"""
-        return rounded_rect_path(QRectF(self.rect()), self.corner_radii())
+        path = rounded_rect_path(QRectF(self.rect()), self.corner_radii())
+        scale, _ = self._press_scale._widget_paint_state()
+        return self._press_transform(scale).map(path) if scale != 1.0 else path
+
+    def _press_transform(self, scale: float) -> QTransform:
+        """围绕按钮中心计算按压缩放的变换。
+
+        Args:
+            scale: 当前按压动画的缩放比例。
+
+        Returns:
+            以按钮中心为固定点的坐标变换。
+        """
+        center = QRectF(self.rect()).center()
+        transform = QTransform.fromTranslate(center.x(), center.y())
+        transform.scale(scale, scale)
+        transform.translate(-center.x(), -center.y())
+        return transform
 
     def _sync_shadow(self):
         """复用公共阴影层同步语义色阴影。"""
@@ -86,18 +104,41 @@ class ButtonVisualMixin:
         Args:
             event: Qt 绘制事件。
         """
-        super().paintEvent(event)
-        if self.hasFocus() and self._focus_visible:
+        press_scale = getattr(self, "_press_scale", None)
+        scale, opacity = press_scale._widget_paint_state() if press_scale else (1.0, 1.0)
+        focus_visible = self.hasFocus() and self._focus_visible
+        if scale != 1.0 or opacity != 1.0:
+            # Qt 代理中的子控件启用 QGraphicsEffect 时可能被画成空白。
+            option = QStyleOptionButton()
+            self.initStyleOption(option)
+            painter = QStylePainter(self)
+            painter.setWorldTransform(self._press_transform(scale), combine=True)
+            painter.setOpacity(opacity)
+            painter.drawControl(QStyle.ControlElement.CE_PushButton, option)
+        else:
+            super().paintEvent(event)
+            if not focus_visible:
+                return
             painter = QPainter(self)
-            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-            color = HEROUI_COLORS.get(self._color, HEROUI_COLORS["primary"])[500]
-            painter.setPen(QPen(QColor(color), BUTTON_FOCUS_WIDTH))
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            inset = BUTTON_FOCUS_WIDTH / 2
-            rect = QRectF(self.rect()).adjusted(inset, inset, -inset, -inset)
-            painter.drawPath(
-                rounded_rect_path(rect, tuple(max(0, r - inset) for r in self.corner_radii()))
-            )
+        if focus_visible:
+            self._paint_focus_ring(painter)
+        painter.end()
+
+    def _paint_focus_ring(self, painter: QPainter) -> None:
+        """使用当前按钮画笔绘制键盘焦点环。
+
+        Args:
+            painter: 已开启且带有当前按钮绘制变换的画笔。
+        """
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        color = HEROUI_COLORS.get(self._color, HEROUI_COLORS["primary"])[500]
+        painter.setPen(QPen(QColor(color), BUTTON_FOCUS_WIDTH))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        inset = BUTTON_FOCUS_WIDTH / 2
+        rect = QRectF(self.rect()).adjusted(inset, inset, -inset, -inset)
+        painter.drawPath(
+            rounded_rect_path(rect, tuple(max(0, r - inset) for r in self.corner_radii()))
+        )
 
     def focusInEvent(self, event):
         """同步键盘焦点提示并提升当前按钮层级。
@@ -151,6 +192,7 @@ class ButtonVisualMixin:
             QEvent.Type.ParentChange,
             QEvent.Type.Show,
         ):
+            self._press_scale._sync_paint_target()
             self._sync_shadow()
         return result
 

@@ -19,6 +19,7 @@ from hero_side_ui.components.window._style import (
     mac_diameter,
     min_size_floor,
 )
+from hero_side_ui.themes.theme_values import get_font_sizes
 
 SYSTEMS = ("windows", "mac", "linux")
 STANDARD_HEIGHT = {"windows": 32, "mac": 28, "linux": 40}
@@ -306,6 +307,14 @@ class TestMaximizeTarget:
 
 
 class TestSlots:
+    def test_windows_default_title_uses_small_text_token(self, qtbot):
+        """Windows 默认标题使用主题的 sm 字号。"""
+        window = _make(qtbot, system="windows")
+        extra_title = window.default_title_widget()
+        qtbot.addWidget(extra_title)
+        assert window._default_title._text.font().pixelSize() == get_font_sizes()["sm"]
+        assert extra_title._text.font().pixelSize() == get_font_sizes()["sm"]
+
     def test_default_title_goes_left_on_windows_center_on_mac(self, qtbot):
         w = _make(qtbot, system="windows")
         bar = w._title_bar

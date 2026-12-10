@@ -1,4 +1,4 @@
-"""标题栏：三个槽 + 窗口控制按钮组，几何由 relayout 手工计算。"""
+"""布局窗口标题栏、插槽和控制按钮。"""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from ._style import window_colors
 
 # 默认标题的字号 / 字重按风格区分
 _TITLE_FONT = {
-    "windows": ("xs", "normal"),
+    "windows": ("sm", "normal"),
     "linux": ("sm", "medium"),
     "mac": ("sm", "medium"),
 }
@@ -89,6 +89,15 @@ class _TitleWidget(QWidget):
         self._refresh_icon()
         self.updateGeometry()
 
+    def set_text_visible(self, visible: bool):
+        """设置标题文字是否显示。
+
+        Args:
+            visible: 是否保留文字所占的空间。
+        """
+        self._text.setVisible(visible)
+        self.updateGeometry()
+
     def set_system(self, system: str):
         """按风格切换字号字重。
 
@@ -143,9 +152,9 @@ class _TitleWidget(QWidget):
     def sizeHint(self) -> QSize:
         """按完整标题（不含省略）计算期望尺寸。"""
         fm = self._text.fontMetrics()
-        w = fm.horizontalAdvance(self._title)
+        w = 0 if self._text.isHidden() else fm.horizontalAdvance(self._title)
         if not self._icon_label.isHidden():
-            w += self._icon_size + self._gap
+            w += self._icon_size + (self._gap if w else 0)
         return QSize(w, max(fm.height(), self._icon_size))
 
     def minimumSizeHint(self) -> QSize:
@@ -226,6 +235,21 @@ class _Slot(QWidget):
             return 0
         return self._lay.sizeHint().width()
 
+    def event(self, event):
+        """通知标题栏重新读取槽内容的尺寸提示。
+
+        Args:
+            event: Qt 控件事件。
+
+        Returns:
+            Qt 事件处理结果。
+        """
+        handled = super().event(event)
+        parent = self.parentWidget()
+        if event.type() == QEvent.Type.LayoutRequest and isinstance(parent, _TitleBar):
+            parent.refresh_layout()
+        return handled
+
 
 def is_drag_area(child: QWidget | None, bar: QWidget) -> bool:
     """判断标题栏内某个控件所在位置能否拖动窗口。
@@ -265,6 +289,7 @@ class _TitleBar(QWidget):
         self._height = WINDOW_SPEC["min_title_bar_height"]
         self._colors = window_colors("light")
         self._left = _Slot(Qt.AlignmentFlag.AlignLeft, self)
+        self._menu = _Slot(Qt.AlignmentFlag.AlignLeft, self)
         self._center = _Slot(Qt.AlignmentFlag.AlignHCenter, self)
         self._right = _Slot(Qt.AlignmentFlag.AlignRight, self)
         self._controls = _Controls(self)
@@ -278,9 +303,17 @@ class _TitleBar(QWidget):
         """按名字取槽。
 
         Args:
-            name: left / center / right。
+            name: left、menu、center 或 right。
+
+        Returns:
+            对应的槽容器。
         """
-        return {"left": self._left, "center": self._center, "right": self._right}[name]
+        return {
+            "left": self._left,
+            "menu": self._menu,
+            "center": self._center,
+            "right": self._right,
+        }[name]
 
     def title_bar_height(self) -> int:
         """当前栏高。"""
@@ -323,12 +356,36 @@ class _TitleBar(QWidget):
     def _layout_default(self, W: int, H: int, ctrl_w: int, pad: int, gap: int):
         """windows / linux：左槽按内容定宽，中槽与右槽 1:1 均分剩余空间。"""
         self._controls.setGeometry(W - ctrl_w, 0, ctrl_w, H)
+        end = W - ctrl_w - (gap if ctrl_w > 0 else pad)
         left_w = min(self._left.hint_width(), max(0, W - ctrl_w - 2 * pad))
+        has_menu = self._menu.content() is not None
+        if has_menu:
+            # 先为其他槽的最小尺寸和菜单保留空间，再分配完整标题宽度。
+            available = max(0, end - pad)
+            other_min = (
+                self._center.minimumSizeHint().width() + self._right.minimumSizeHint().width()
+            )
+            slot_spacing = gap * sum(
+                slot.hint_width() > 0 and slot.content() is not None
+                for slot in (self._left, self._center, self._right)
+            )
+            menu_space = max(0, available - other_min - slot_spacing)
+            left_min = min(left_w, self._left.minimumSizeHint().width())
+            left_w = min(left_w, max(left_min, menu_space - self._menu.hint_width()))
         self._left.setGeometry(pad, 0, left_w, H)
         start = pad + left_w + (gap if left_w > 0 else 0)
-        end = W - ctrl_w - (gap if ctrl_w > 0 else pad)
+        if has_menu:
+            reserved = max(0, slot_spacing - (gap if left_w > 0 else 0))
+            menu_w = min(self._menu.hint_width(), max(0, end - start - other_min - reserved))
+            self._menu.setGeometry(start, 0, menu_w, H)
+            start += menu_w + (gap if menu_w and other_min else 0)
         region = max(0, end - start)
         half = max(0, (region - gap) // 2)
+        if has_menu and region >= other_min + gap:
+            half = min(
+                max(half, self._center.minimumSizeHint().width()),
+                region - gap - self._right.minimumSizeHint().width(),
+            )
         self._center.setGeometry(start, 0, half, H)
         self._right.setGeometry(start + half + gap, 0, max(0, region - half - gap), H)
 

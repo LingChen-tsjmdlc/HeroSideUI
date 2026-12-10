@@ -112,7 +112,7 @@ menu.action.connect(lambda key: editor.text_edit.copy() if key == "copy" else No
 | 方法                                                             | 说明                                                                         |
 | ---------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | `popup(global_pos=None, *, source=None)`                         | 在指定全局坐标弹出；位置省略时取鼠标位置；`source` 指定本次触发控件          |
-| `popup_near(global_rect, *, source=None, placement="top")`       | 靠全局 `QRect` 弹出并保留焦点；`placement` 可为 top 或 bottom                |
+| `popup_near(global_rect, *, source=None, placement="top", alignment="center", preserve_focus=True, keep_source_open=False)` | 靠全局 `QRect` 弹出。上下方向可选 `top` 或 `bottom`，横向对齐可选 `center` 或 `start`。焦点和点击来源后的行为可独立控制 |
 | `set_trigger_on_selection(v)` / `set_trigger_on_context_menu(v)` | 动态切换自动划选或右键触发                                                   |
 | `close()` / `is_open()`                                          | 关闭 / 是否展开                                                              |
 | `attach(widget)` / `detach(widget)`                              | 给控件加上 / 去掉已启用的触发方式；一个菜单可挂多个控件                      |
@@ -146,6 +146,8 @@ menu.action.connect(lambda key: editor.text_edit.copy() if key == "copy" else No
 | `selection_changed` | `str \| set[str] \| None` | 用户请求改变勾选；single 给 key 或 `None`，multiple 给集合，详见「勾选状态」 |
 | `about_to_show`     | `QPoint`（全局坐标）      | 弹出之前                                                                     |
 | `opened` / `closed` | 无                        | 整串菜单弹出 / 全部关闭                                                      |
+| `model_changed` | 无 | 菜单项、勾选、禁用或外观状态同步后触发，可用于刷新外部菜单视图 |
+| `root_navigation_requested` | `int` | 竖排根菜单收到未用于子菜单导航的左键或右键时触发，左为 `-1`，右为 `1` |
 
 `about_to_show` 用来按点击位置动态调整菜单。右键菜单的内容常常取决于点在了哪里（比如选中了文件才能"删除"），在这个信号里改 `set_disabled_keys` 或 `set_items` 即可，改完再显示。发出信号前已确定本次 `source_widget()` 和弹出前的焦点；此时还没有显示菜单窗口。信号中的坐标始终是全局坐标，读取触发控件内部位置时先用 `mapFromGlobal()` 转换。
 

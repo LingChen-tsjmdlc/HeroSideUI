@@ -52,6 +52,7 @@ if TYPE_CHECKING:
     from .listbox import Listbox, ListboxItem, ListboxSection
     from .markdown import Markdown
     from .media_player import AudioPlayer, AudioTrack, VideoPlayer
+    from .menu_bar import MenuBar, MenuBarGroup
     from .number_input import NumberInput
     from .pagination import Pagination
     from .popover import Popover, PopoverContent
@@ -149,6 +150,8 @@ _EXPORTS = {
     "ListboxItem": ".listbox",
     "ListboxSection": ".listbox",
     "Markdown": ".markdown",
+    "MenuBar": ".menu_bar",
+    "MenuBarGroup": ".menu_bar",
     "NumberInput": ".number_input",
     "Pagination": ".pagination",
     "Popover": ".popover",
@@ -262,6 +265,8 @@ __all__ = [
     "ListboxItem",
     "ListboxSection",
     "Markdown",
+    "MenuBar",
+    "MenuBarGroup",
     "NumberInput",
     "Pagination",
     "Popover",

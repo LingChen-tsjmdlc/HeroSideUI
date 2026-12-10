@@ -62,7 +62,9 @@ def level_items(entries):
     ]
 
 
-def prepare_entries(values, *, menu=None, container=None, reserved_keys=()):
+def prepare_entries(
+    values, *, menu=None, container=None, reserved_keys=(), claims=None, validate_only=False
+):
     """完整校验菜单树后创建并挂接节点。
 
     Args:
@@ -70,9 +72,11 @@ def prepare_entries(values, *, menu=None, container=None, reserved_keys=()):
         menu: 允许继续持有既有节点的菜单。
         container: 当前层的所有权容器。
         reserved_keys: 已由其他节点占用的键。
+        claims: 可选的节点和控件身份集合，用于跨菜单查重。
+        validate_only: 只校验数据，跳过创建与所有权变更。
 
     Returns:
-        校验通过并完成挂接的节点列表。
+        校验通过的节点列表，仅校验时字典和子序列保留为规范化数据。
 
     Raises:
         TypeError: 菜单项类型、区域类型或字段不合法。
@@ -80,7 +84,8 @@ def prepare_entries(values, *, menu=None, container=None, reserved_keys=()):
     """
     from .section import ContextMenuSection
 
-    keys, nodes, widgets = set(reserved_keys), set(), set()
+    keys = set(reserved_keys)
+    nodes, widgets = (set(), set()) if claims is None else claims
 
     def inspect(values, expected_container):
         """递归校验输入节点并生成规范字段。"""
@@ -183,6 +188,8 @@ def prepare_entries(values, *, menu=None, container=None, reserved_keys=()):
         widgets.add(id(widget))
 
     checked = inspect(list(values), container)
+    if validate_only:
+        return checked
 
     def materialize(values, parent):
         """根据已校验字段创建节点并记录所属容器。"""

@@ -1,6 +1,6 @@
 """基于 PySide6 复现 HeroUI v2 的桌面组件库。"""
 
-__version__ = "0.29.2"
+__version__ = "0.29.3"
 
 from importlib import import_module
 from typing import TYPE_CHECKING
@@ -65,6 +65,8 @@ if TYPE_CHECKING:
         ListboxItem,
         ListboxSection,
         Markdown,
+        MenuBar,
+        MenuBarGroup,
         NumberInput,
         Pagination,
         Popover,
@@ -200,6 +202,8 @@ __all__ = [
     "ListboxItem",
     "ListboxSection",
     "Markdown",
+    "MenuBar",
+    "MenuBarGroup",
     "NumberInput",
     "Pagination",
     "Popover",

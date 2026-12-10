@@ -33,3 +33,15 @@ def test_press_render_preserves_logical_size_and_center_at_every_dpi(factor):
     report = json.loads(result.stdout)
     assert report["device_pixel_ratio"] == pytest.approx(float(factor))
     validate_probe(report)
+    for proxy in report["proxy_buttons"]:
+        before, pressed = proxy["before"], proxy["pressed"]
+        assert proxy["clicked"] == 1
+        assert before == proxy["restored"]
+        for axis in range(2):
+            full = before[axis + 2] - before[axis]
+            scaled = pressed[axis + 2] - pressed[axis]
+            assert scaled < full
+            assert scaled == pytest.approx(full * 0.97, abs=2)
+            assert pressed[axis] + pressed[axis + 2] == pytest.approx(
+                before[axis] + before[axis + 2], abs=2
+            )
