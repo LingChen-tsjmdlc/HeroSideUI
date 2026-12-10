@@ -10,7 +10,6 @@ from PySide6.QtWidgets import QApplication, QHBoxLayout, QSizePolicy, QWidget
 from shiboken6 import isValid
 
 from ..context_menu import ContextMenu
-from ..context_menu._data import live, prepare_entries
 from ._group import MenuBarGroup
 from ._hints import AccessKeyHints
 from ._native import NativeMenuBar
@@ -124,7 +123,6 @@ class MenuBar(QWidget):
         """
         new_groups = {}
         access_keys = set()
-        claims = (set(), {id(w) for w in (self._leading, self._trailing) if w is not None})
         for group in groups:
             if not isinstance(group, MenuBarGroup):
                 raise TypeError("groups must contain MenuBarGroup values")
@@ -133,11 +131,15 @@ class MenuBar(QWidget):
                 raise ValueError("duplicate MenuBar group key or access key")
             if access is not None:
                 access_keys.add(access)
-            menu = self._menus.get(key)
-            items = prepare_entries(
-                group.items, menu=menu, container=menu, claims=claims, validate_only=True
-            )
-            new_groups[key] = replace(group, items=items)
+            new_groups[key] = group
+        validated = ContextMenu.validate_item_groups(
+            ((self._menus.get(key), group.items) for key, group in new_groups.items()),
+            reserved_widgets=(w for w in (self._leading, self._trailing) if w is not None),
+        )
+        new_groups = {
+            group.key: replace(group, items=items)
+            for group, items in zip(new_groups.values(), validated, strict=True)
+        }
 
         self.close_menu()
         old_menus, self._menus = self._menus, {}
@@ -460,7 +462,7 @@ class MenuBar(QWidget):
             return
         self._opening_menu = None
         opened = isValid(menu) and menu.is_open()
-        if opened and live(restore) is not None:
+        if opened and restore is not None:
             # 由菜单会话直接恢复编辑器，窗口激活无需再经过分类按钮。
             menu._chain.focus_ref = restore
         self._set_active(key if opened else None)
@@ -538,11 +540,12 @@ class MenuBar(QWidget):
 
     def _restore_focus(self):
         """焦点仍在分类区时恢复进入菜单栏前的焦点。"""
-        previous = live(self._previous_focus)
+        previous = self._previous_focus() if self._previous_focus is not None else None
         self._previous_focus = self._keyboard_key = None
         current = QApplication.focusWidget()
         if (
             previous is not None
+            and isValid(previous)
             and previous.isVisible()
             and previous.isEnabled()
             and current is not None

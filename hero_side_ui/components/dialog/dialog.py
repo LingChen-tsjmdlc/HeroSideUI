@@ -7,9 +7,10 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QColor
+from PySide6.QtCore import QPoint, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QGuiApplication, QWindow
 from PySide6.QtWidgets import QAbstractButton, QVBoxLayout, QWidget
+from shiboken6 import isValid
 
 from ..._shared.windows import check_bool, check_int
 from ...themes import (
@@ -485,11 +486,12 @@ class Dialog(_QuickMixin, _ResultMixin, _GeometryMixin, Window):
         if not self.isVisible():
             return
         pos = self.pos()
+        self._pending_placement = None
         self._reshowing = True
         try:
+            self.hide()
             self._apply_modality()
             self._apply_stay_on_top()
-            self.hide()
             self.move(pos)
             self.show()
         finally:
@@ -518,23 +520,51 @@ class Dialog(_QuickMixin, _ResultMixin, _GeometryMixin, Window):
 
     def _confirm_initial_placement(self):
         """在窗口系统送达首次显示的几何事件后确认位置。"""
-        token = self._pending_placement = object()
+        target = self._pending_placement = QPoint(self.pos())
 
         def settle():
             """仅校正仍属于本次打开的待确认位置。"""
-            if self._pending_placement is token:
+            if self._pending_placement is target:
                 self._pending_placement = None
                 if self._active and self.isVisible() and not self.isMinimized():
-                    self._reposition()
+                    self.move(target)
                     # QWidget 的位置可能已经正确，原生窗口的更新却尚未回写。
                     handle = self.windowHandle()
-                    position = self.pos()
-                    if handle is not None and handle.framePosition() != position:
-                        handle.setFramePosition(position)
+                    if handle is not None and handle.framePosition() != target:
+                        handle.setFramePosition(target)
 
-        # Cocoa 一轮先处理 Qt 投递事件，再处理原生几何事件。
-        # 从投递回调再排一轮，让首次显示的原生事件先送达。
+        # 给首次显示期间排队的几何更新一次机会，校正时用最新的目标位置。
         QTimer.singleShot(0, self, lambda: QTimer.singleShot(0, self, settle))
+
+    def _show_positioned(self):
+        """以可按九宫格移动的原生窗口显示对话框。"""
+        if (
+            QGuiApplication.platformName() != "cocoa"
+            or self.windowModality() != Qt.WindowModality.WindowModal
+            or self.parentWidget() is None
+        ):
+            super().setVisible(True)
+            return
+
+        self.winId()
+        handle = self.windowHandle()
+        owner = handle.transientParent()
+        if owner is None:
+            super().setVisible(True)
+            return
+
+        # Qt 通过 transient 祖先链限制模态范围。Cocoa 只检查直接父窗口的
+        # 原生句柄来决定是否挂成 sheet。显示期间用未创建原生句柄的中间窗，
+        # 让 Qt 仍能找到真正的父窗口，同时由 Dialog 控制自身位置。
+        link = QWindow()
+        link.setTransientParent(owner)
+        handle.setTransientParent(link)
+        try:
+            super().setVisible(True)
+        finally:
+            if isValid(handle):
+                handle.setTransientParent(owner if isValid(owner) else None)
+            link.deleteLater()
 
     def setVisible(self, visible: bool):
         """统一显示入口，并在原生窗口显示后确认定位。
@@ -545,7 +575,10 @@ class Dialog(_QuickMixin, _ResultMixin, _GeometryMixin, Window):
         opening = visible and not self._active and not self._reshowing and not self.isVisible()
         if opening:
             self._begin()
-        super().setVisible(visible)
+        if visible and (opening or self._reshowing):
+            self._show_positioned()
+        else:
+            super().setVisible(visible)
         if visible and self._active and not self._reshowing:
             self.raise_()
             self.activateWindow()
@@ -554,13 +587,16 @@ class Dialog(_QuickMixin, _ResultMixin, _GeometryMixin, Window):
                 self._confirm_initial_placement()
 
     def moveEvent(self, event):
-        """调用方主动移动时取消本次首显定位确认。
+        """调用方主动移动时更新本次首显的目标位置。
 
         Args:
             event: Qt 移动事件。
         """
-        if not event.spontaneous():
-            self._pending_placement = None
+        pending = self._pending_placement
+        if pending is not None and not event.spontaneous():
+            position = event.pos()
+            pending.setX(position.x())
+            pending.setY(position.y())
         super().moveEvent(event)
 
     def closeEvent(self, event):

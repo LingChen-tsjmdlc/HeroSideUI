@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import pytest
-from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt, QTimer
-from PySide6.QtGui import QKeyEvent
+from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QSize, Qt, QTimer
+from PySide6.QtGui import QGuiApplication, QKeyEvent
 
 from hero_side_ui import Button, Dialog, Window
 from hero_side_ui.components.dialog._footer import parse_item, parse_role
@@ -443,15 +443,88 @@ class TestPlacementOnScreen:
         )
         dialog.reject()
 
-    def test_explicit_move_after_open_cancels_pending_placement(self, qtbot):
-        """调用方立即移动对话框时，首显确认不覆盖新位置。"""
+    def test_explicit_move_after_open_sets_pending_placement(self, qtbot, monkeypatch):
+        """原生位置稍晚更新时，保留调用方立即指定的新位置。"""
         parent = _parent(qtbot)
         dialog = _dialog(qtbot, parent, placement="top-left")
+        native_show = Window.setVisible
+
+        def move_after_show(widget, visible):
+            """在首显事件之后模拟系统居中。
+
+            Args:
+                widget: 当前正在显示或隐藏的窗口。
+                visible: 是否显示窗口。
+            """
+            native_show(widget, visible)
+            if widget is dialog and visible:
+                center = parent.geometry().center() - widget.rect().center()
+                QTimer.singleShot(0, widget, lambda: widget.windowHandle().setPosition(center))
+
+        monkeypatch.setattr(Window, "setVisible", move_after_show)
         dialog.open()
         target = dialog.pos() + QPoint(40, 40)
         dialog.move(target)
         flush(qtbot)
         assert dialog.pos() == target
+        dialog.reject()
+
+    def test_cocoa_positioned_dialog_keeps_window_modality(self, qtbot, monkeypatch):
+        """Cocoa 显示路径同时保留原生父窗口关系和父窗口模态。"""
+        parent = _parent(qtbot)
+        other = _parent(qtbot)
+        dialog = _dialog(qtbot, parent, placement="top-left")
+        parent_handle = parent.windowHandle()
+        parent_handle.setObjectName("modal-parent")
+        other.windowHandle().setObjectName("unrelated-window")
+        blocked = []
+        show_links = []
+
+        class WatchModality(QObject):
+            """观察 Qt 对两个窗口发出的模态事件。"""
+
+            def eventFilter(self, watched, event):
+                """记录 Qt 认为被阻塞的窗口。
+
+                Args:
+                    watched: 接收窗口事件的对象。
+                    event: Qt 事件。
+
+                Returns:
+                    False，继续处理原事件。
+                """
+                if event.type() == QEvent.Type.WindowBlocked:
+                    blocked.append(watched.objectName())
+                return False
+
+        watch = WatchModality(parent)
+        parent_handle.installEventFilter(watch)
+        other.windowHandle().installEventFilter(watch)
+        native_show = Window.setVisible
+
+        def observe_show(widget, visible):
+            """记录进入 Qt 显示流程时的临时窗口关系。
+
+            Args:
+                widget: 当前正在显示或隐藏的窗口。
+                visible: 是否显示窗口。
+            """
+            if widget is dialog and visible:
+                link = widget.windowHandle().transientParent()
+                show_links.append(
+                    link is not parent_handle and link.transientParent() is parent_handle
+                )
+            native_show(widget, visible)
+
+        monkeypatch.setattr(QGuiApplication, "platformName", lambda: "cocoa")
+        monkeypatch.setattr(Window, "setVisible", observe_show)
+        dialog.open()
+        flush(qtbot)
+        assert show_links == [True]
+        assert dialog.windowHandle().transientParent() is parent.windowHandle()
+        assert dialog.windowModality() == Qt.WindowModality.WindowModal
+        assert "modal-parent" in blocked
+        assert "unrelated-window" not in blocked
         dialog.reject()
 
     def test_center_on_parent(self, qtbot):

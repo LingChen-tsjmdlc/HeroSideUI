@@ -5,7 +5,7 @@ from functools import partial
 from PySide6.QtCore import QObject, QPoint, QTimer
 from PySide6.QtWidgets import QMenu, QMenuBar, QWidget
 
-from ..context_menu._native import NativeMenuBuilder
+from ..context_menu.native import NativeMenuBuilder
 
 
 class NativeMenuBar(QObject):

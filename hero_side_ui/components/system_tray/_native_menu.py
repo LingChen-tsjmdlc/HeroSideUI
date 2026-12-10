@@ -1,9 +1,9 @@
 """将托盘命令连接到共享的原生菜单转换器。"""
 
-from ..context_menu._native import (
+from ..context_menu.native import (
     NativeMenuBuilder as _NativeMenuBuilder,
 )
-from ..context_menu._native import (
+from ..context_menu.native import (
     is_linux,
     is_mac,
     mac_key_sequence,

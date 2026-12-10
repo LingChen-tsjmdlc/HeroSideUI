@@ -1,4 +1,4 @@
-"""将 ContextMenu 菜单数据转换成 Qt 原生菜单。"""
+"""供桌面组件复用 ContextMenu 的原生菜单转换。"""
 
 from __future__ import annotations
 
@@ -262,7 +262,7 @@ class NativeMenuBuilder:
         Args:
             items: 菜单项或分组序列（与 build 相同格式）。
         """
-        from ..context_menu import ContextMenuItem
+        from .item import ContextMenuItem
 
         names: list[str] = []
 

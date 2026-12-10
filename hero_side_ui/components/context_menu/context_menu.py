@@ -367,6 +367,27 @@ class ContextMenu(QObject):
         """
         return self._index.get(key)
 
+    @staticmethod
+    def validate_item_groups(groups, *, reserved_widgets=()):
+        """统一校验多份独立菜单的数据，并保留各自的键空间。
+
+        Args:
+            groups: 按顺序排列的 (已有菜单或 None, 菜单项序列)。
+            reserved_widgets: 已经用于其他用途、不能再放进菜单的控件。
+
+        Returns:
+            按输入顺序返回各组的规范化数据，供 set_items 使用。
+
+        Raises:
+            TypeError: 菜单项类型或字段不合法。
+            ValueError: 键重复，或菜单节点与控件的所有权发生冲突。
+        """
+        claims = (set(), {id(widget) for widget in reserved_widgets})
+        return [
+            prepare_entries(items, menu=menu, container=menu, claims=claims, validate_only=True)
+            for menu, items in groups
+        ]
+
     def set_items(self, items):
         """校验并替换菜单树，保留仍有效的勾选。
 
