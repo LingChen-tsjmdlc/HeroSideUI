@@ -27,12 +27,17 @@ class AccordionItem(QWidget):
     Args:
         title: 标题文字。
         subtitle: 副标题（可选）。
-        content_widget: 折叠内容控件（与 content_text 二选一）。
+        content_widget: 折叠内容控件，优先于 content_text。
         content_text: 简单文本内容。
         expanded: 初始是否展开。
         is_disabled: 禁用。
         start_icon: 标题左图标（内置名或 SVG 路径）。
         end_icon: 替换默认指示器箭头。
+        parent: Qt 父对象。
+        disable_press_feedback: 是否关闭标题栏图标的按压变淡效果。
+
+    Attributes:
+        expanded_changed: 开始展开或收起时发出目标状态的信号。
     """
 
     # 展开/收起状态变化信号
@@ -49,6 +54,8 @@ class AccordionItem(QWidget):
         start_icon: str | None = None,
         end_icon: str | None = None,
         parent: QWidget | None = None,
+        *,
+        disable_press_feedback: bool = False,
     ):
         """创建手风琴子项并构建标题栏与折叠内容区。
 
@@ -62,6 +69,7 @@ class AccordionItem(QWidget):
             start_icon: 标题左图标（内置名或 SVG 路径）。
             end_icon: 替换默认指示器箭头。
             parent: Qt 父对象。
+            disable_press_feedback: 是否关闭标题栏图标的按压变淡效果。
 
         Note:
             主题 / 变体 / 尺寸等样式配置由父级 Accordion 在 add_item 时
@@ -72,6 +80,7 @@ class AccordionItem(QWidget):
         self._subtitle_text = subtitle
         self._expanded = expanded
         self._is_disabled = is_disabled
+        self._disable_press_feedback = bool(disable_press_feedback)
         self._start_icon_name = start_icon
         self._end_icon_name = end_icon
         self._indicator_rotation = 90.0 if expanded else 0.0
@@ -207,9 +216,13 @@ class AccordionItem(QWidget):
         # 箭头旋转动画（独立管理）
         self._rotation_anim = None
 
-        # trigger 按压透明度反馈
-        self._trigger_opacity = QGraphicsOpacityEffect(self._trigger)
-        self._trigger.setGraphicsEffect(self._trigger_opacity)
+        # 按压反馈只作用于两侧图标，标题和副标题保持原色。
+        self._trigger_opacity = QGraphicsOpacityEffect(self._indicator)
+        self._indicator.setGraphicsEffect(self._trigger_opacity)
+        start_icon_opacity = QGraphicsOpacityEffect(self._start_icon_label)
+        self._start_icon_label.setGraphicsEffect(start_icon_opacity)
+        start_icon_opacity.setOpacity(1.0)
+        self._trigger_opacity.opacityChanged.connect(start_icon_opacity.setOpacity)
         self._trigger_opacity.setOpacity(1.0)
 
         # 禁用状态
@@ -328,7 +341,7 @@ class AccordionItem(QWidget):
     # ---- 交互 ----
 
     def mousePressEvent(self, event):
-        """点击标题栏切换展开/收起，带按压透明度反馈。
+        """点击标题栏切换展开状态，并按配置显示图标按压反馈。
 
         Args:
             event: Qt 鼠标按下事件。
@@ -337,12 +350,13 @@ class AccordionItem(QWidget):
             仅当点击命中标题栏区域才触发 toggle；禁用态直接忽略。
         """
         if not self._is_disabled and self._trigger.geometry().contains(event.pos()):
-            self._trigger_opacity.setOpacity(0.7)
+            if not self._disable_press_feedback:
+                self._trigger_opacity.setOpacity(0.7)
             self.toggle()
         super().mousePressEvent(event)
 
     def mouseReleaseEvent(self, event):
-        """松开时恢复标题栏透明度。
+        """松开时恢复两侧图标的透明度。
 
         Args:
             event: Qt 鼠标释放事件。
@@ -388,6 +402,16 @@ class AccordionItem(QWidget):
         self.expanded_changed.emit(False)
 
     # ---- 公共 API ----
+
+    def set_disable_press_feedback(self, disable: bool) -> None:
+        """设置是否关闭标题栏图标的按压变淡效果。
+
+        Args:
+            disable: True 关闭反馈并立即恢复图标透明度，False 恢复反馈。
+        """
+        self._disable_press_feedback = bool(disable)
+        if self._disable_press_feedback:
+            self._trigger_opacity.setOpacity(1.0)
 
     def set_title(self, text: str):
         """更新标题文字。

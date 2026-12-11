@@ -18,8 +18,11 @@ class Accordion(QWidget):
         variant: light/shadow/bordered/splitted。
         allow_multiple: 是否允许多项同时展开。
         size: sm/md/lg。
+        radius: 圆角档位 none/sm/md/lg。
         theme: light/dark/auto。
         show_divider: 子项间分割线。
+        full_width: 是否撑满可用宽度。
+        parent: Qt 父对象。
     """
 
     def __init__(
@@ -275,7 +278,7 @@ class Accordion(QWidget):
         """展开全部子项。
 
         Note:
-            与 allow_multiple 无关，直接逐项调用 expand()。
+            逐项调用 expand()，单项模式仍会处理展开信号并收起其他项。
         """
         for item in self._items:
             item.expand()

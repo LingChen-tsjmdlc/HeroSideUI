@@ -62,6 +62,59 @@ class TestAccordionInit:
 class TestAccordionExpandCollapse:
     """展开/收起逻辑测试"""
 
+    def test_press_dims_the_icons_without_changing_title_text(self, qtbot):
+        """按住标题栏时仅图标变淡，展开动作照常触发。"""
+        from PySide6.QtCore import Qt
+
+        acc = Accordion()
+        item = AccordionItem(title="标题", subtitle="副标题", content_text="内容")
+        acc.add_item(item)
+        qtbot.addWidget(acc)
+        acc.show()
+        trigger = item._trigger
+        pos = trigger.rect().center()
+        indicator_effect = item._indicator.graphicsEffect()
+        start_effect = item._start_icon_label.graphicsEffect()
+
+        qtbot.mousePress(trigger, Qt.MouseButton.LeftButton, pos=pos)
+        assert trigger.graphicsEffect() is None
+        assert indicator_effect.opacity() == start_effect.opacity() == 0.7
+        assert item.is_expanded()
+
+        qtbot.mouseRelease(trigger, Qt.MouseButton.LeftButton, pos=pos)
+        assert indicator_effect.opacity() == start_effect.opacity() == 1.0
+
+    def test_disable_press_feedback_keeps_toggle_animation(self, qtbot):
+        """关闭按压反馈时保留切换与动画，运行时也可以恢复反馈。"""
+        from PySide6.QtCore import Qt
+
+        acc = Accordion()
+        item = AccordionItem(title="标题", content_text="内容", disable_press_feedback=True)
+        acc.add_item(item)
+        qtbot.addWidget(acc)
+        acc.show()
+        trigger = item._trigger
+        pos = trigger.rect().center()
+        indicator_effect = item._indicator.graphicsEffect()
+        start_effect = item._start_icon_label.graphicsEffect()
+
+        with qtbot.waitSignal(item.expanded_changed) as signal:
+            qtbot.mousePress(trigger, Qt.MouseButton.LeftButton, pos=pos)
+        assert signal.args == [True]
+        assert item._collapse_anim.is_animating
+        assert item._rotation_anim is not None
+        assert indicator_effect.opacity() == start_effect.opacity() == 1.0
+        qtbot.mouseRelease(trigger, Qt.MouseButton.LeftButton, pos=pos)
+
+        item.set_disable_press_feedback(False)
+        qtbot.mousePress(trigger, Qt.MouseButton.LeftButton, pos=pos)
+        assert not item.is_expanded()
+        assert indicator_effect.opacity() == start_effect.opacity() == 0.7
+
+        item.set_disable_press_feedback(True)
+        assert indicator_effect.opacity() == start_effect.opacity() == 1.0
+        qtbot.mouseRelease(trigger, Qt.MouseButton.LeftButton, pos=pos)
+
     def test_expand_collapse(self, qtbot):
         """手动展开和收起"""
         item = AccordionItem(title="测试", content_text="内容")
