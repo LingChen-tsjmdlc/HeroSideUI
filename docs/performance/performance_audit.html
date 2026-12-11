@@ -1,0 +1,1512 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>HeroSideUI 性能审计</title>
+<style>
+:root{color-scheme:light;--bg:#edf2f5;--surface:#fff;--soft:#f3f7fa;--ink:#172c3c;--muted:#506879;--line:#d8e3eb;--nav:#112635;--sea:#187e6e;--mint-bg:#dcefe8;--sky:#315f9f;--sky-bg:#e1ecfa;--plum:#62468f;--plum-bg:#eee7f8;--gold:#8b4d16;--gold-bg:#fff0d9;--radius:15px;--mono:"Cascadia Code",Consolas,monospace;--font:"Segoe UI","Microsoft YaHei UI","PingFang SC",system-ui,sans-serif}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 var(--font)}
+a{color:#185985;text-underline-offset:3px}
+button,input,select{font:inherit;color:inherit}
+button,summary,select{cursor:pointer}
+:focus-visible{outline:2px solid #186aac;outline-offset:3px}
+.skip{position:fixed;z-index:9;left:12px;top:12px;transform:translateY(-150%);padding:8px 12px;background:white}
+.skip:focus{transform:translateY(0)}
+.icon{display:inline-block;width:19px;height:19px;flex:0 0 auto;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.tile{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;flex:0 0 auto}
+.tile .icon{width:23px;height:23px}
+.mint{background:var(--mint-bg);color:#14675a}
+.sky{background:var(--sky-bg);color:#244e90}
+.lavender{background:var(--plum-bg);color:var(--plum)}
+.gold{background:var(--gold-bg);color:var(--gold)}
+.sidebar{position:fixed;inset:0 auto 0 0;width:184px;background:var(--nav);color:#fff;display:flex;flex-direction:column;padding:25px 13px;z-index:2}
+.brand{display:flex;align-items:center;gap:10px;padding:0 7px 25px;font-size:17px;font-weight:750}
+.brand-mark{width:35px;height:35px;border-radius:10px;background:#c1eddf;color:#154d47;display:grid;place-items:center}
+.brand-mark .icon{width:23px;height:23px}
+.sidebar nav{display:grid;gap:4px}
+.sidebar nav a,.sidebar-foot a{display:flex;align-items:center;gap:10px;color:#b9ceda;text-decoration:none;padding:9px 9px;border-radius:8px;font-size:13px}
+.sidebar nav .icon{width:18px;height:18px}
+.sidebar nav a:hover,.sidebar nav a[aria-current="location"],.sidebar-foot a:hover{background:#254356;color:#fff}
+.sidebar nav a[aria-current="location"] .icon{color:#a1e8d4}
+.sidebar-foot{margin-top:auto;padding-top:17px;border-top:1px solid #2e4858}
+.sidebar-foot code{display:block;padding:0 9px 5px;color:#bdd6e0;font:11px var(--mono)}
+main{margin-left:184px;padding:23px clamp(14px,2.6vw,39px) 55px;max-width:1650px}
+.hero{padding:21px 25px;border-radius:18px;background:linear-gradient(110deg,#173044, #152d3b 65%,#194247);color:#f5fcff}
+.hero-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.hero h1{font-size:clamp(25px,3.2vw,42px);letter-spacing:-.045em;line-height:1.13;margin:0 0 7px}
+.hero h1 span{white-space:nowrap}
+.environment{display:flex;flex-wrap:wrap;align-items:center;gap:7px;color:#c1d5df;font-size:12px}
+.environment .icon{width:15px;height:15px;color:#a5dfcc}
+.environment i{width:3px;height:3px;border-radius:50%;background:#8aa6b4}
+.hero-source{color:#dceef3;font-size:12px;text-decoration:none;display:flex;align-items:center;gap:6px;padding:6px 9px;border:1px solid #53717e;border-radius:8px;white-space:nowrap}
+.hero-source:hover{background:#315262}
+.hero-source .icon{width:16px;height:16px;color:#aff0dc}
+.hero-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:18px}
+.hero-stat{display:flex;align-items:center;gap:10px;border:1px solid #426070;background:#203c4d;color:#f4fbff;text-decoration:none;border-radius:10px;padding:8px 10px;min-width:0}
+a.hero-stat:hover{background:#2a4b5c}
+.hero-stat .tile{width:44px;height:44px}
+.hero-stat .tile .icon{width:27px;height:27px}
+.hero-stat strong{display:block;font:700 clamp(20px,2.4vw,31px)/1 var(--mono);letter-spacing:-.065em;white-space:nowrap}
+.hero-stat em{font:600 .45em var(--mono);letter-spacing:0}
+.hero-stat small{font-size:11px;color:#d0e0e8}
+section{margin-top:21px}
+.heading{display:flex;align-items:center;gap:9px;margin:0 0 9px}
+.heading .tile{width:33px;height:33px;border-radius:8px}
+.heading .tile .icon{width:21px;height:21px}
+h2{font-size:20px;letter-spacing:-.025em;margin:0;line-height:1.25}
+h3{font-size:15px;margin:0;line-height:1.3}
+.canvas-grid,.chart-grid,.comparisons,.component-grid,.quick-grid,.plan-grid,.source-grid{display:grid;gap:10px}
+.canvas-grid{grid-template-columns:1fr 1fr}
+.surface,.canvas-card,.component,.quick,.plan-card,.source-grid a{border:1px solid var(--line);background:var(--surface);border-radius:var(--radius);min-width:0}
+.canvas-card{padding:11px 13px;display:flex;align-items:center;gap:13px}
+.diagram{width:min(119px,31%);height:auto;flex:0 0 auto;color:#146f61}
+.scroll-card .diagram{color:#355f9b}
+.canvas-card h3,.figure-label,.chart-header h3,.comp-title{display:flex;align-items:center;gap:5px}
+.canvas-card h3 .icon,.figure-label .icon{width:15px;height:15px;color:var(--sea)}
+.scroll-card h3 .icon,.scroll-card .figure-label .icon{color:var(--sky)}
+.canvas-size{font:750 clamp(19px,2.5vw,29px)/1.17 var(--mono);letter-spacing:-.05em;margin:3px 0 1px}
+.figure-label{font-size:11px;color:var(--muted)}
+.diagram .back{fill:#e5f4ef;stroke:#aad6c6}
+.diagram .frame{fill:#fff;stroke:currentColor;stroke-width:1.6}
+.diagram .cell{fill:#6caf9d}
+.scroll-card .diagram .back{fill:#e7effb;stroke:#b8cbe8}
+.scroll-card .diagram .cell{fill:#83a7d8}
+.micro-details{margin-top:5px;padding:0 4px;color:var(--muted);font-size:11px}
+.micro-details summary{display:inline-flex;align-items:center;gap:4px;list-style:none}
+.micro-details summary::-webkit-details-marker{display:none}
+.micro-details summary .icon{width:14px;height:14px;color:var(--sky)}
+.micro-details p{margin:4px 0 0}
+.surface{padding:13px 15px}
+.chart-grid{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+.chart-header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
+.chart-header h3 .icon{color:var(--sea)}
+.segments{display:flex;gap:1px;border:1px solid var(--line);border-radius:8px;background:var(--soft);padding:2px}
+.segments button{background:transparent;border:0;border-radius:5px;font-size:11px;padding:3px 7px;color:var(--muted);white-space:nowrap}
+.segments button[aria-pressed="true"]{background:var(--mint-bg);color:#12594f;font-weight:700}
+.chart{display:grid;gap:8px}
+.series{display:grid;grid-template-columns:minmax(70px,92px) minmax(22px,1fr) 78px;gap:6px;align-items:center}
+.series-name{font-size:11px;color:var(--muted);line-height:1.3;display:flex;align-items:center;gap:4px}
+.series-name .icon{width:16px;height:16px;color:var(--sea)}
+#scroll-heading~.chart .icon{color:var(--gold)}
+.tracks,.value-pair{display:grid;gap:3px}
+.track{position:relative;height:9px;background:#edf2f6;border-radius:4px}
+.track .bar{height:100%;width:var(--width);background:var(--sea);border-radius:4px}
+.track .bar.blue{background:#4677bd}
+.track .bar.amber{background:#aa6322}
+.track.budget::after{position:absolute;z-index:1;content:"";top:-2px;bottom:-2px;left:var(--budget);border-left:1px dashed #723d11}
+.metric{font:600 11px/9px var(--mono);text-align:right;white-space:nowrap}
+.chart-legend{display:flex;flex-wrap:wrap;gap:4px 9px;margin-top:8px;color:var(--muted);font-size:11px}
+.chart-legend span{display:inline-flex;gap:4px;align-items:center}
+.legend-dot{width:8px;height:8px;background:var(--sea);border-radius:2px}
+.legend-dot.blue{background:#4677bd}
+.legend-dot.budget{background:transparent;border-left:1px dashed #723d11;border-radius:0;width:4px}
+#draw-size{margin-left:auto}
+.scroll-metrics{display:flex;flex-wrap:wrap;gap:5px 14px;margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+.scroll-metrics>div{display:flex;align-items:center;gap:5px}
+.scroll-metrics .icon{width:18px;height:18px;color:#886033}
+.scroll-metrics strong{display:block;font:700 14px/1.1 var(--mono)}
+.scroll-metrics small,.caption{color:var(--muted);font-size:10px}
+.caption{margin:4px 0 0}
+.comparisons,.component-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.comp-title{gap:8px}
+.comp-title .tile{width:35px;height:35px;border-radius:9px}
+.comp-title .icon{width:22px;height:22px}
+.comp-title small{display:block;color:var(--muted);font-size:11px}
+.delta{display:flex;align-items:center;flex-wrap:wrap;gap:5px;font:700 clamp(17px,2vw,25px)/1.2 var(--mono);letter-spacing:-.055em;margin-top:9px}
+.delta .icon{width:16px;height:16px;color:#597382;margin:0 2px}
+.delta .good{color:#116859}
+.delta span small{font:600 10px var(--mono);letter-spacing:0}
+.micro-bars{display:grid;gap:4px;margin:7px 0}
+.micro-bars .track{height:5px}
+.comp-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;color:var(--muted)}
+.comp-foot>span{display:flex;align-items:center;gap:4px}
+.comp-foot>span .icon{width:15px;height:15px;color:#2a7569}
+.comp-foot>span.warn{color:#82420c}
+.comp-foot>span.warn .icon{color:#9b5515}
+.inline-button{border:0;background:transparent;color:#145b85;padding:2px;display:grid;place-items:center;border-radius:5px}
+.inline-button:hover{background:#e4eef6}
+.inline-button .icon{width:18px;height:18px}
+.toolbar{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;margin-bottom:9px}
+.search,.select-field{display:flex;align-items:center;gap:6px;background:white;border:1px solid var(--line);border-radius:8px;padding:6px 9px}
+.search{flex:1;min-width:165px;max-width:355px}
+.search:focus-within,.select-field:focus-within{outline:2px solid #186aac;outline-offset:2px}
+.search input,.select-field select{width:100%;min-width:0;outline:none;background:transparent;border:0;font-size:13px}
+.search .icon,.select-field .icon{width:17px;height:17px;color:var(--sky)}
+.filters{display:flex;flex-wrap:wrap;gap:7px;max-width:100%}
+.select-field{max-width:100%}
+.component{display:flex;flex-direction:column;padding:11px 12px}
+.component-link{width:100%;border:0;background:transparent;padding:0;display:flex;align-items:center;gap:8px;text-align:left}
+.component-link:hover strong{color:#155c87}
+.component-link strong{overflow-wrap:anywhere;font-size:15px;line-height:1.15}
+.component-name{min-width:0;flex:1}
+.component-name small{display:block;font-size:10px;color:var(--muted)}
+.component-link>.icon{width:16px;height:16px;color:var(--muted)}
+.component-link[aria-expanded="true"]>.icon{transform:rotate(90deg);color:var(--sea)}
+.fps-legend{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0 0 9px;color:var(--muted);font-size:11px}
+.fps-legend>span{display:inline-flex;align-items:center;gap:4px}
+.fps-chip{display:inline-flex;align-items:center;gap:3px;flex:0 0 auto;width:max-content;border-radius:999px;padding:3px 7px;background:var(--sky-bg);color:#224b84;font:700 10px/1.25 var(--mono);white-space:nowrap;letter-spacing:0}
+.fps-chip .icon{width:13px;height:13px}
+.fps-chip.fps-240{background:var(--mint-bg);color:#115f53}
+.component-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:9px 0 0}
+.component-metrics>div{background:var(--soft);padding:5px 6px;border-radius:7px}
+.component-metrics dt,.details-grid dt{color:var(--muted);font-size:10px;line-height:1.3;display:flex;align-items:center;gap:3px}
+.component-metrics dt .icon,.details-grid dt .icon{color:var(--sea);width:12px;height:12px}
+.component-metrics dd,.details-grid dd{margin:3px 0 0;font:600 12px/1.25 var(--mono);overflow-wrap:anywhere}
+.detail-row{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+.details-grid{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.detail-row p{margin:7px 0 0;font-size:12px}
+.detail-row p .icon{width:15px;height:15px;color:var(--sea);margin-right:3px}
+.cost-judgment{color:var(--muted)}
+.empty{grid-column:1/-1;padding:10px;color:var(--muted)}
+.pager{display:flex;justify-content:space-between;align-items:center;margin-top:8px;color:var(--muted);font-size:12px}
+.pager button{background:#fff;border:1px solid var(--line);border-radius:7px;padding:4px 6px}
+.pager button:disabled{opacity:.4;cursor:default}
+.pager .icon{width:16px;height:16px}
+.quick-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.quick{display:flex;align-items:center;gap:9px;padding:10px 12px}
+.quick .tile{width:40px;height:40px}
+.quick strong{font:700 18px/1.2 var(--mono);white-space:nowrap}
+.quick small{display:block;color:var(--muted);font-size:11px}
+.quick em{font:600 10px var(--mono)}
+.plan-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+.plan-card{padding:10px 9px;font:inherit;text-align:left;display:grid;gap:5px;color:var(--ink)}
+.plan-card:hover{background:#f6fbfc}
+.plan-card .tile{width:35px;height:35px}
+.plan-card .tile .icon{width:21px;height:21px}
+.plan-card strong{font-size:13px}
+.plan-card small{color:var(--muted);font-size:10px}
+.source-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.source-grid a{display:flex;align-items:center;gap:6px;padding:10px 9px;text-decoration:none;font-weight:650;font-size:12px}
+.source-grid a:hover{background:#f5fbff}
+.source-grid a .icon:first-child{color:var(--sky)}
+.source-grid a .icon:last-child{margin-left:auto;width:14px;height:14px}
+.reference{padding:0;margin-top:7px}
+.reference summary{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 12px;cursor:pointer;list-style:none;font-size:12px;font-weight:700}
+.reference summary::-webkit-details-marker{display:none}
+.reference summary .icon{width:17px;height:17px;color:var(--sea)}
+.reference summary span{display:flex;align-items:center;gap:6px}
+.reference[open] summary{border-bottom:1px solid var(--line)}
+.reference[open] summary>.icon{transform:rotate(180deg)}
+.report-text{padding:12px 14px}
+.report-text>:first-child{margin-top:0}
+.report-text>:last-child{margin-bottom:0}
+.report-text p,.report-text li{max-width:90ch;margin-block:7px}
+.report-text ol,.report-text ul{padding-left:23px;margin-block:7px}
+.report-text code{font-family:var(--mono);font-size:.9em;background:var(--soft);border-radius:3px;padding:1px 3px}
+.report-text pre{overflow-x:auto;background:var(--soft);padding:9px;border-radius:8px}
+.table-wrap{overflow-x:auto;max-width:100%;border:1px solid var(--line);border-radius:8px;margin-block:10px}
+table{border-collapse:collapse;width:100%;min-width:565px;font-variant-numeric:tabular-nums}
+.pressure-table{min-width:910px}
+th,td{padding:7px 8px;text-align:left;vertical-align:top;border-bottom:1px solid #e3ebef;font-size:12px}
+th{background:#edf3f6;color:#395564}
+tr:last-child td{border-bottom:0}
+@media(max-width:1080px){.sidebar{width:156px}.sidebar nav a{gap:6px}.brand{font-size:15px;padding-inline:4px}main{margin-left:156px}.series{grid-template-columns:69px minmax(25px,1fr) 63px}.metric{font-size:10px}.component-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){html{scroll-padding-top:12px}.sidebar{position:static;width:auto;padding:8px 12px;display:block}.brand{padding:0 0 6px}.brand-mark{width:25px;height:25px;border-radius:7px}.brand-mark .icon{width:17px;height:17px}.sidebar nav{display:flex;flex-wrap:wrap;gap:2px}.sidebar nav a{padding:4px 6px;font-size:11px;gap:4px}.sidebar nav .icon{width:14px;height:14px}.sidebar-foot{display:none}main{margin:0;padding:12px 12px 36px}.hero{padding:15px}.hero-stats{gap:5px;margin-top:12px}.hero-stat{padding:6px;gap:5px}.hero-stat .tile{width:31px;height:31px;border-radius:7px}.hero-stat .tile .icon{width:20px;height:20px}.hero-stat small{font-size:9px}.hero-source span{display:none}.hero-top{gap:6px}.plan-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){.hero h1{font-size:23px}.hero-stats,.source-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hero-stat strong{font-size:20px}.canvas-grid,.chart-grid,.comparisons{grid-template-columns:1fr}.canvas-card{padding:9px 11px}.diagram{width:88px}.quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.quick{padding:7px;gap:5px}.quick .tile{width:31px;height:31px}.quick .tile .icon{width:19px;height:19px}.quick strong{font-size:15px}.quick small{font-size:10px}.toolbar{display:grid}.search{max-width:none}.select-field{padding:5px 6px}.select-field select{font-size:11px}.component-grid{grid-template-columns:1fr}.surface{padding:11px}.reference{padding:0}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media print{body{background:white}.sidebar,.toolbar,.pager,.segments,.skip{display:none}main{margin:0;padding:0}.hero,.surface,.canvas-card,.component{break-inside:avoid}a{color:inherit}}
+
+
+.target-grid,.target-flows{display:grid;gap:10px}
+.target-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.target-flows{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px}
+.target-card h3,.target-flow{display:flex;align-items:center;gap:8px}
+.target-card h3 .tile,.target-flow .tile{width:34px;height:34px;border-radius:8px}
+.target-card h3 .tile .icon,.target-flow .tile .icon{width:20px;height:20px}
+.target-card h3 small,.target-flow .flow-caption{font-weight:500;font-size:11px;color:var(--muted)}
+.target-card dl{display:grid;gap:6px;margin:9px 0 0}
+.target-card dl>div{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 6px;background:var(--soft);border-radius:7px;padding:5px 7px}
+.target-card dt{font-size:12px;color:var(--muted);display:flex;gap:4px;align-items:center;min-width:0}
+.target-card dt .icon,.target-flow>div>.icon{width:15px;height:15px;color:var(--sea)}
+.target-card dd,.target-flow strong{margin:0;font:650 16px/1.1 var(--mono);white-space:nowrap}
+.target-card dd small,.target-flow strong small{font-size:10px;font-weight:600}
+.target-flow h3{margin-bottom:5px}
+.target-flow .flow-caption{display:inline-block;margin-left:5px}
+@media(max-width:760px){.target-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.target-grid,.target-flows{grid-template-columns:1fr}}
+
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0" style="position:absolute"><symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l3-6 4 12 3-6h4"/></symbol><symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4.9 18a9 9 0 1 1 14.2 0H4.9Z"/><path d="m12 13 4-4M12 6v1M6.8 10l.9.5m9.5 0 .9-.5"/></symbol><symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></symbol><symbol id="i-bars" viewBox="0 0 24 24"><path d="M4 4v16h16M8 16v-4m4 4V8m4 8V5m4 11v-6"/></symbol><symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Zm9 9-9 5-9-5m18 4-9 5-9-5"/></symbol><symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.3"/><rect x="14" y="3" width="7" height="7" rx="1.3"/><rect x="3" y="14" width="7" height="7" rx="1.3"/><rect x="14" y="14" width="7" height="7" rx="1.3"/></symbol><symbol id="i-rows" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M16 4v16M6 8h6m-6 4h6m-6 4h6m7-7v3"/></symbol><symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 17h18M5 14l4-4 4 3 5-6m-3 0h3v3"/></symbol><symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M6 8.5v4a3 3 0 0 0 3 3h4a3 3 0 0 0 3-3V6m-3 3 3-3 3 3"/></symbol><symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6m-5 0v7l-5 8.5A1.7 1.7 0 0 0 6.5 21h11a1.7 1.7 0 0 0 1.5-2.5L14 10V3m-6 12h8"/></symbol><symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v5h4M9 13h6m-6 4h6"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.7" cy="10.7" r="6"/><path d="m15 15 5 5"/></symbol><symbol id="i-left" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol><symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol><symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol><symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-5-5 5 5-5 5"/></symbol><symbol id="i-color" viewBox="0 0 24 24"><path d="M12 3c-1.4 3.5-5.5 6.5-5.5 10.9a5.5 5.5 0 0 0 11 0C17.5 9.5 13.4 6.5 12 3Z"/><path d="M9.5 15a2.5 2.5 0 0 0 2.5 2.5"/></symbol><symbol id="i-code" viewBox="0 0 24 24"><path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-14-2 16"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></symbol><symbol id="i-cpu" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></symbol><symbol id="i-cubes" viewBox="0 0 24 24"><path d="m12 2 5 2.8v5.6L12 13l-5-2.6V4.8L12 2Zm5 8.4 5 2.7v5.6l-5 2.8-5-2.8v-5.6m-5-2.7-5 2.7v5.6l5 2.8 5-2.8M7 5l5 2.7L17 5m-5 2.7V13m5 .2 5 2.7m-5-2.7-5 2.7m5-2.7v8m-10-8-5 2.7m5-2.7 5 2.7m-5-2.7v8"/></symbol><symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="14" r="7.5"/><path d="M10 2.5h4M12 2.5v4m6.5 1 1.5-1.5M12 10v4l2 1"/></symbol><symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5Z"/><path d="M3 10h18"/></symbol><symbol id="i-expand" viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5m-5 13h5v-5M8 21H3v-5M3 3l5 5m13-5-5 5m5 13-5-5M3 21l5-5"/></symbol><symbol id="i-mouse" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 6v4m-3 5 3 3 3-3"/></symbol><symbol id="i-scan" viewBox="0 0 24 24"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/><rect x="8" y="8" width="8" height="8" rx="1"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></symbol><symbol id="i-paint" viewBox="0 0 24 24"><path d="m14 5 3 3-7 7-3-3 7-7Zm0 0 2-2a2.1 2.1 0 0 1 3 3l-2 2M7 12l-2 2c-1.4 1.4 0 2.6-2 5 3 .2 4.4.3 6-1.3L10 15"/></symbol><symbol id="i-window" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18m-14-2.5h.01m3 0h.01"/></symbol><symbol id="i-contrast" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18Z" fill="currentColor"/></symbol><symbol id="i-swap" viewBox="0 0 24 24"><path d="M3 8h17m-5-4 5 4-5 4M21 16H4m5-4-5 4 5 4"/></symbol><symbol id="i-sort" viewBox="0 0 24 24"><path d="M4 5h15M4 10h10M4 15h5m9-3v8m-3-3 3 3 3-3"/></symbol><symbol id="i-external" viewBox="0 0 24 24"><path d="M13 4h7v7m0-7-9 9m7 1v5H5V6h5"/></symbol><symbol id="i-warning" viewBox="0 0 24 24"><path d="M12 4 2.8 20h18.4L12 4Zm0 6v4m0 3h.01"/></symbol><symbol id="i-toggle" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="6"/><circle cx="15" cy="12" r="2.8"/></symbol><symbol id="i-button" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="4"/><path d="M8 12h8"/></symbol><symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M4 4h6a2.9 2.9 0 1 1 4 0h6v6a2.9 2.9 0 1 0 0 4v6h-6a2.9 2.9 0 1 0-4 0H4v-6a2.9 2.9 0 1 1 0-4V4Z"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m10 8 6 4-6 4V8Z"/></symbol><symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.6"/></symbol><symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol><symbol id="i-input" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h4m-2 0v6m-2 0h4m3-3h3"/></symbol><symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="9" r="1.5"/><path d="m4 17 5-4 3 3 4-5 4 4"/></symbol><symbol id="i-bolt" viewBox="0 0 24 24"><path d="m13 2-8 12h6l-1 8 9-12h-7l1-8Z"/></symbol><symbol id="i-tree" viewBox="0 0 24 24"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="15" y="10" width="5" height="4" rx="1"/><rect x="15" y="17" width="5" height="4" rx="1"/><path d="M5.5 8v11h9m-9-7h9"/></symbol><symbol id="i-text" viewBox="0 0 24 24"><path d="M4 6h16M4 10h16M4 14h10M4 18h13"/></symbol><symbol id="i-rocket" viewBox="0 0 24 24"><path d="M7 16c-1.5 0-3 1-3 4 3 0 4-1.5 4-3m.5-1.5L6 13l3-4 4.2.1c2.1-3.1 4.7-4.9 7.8-5.1-.2 3.1-2 5.7-5.1 7.8L16 16l-4 3-2.5-2.5"/><circle cx="16.5" cy="8.3" r="1.2"/></symbol></svg>
+<a class="skip" href="#main">跳到报告正文</a>
+<aside class="sidebar">
+  <div class="brand"><span class="brand-mark"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pulse"></use></svg></span>HeroSideUI</div>
+  <nav aria-label="报告目录">
+    <a href="#overview" aria-current="location"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-gauge"></use></svg> 概览</a>
+    <a href="#geometry"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-monitor"></use></svg> 测试尺寸</a>
+    <a href="#pressure"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-bars"></use></svg> 压测图表</a>
+    <a href="#comparisons"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-swap"></use></svg> 实测对照</a>
+    <a href="#components"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-grid"></use></svg> 组件数据</a>
+    <a href="#special"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-activity"></use></svg> 专项测试</a>
+    <a href="#plan"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-route"></use></svg> 优化路线</a>
+    <a href="#targets"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-target"></use></svg> 验收目标</a>
+    <a href="#method"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-folder"></use></svg> 原始资料</a>
+  </nav>
+  <div class="sidebar-foot">
+    <code>0.29.4 · adb83c3</code>
+    <a href="performance_audit.md"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-file"></use></svg> Markdown 原稿</a>
+  </div>
+</aside>
+<main id="main">
+  <header class="hero" id="overview">
+    <div class="hero-top">
+      <div>
+        <h1>HeroSideUI <span>性能审计</span></h1>
+        <div class="environment"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cpu"></use></svg> Windows 11 <i></i> Qt 6.12.0 <i></i> 离屏压测</div>
+      </div>
+      <a class="hero-source" href="#method" aria-label="原始资料"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-folder"></use></svg> <span>原始资料</span></a>
+    </div>
+    <div class="hero-stats">
+      <a class="hero-stat" href="#components"><span class="tile mint"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cubes"></use></svg></span><span><strong>92</strong><small>组件与子组件</small></span></a>
+      <a class="hero-stat" href="#pressure"><span class="tile sky"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-bars"></use></svg></span><span><strong>35</strong><small>规模压测</small></span></a>
+      <a class="hero-stat" href="#special"><span class="tile lavender"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-flask"></use></svg></span><span><strong>27</strong><small>专项测试</small></span></a>
+      <a class="hero-stat" href="#targets"><span class="tile gold"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-timer"></use></svg></span><span><strong>8.33 <em>ms</em></strong><small>120 FPS 帧预算</small></span></a>
+    </div>
+  </header>
+
+  <section id="geometry" aria-labelledby="geometry-heading">
+    <div class="heading"><span class="tile mint"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-monitor"></use></svg></span><h2 id="geometry-heading">测试尺寸</h2></div>
+    <div class="canvas-grid">
+      <article class="canvas-card">
+        <svg class="diagram" viewBox="0 0 128 79" aria-hidden="true" focusable="false"><rect class="back" x="1" y="1" width="126" height="77" rx="11"/><rect class="frame" x="11" y="9" width="106" height="53" rx="4"/><path d="M64 62v7m-14 0h28" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.5"/><rect class="cell" x="17" y="15" width="13" height="10" rx="2"/><rect class="cell" x="33" y="15" width="13" height="10" rx="2"/><rect class="cell" x="49" y="15" width="13" height="10" rx="2"/><rect class="cell" x="65" y="15" width="13" height="10" rx="2"/><rect class="cell" x="81" y="15" width="13" height="10" rx="2"/><rect class="cell" x="97" y="15" width="13" height="10" rx="2"/><rect class="cell" x="17" y="29" width="13" height="10" rx="2"/><rect class="cell" x="33" y="29" width="13" height="10" rx="2"/><rect class="cell" x="49" y="29" width="13" height="10" rx="2"/><rect class="cell" x="65" y="29" width="13" height="10" rx="2"/><rect class="cell" x="81" y="29" width="13" height="10" rx="2"/><rect class="cell" x="97" y="29" width="13" height="10" rx="2"/><rect class="cell" x="17" y="43" width="13" height="10" rx="2"/><rect class="cell" x="33" y="43" width="13" height="10" rx="2"/><rect class="cell" x="49" y="43" width="13" height="10" rx="2"/><rect class="cell" x="65" y="43" width="13" height="10" rx="2"/><rect class="cell" x="81" y="43" width="13" height="10" rx="2"/><rect class="cell" x="97" y="43" width="13" height="10" rx="2"/></svg>
+        <div><h3><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-expand"></use></svg> 4K 全量重绘</h3><div class="canvas-size">3840 × 2160</div>
+          <div class="figure-label"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-grid"></use></svg> 300 或 1000 个全部可见</div></div>
+      </article>
+      <article class="canvas-card scroll-card">
+        <svg class="diagram" viewBox="0 0 128 79" aria-hidden="true" focusable="false"><rect class="back" x="1" y="1" width="126" height="77" rx="11"/><rect class="frame" x="18" y="10" width="93" height="59" rx="4"/><path d="M18 20h93m-13 0v49" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="101" y="23" width="6" height="41" rx="3" fill="#d8e6f9"/><rect x="101" y="28" width="6" height="16" rx="3" fill="currentColor"/><rect class="cell" x="25" y="25" width="64" height="7" rx="2"/><rect class="cell" x="25" y="37" width="58" height="7" rx="2"/><rect class="cell" x="25" y="49" width="52" height="7" rx="2"/><path d="M35 15h15m20 0h12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.3"/></svg>
+        <div><h3><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mouse"></use></svg> 固定窗口滚动</h3><div class="canvas-size">1280 × 760</div>
+          <div class="figure-label"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-scan"></use></svg> 1272 × 760 视口 · 约 120 个可见</div></div>
+      </article>
+    </div>
+    <details class="micro-details"><summary><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-info"></use></svg> 尺寸与显示器刷新率 <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-down"></use></svg></summary>
+      <p>窗口尺寸为离屏逻辑尺寸。4K 组在 DPR 1 下绘制到 3840 × 2160，在 DPR 2 下绘制到 7680 × 4320。本机显示设置为 2560 × 1440、约 59 Hz。</p>
+    </details>
+  </section>
+
+  <section id="pressure" aria-labelledby="pressure-heading">
+    <div class="heading"><span class="tile sky"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-bars"></use></svg></span><h2 id="pressure-heading">压测图表</h2></div>
+    <div class="chart-grid">
+      <article class="surface" aria-labelledby="draw-heading">
+        <div class="chart-header">
+          <h3 id="draw-heading"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-paint"></use></svg> 完整重绘 p95</h3>
+          <div class="segments" role="group" aria-label="绘制目标像素比">
+            <button type="button" data-dpr="1" aria-pressed="true">DPR 1</button>
+            <button type="button" data-dpr="2" aria-pressed="false">DPR 2</button>
+          </div>
+        </div>
+        <div id="draw-chart" class="chart" aria-live="polite"><div class="series"><span class="series-name"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-puzzle"></use></svg>混合控件</span><div class="tracks"><div class="track budget" aria-hidden="true" style="--budget:5.553%"><div class="bar " style="--width:32.083%"></div></div><div class="track budget" aria-hidden="true" style="--budget:5.553%"><div class="bar blue" style="--width:87.543%"></div></div></div><div class="value-pair"><span class="metric" aria-label="300 个，48.12 ms">48.12 ms</span><span class="metric" aria-label="1000 个，131.31 ms">131.31 ms</span></div></div><div class="series"><span class="series-name"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-button"></use></svg>Button</span><div class="tracks"><div class="track budget" aria-hidden="true" style="--budget:5.553%"><div class="bar " style="--width:9.631%"></div></div><div class="track budget" aria-hidden="true" style="--budget:5.553%"><div class="bar blue" style="--width:27.750%"></div></div></div><div class="value-pair"><span class="metric" aria-label="300 个，14.45 ms">14.45 ms</span><span class="metric" aria-label="1000 个，41.62 ms">41.62 ms</span></div></div><div class="series"><span class="series-name"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-toggle"></use></svg>Switch</span><div class="tracks"><div class="track budget" aria-hidden="true" style="--budget:5.553%"><div class="bar " style="--width:10.751%"></div></div><div class="track budget" aria-hidden="true" style="--budget:5.553%"><div class="bar blue" style="--width:31.141%"></div></div></div><div class="value-pair"><span class="metric" aria-label="300 个，16.13 ms">16.13 ms</span><span class="metric" aria-label="1000 个，46.71 ms">46.71 ms</span></div></div></div>
+        <div class="chart-legend" aria-label="图例">
+          <span><i class="legend-dot" aria-hidden="true"></i>300 个</span>
+          <span><i class="legend-dot blue" aria-hidden="true"></i>1000 个</span>
+          <span><i class="legend-dot budget" aria-hidden="true"></i>8.33 ms</span>
+          <span id="draw-size">3840 × 2160 绘制目标</span>
+        </div>
+      </article>
+      <article class="surface" aria-labelledby="scroll-heading">
+        <div class="chart-header"><h3 id="scroll-heading"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mouse"></use></svg> 滚动步进 p95</h3></div>
+        <div class="chart"><div class="series"><span class="series-name"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-layers"></use></svg>300 个</span><div class="track budget" aria-hidden="true" style="--budget:9.256%"><div class="bar amber" style="--width:43.658%"></div></div><span class="metric">39.29 ms</span></div><div class="series"><span class="series-name"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-layers"></use></svg>1000 个</span><div class="track budget" aria-hidden="true" style="--budget:9.256%"><div class="bar amber" style="--width:71.180%"></div></div><span class="metric">64.06 ms</span></div><div class="series"><span class="series-name"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-layers"></use></svg>2000 个</span><div class="track budget" aria-hidden="true" style="--budget:9.256%"><div class="bar amber" style="--width:83.033%"></div></div><span class="metric">74.73 ms</span></div></div>
+        <div class="scroll-metrics">
+          <div><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cubes"></use></svg> <span><strong>10.71 s</strong><small>构建</small></span></div>
+          <div><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-window"></use></svg> <span><strong>2.24 s</strong><small>首次显示</small></span></div>
+          <div><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-contrast"></use></svg> <span><strong>12.07 s</strong><small>切主题 p95</small></span></div>
+        </div>
+        <p class="caption">1000 个混合控件</p>
+      </article>
+    </div>
+    <details class="surface reference"><summary><span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-bars"></use></svg> 完整压力数据与分析 · 35 组</span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-down"></use></svg></summary><div class="report-text" tabindex="-1"><p>混合场景每 10 个控件固定包含 Text、Button、Checkbox、Switch、Input、NumberInput、Select（12 项）、Chip、Slider、Image 各一。Image 使用共享的 128 × 72 本地像素缓冲，混合压力从控件构建和渲染开始计时。两组尺寸分别记录。<strong>混合滚动</strong>的离屏宿主为 <strong>1280 × 760</strong>，扣除滚动条后实际视口为 <strong>1272 × 760</strong>，每档约 120 个控件与视口相交。<strong>混合同屏</strong>的离屏宿主为 <strong>3840 × 2160</strong>，300 或 1000 个控件全部可见。文中的「4K 同屏」指第二组在 DPR 1 下的绘制目标。DPR 2 时同一宿主绘制到 <strong>7680 × 4320</strong> 的像素缓冲区。表内「窗口 px」是宿主的逻辑尺寸。<code>可见</code>计实际和视口相交的控件。Table 的规模单位是行，每行 6 列。Tree 的规模单位是文件，每十个文件一目录；Listbox、Accordion、FlowLayout 按项计数。</p>
+<div class="table-wrap" tabindex="0" aria-label="数据表，可横向滚动"><table class="pressure-table">
+<thead>
+<tr>
+<th>场景</th>
+<th>数量</th>
+<th>可见</th>
+<th>窗口 px</th>
+<th>重建 n</th>
+<th>构建 p50</th>
+<th>首次显示 p50</th>
+<th>绘制 p95</th>
+<th>DPR 2 绘制 p95</th>
+<th>滚动 p95</th>
+<th>主题 p95</th>
+<th>工作集 Δ MiB</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>混合滚动</td>
+<td>300</td>
+<td>120</td>
+<td>1280×760</td>
+<td>3</td>
+<td>3,338</td>
+<td>709.36</td>
+<td>24.29</td>
+<td>31.64</td>
+<td>39.29</td>
+<td>3,842</td>
+<td>106.86</td>
+</tr>
+<tr>
+<td>混合滚动</td>
+<td>1000</td>
+<td>120</td>
+<td>1280×760</td>
+<td>3</td>
+<td>10,715</td>
+<td>2,236</td>
+<td>22.92</td>
+<td>28.41</td>
+<td>64.06</td>
+<td>12,069</td>
+<td>293.25</td>
+</tr>
+<tr>
+<td>混合滚动</td>
+<td>2000</td>
+<td>120</td>
+<td>1280×760</td>
+<td>1</td>
+<td>17,546</td>
+<td>3,499</td>
+<td>18.96</td>
+<td>23.68</td>
+<td>74.73</td>
+<td>—</td>
+<td>1,054</td>
+</tr>
+<tr>
+<td>混合同屏</td>
+<td>300</td>
+<td>300</td>
+<td>3840×2160</td>
+<td>3</td>
+<td>2,715</td>
+<td>682.73</td>
+<td>48.12</td>
+<td>67.39</td>
+<td>—</td>
+<td>—</td>
+<td>131.05</td>
+</tr>
+<tr>
+<td>混合同屏</td>
+<td>1000</td>
+<td>1000</td>
+<td>3840×2160</td>
+<td>3</td>
+<td>7,980</td>
+<td>2,109</td>
+<td>131.31</td>
+<td>177.66</td>
+<td>—</td>
+<td>—</td>
+<td>317.31</td>
+</tr>
+<tr>
+<td>Button 同屏</td>
+<td>300</td>
+<td>300</td>
+<td>3840×2160</td>
+<td>3</td>
+<td>285.08</td>
+<td>104.69</td>
+<td>14.45</td>
+<td>23.80</td>
+<td>—</td>
+<td>232.49</td>
+<td>43.34</td>
+</tr>
+<tr>
+<td>Button 同屏</td>
+<td>1000</td>
+<td>1000</td>
+<td>3840×2160</td>
+<td>3</td>
+<td>974.72</td>
+<td>329.85</td>
+<td>41.62</td>
+<td>59.45</td>
+<td>—</td>
+<td>830.62</td>
+<td>72.55</td>
+</tr>
+<tr>
+<td>Switch 同屏</td>
+<td>300</td>
+<td>300</td>
+<td>3840×2160</td>
+<td>3</td>
+<td>73.08</td>
+<td>64.42</td>
+<td>16.13</td>
+<td>34.57</td>
+<td>—</td>
+<td>71.61</td>
+<td>36.46</td>
+</tr>
+<tr>
+<td>Switch 同屏</td>
+<td>1000</td>
+<td>1000</td>
+<td>3840×2160</td>
+<td>3</td>
+<td>258.06</td>
+<td>189.38</td>
+<td>46.71</td>
+<td>96.38</td>
+<td>—</td>
+<td>244.96</td>
+<td>49.63</td>
+</tr>
+<tr>
+<td>Select ×12 选项</td>
+<td>300</td>
+<td>210</td>
+<td>1280×760</td>
+<td>3</td>
+<td>19,050</td>
+<td>4,019</td>
+<td>28.22</td>
+<td>32.91</td>
+<td>71.42</td>
+<td>23,275</td>
+<td>685.83</td>
+</tr>
+<tr>
+<td>Select ×12 选项</td>
+<td>1000</td>
+<td>210</td>
+<td>1280×760</td>
+<td>1</td>
+<td>67,196</td>
+<td>15,849</td>
+<td>30.80</td>
+<td>35.03</td>
+<td>88.88</td>
+<td>—</td>
+<td>3,963</td>
+</tr>
+<tr>
+<td>输入表单混合</td>
+<td>300</td>
+<td>150</td>
+<td>1280×760</td>
+<td>3</td>
+<td>7,528</td>
+<td>1,478</td>
+<td>22.33</td>
+<td>26.43</td>
+<td>41.56</td>
+<td>9,168</td>
+<td>271.18</td>
+</tr>
+<tr>
+<td>输入表单混合</td>
+<td>1000</td>
+<td>150</td>
+<td>1280×760</td>
+<td>2</td>
+<td>26,692</td>
+<td>5,517</td>
+<td>25.57</td>
+<td>32.43</td>
+<td>87.38</td>
+<td>31,434</td>
+<td>1,255</td>
+</tr>
+<tr>
+<td>Text + ScrollShadow</td>
+<td>1000</td>
+<td>—</td>
+<td>1280×760</td>
+<td>3</td>
+<td>456.90</td>
+<td>60.69</td>
+<td>1.08</td>
+<td>2.24</td>
+<td>1.28</td>
+<td>—</td>
+<td>47.31</td>
+</tr>
+<tr>
+<td>Text + ScrollShadow</td>
+<td>3000</td>
+<td>—</td>
+<td>1280×760</td>
+<td>3</td>
+<td>1,378</td>
+<td>179.12</td>
+<td>1.20</td>
+<td>2.70</td>
+<td>1.75</td>
+<td>—</td>
+<td>136.94</td>
+</tr>
+<tr>
+<td>FlowLayout 等高</td>
+<td>300</td>
+<td>—</td>
+<td>1280×760</td>
+<td>3</td>
+<td>1,176</td>
+<td>103.23</td>
+<td>13.66</td>
+<td>16.14</td>
+<td>—</td>
+<td>—</td>
+<td>27.23</td>
+</tr>
+<tr>
+<td>FlowLayout 等高</td>
+<td>1000</td>
+<td>—</td>
+<td>1280×760</td>
+<td>3</td>
+<td>3,854</td>
+<td>293.00</td>
+<td>17.84</td>
+<td>22.30</td>
+<td>20.80</td>
+<td>—</td>
+<td>101.18</td>
+</tr>
+<tr>
+<td>FlowLayout 等高</td>
+<td>3000</td>
+<td>—</td>
+<td>1280×760</td>
+<td>3</td>
+<td>11,780</td>
+<td>977.48</td>
+<td>19.43</td>
+<td>23.20</td>
+<td>18.23</td>
+<td>—</td>
+<td>270.59</td>
+</tr>
+<tr>
+<td>Tree 全展开</td>
+<td>300</td>
+<td>—</td>
+<td>1280×760</td>
+<td>3</td>
+<td>1,365</td>
+<td>218.37</td>
+<td>2.60</td>
+<td>3.02</td>
+<td>2.88</td>
+<td>—</td>
+<td>66.70</td>
+</tr>
+<tr>
+<td>Tree 全展开</td>
+<td>1000</td>
+<td>—</td>
+<td>1280×760</td>
+<td>3</td>
+<td>4,694</td>
+<td>780.52</td>
+<td>3.99</td>
+<td>5.19</td>
+<td>2.73</td>
+<td>—</td>
+<td>225.88</td>
+</tr>
+<tr>
+<td>Tree 全展开</td>
+<td>3000</td>
+<td>—</td>
+<td>1280×760</td>
+<td>1</td>
+<td>14,290</td>
+<td>2,938</td>
+<td>9.35</td>
+<td>10.31</td>
+<td>6.66</td>
+<td>—</td>
+<td>880.22</td>
+</tr>
+<tr>
+<td>Tree 折叠</td>
+<td>300</td>
+<td>—</td>
+<td>1280×760</td>
+<td>3</td>
+<td>125.66</td>
+<td>21.35</td>
+<td>1.60</td>
+<td>2.61</td>
+<td>5.87</td>
+<td>—</td>
+<td>8.90</td>
+</tr>
+<tr>
+<td>Tree 折叠</td>
+<td>1000</td>
+<td>—</td>
+<td>1280×760</td>
+<td>3</td>
+<td>417.58</td>
+<td>61.26</td>
+<td>1.81</td>
+<td>3.26</td>
+<td>2.58</td>
+<td>—</td>
+<td>23.25</td>
+</tr>
+<tr>
+<td>Tree 折叠</td>
+<td>3000</td>
+<td>—</td>
+<td>1280×760</td>
+<td>3</td>
+<td>1,259</td>
+<td>180.38</td>
+<td>2.33</td>
+<td>3.27</td>
+<td>2.46</td>
+<td>—</td>
+<td>68.54</td>
+</tr>
+<tr>
+<td>Table 默认</td>
+<td>300</td>
+<td>—</td>
+<td>1280×760</td>
+<td>3</td>
+<td>2,377</td>
+<td>399.12</td>
+<td>4.45</td>
+<td>6.14</td>
+<td>3.99</td>
+<td>—</td>
+<td>106.59</td>
+</tr>
+<tr>
+<td>Table 默认</td>
+<td>1000</td>
+<td>—</td>
+<td>1280×760</td>
+<td>3</td>
+<td>7,944</td>
+<td>1,404</td>
+<td>6.76</td>
+<td>8.53</td>
+<td>4.85</td>
+<td>—</td>
+<td>345.93</td>
+</tr>
+<tr>
+<td>Table 虚拟</td>
+<td>300</td>
+<td>—</td>
+<td>1280×760</td>
+<td>3</td>
+<td>154.96</td>
+<td>32.33</td>
+<td>4.21</td>
+<td>5.29</td>
+<td>17.82</td>
+<td>—</td>
+<td>9.59</td>
+</tr>
+<tr>
+<td>Table 虚拟</td>
+<td>1000</td>
+<td>—</td>
+<td>1280×760</td>
+<td>3</td>
+<td>169.47</td>
+<td>30.42</td>
+<td>3.73</td>
+<td>5.78</td>
+<td>18.71</td>
+<td>—</td>
+<td>10.86</td>
+</tr>
+<tr>
+<td>Table 虚拟</td>
+<td>3000</td>
+<td>—</td>
+<td>1280×760</td>
+<td>3</td>
+<td>178.03</td>
+<td>31.95</td>
+<td>4.05</td>
+<td>5.07</td>
+<td>17.21</td>
+<td>—</td>
+<td>13.68</td>
+</tr>
+<tr>
+<td>Table 虚拟</td>
+<td>10000</td>
+<td>—</td>
+<td>1280×760</td>
+<td>3</td>
+<td>184.97</td>
+<td>32.44</td>
+<td>4.10</td>
+<td>5.74</td>
+<td>17.50</td>
+<td>—</td>
+<td>22.32</td>
+</tr>
+<tr>
+<td>Listbox</td>
+<td>300</td>
+<td>—</td>
+<td>1280×760</td>
+<td>3</td>
+<td>3,025</td>
+<td>160.22</td>
+<td>2.17</td>
+<td>3.36</td>
+<td>2.36</td>
+<td>—</td>
+<td>61.02</td>
+</tr>
+<tr>
+<td>Listbox</td>
+<td>1000</td>
+<td>—</td>
+<td>1280×760</td>
+<td>2</td>
+<td>25,833</td>
+<td>540.49</td>
+<td>3.06</td>
+<td>4.41</td>
+<td>2.33</td>
+<td>—</td>
+<td>212.74</td>
+</tr>
+<tr>
+<td>Listbox</td>
+<td>3000</td>
+<td>—</td>
+<td>1280×760</td>
+<td>1</td>
+<td>213,587</td>
+<td>1,940</td>
+<td>6.49</td>
+<td>8.12</td>
+<td>6.16</td>
+<td>—</td>
+<td>752.38</td>
+</tr>
+<tr>
+<td>Accordion</td>
+<td>300</td>
+<td>—</td>
+<td>1280×760</td>
+<td>3</td>
+<td>1,553</td>
+<td>228.77</td>
+<td>2.06</td>
+<td>3.60</td>
+<td>7.51</td>
+<td>—</td>
+<td>59.87</td>
+</tr>
+<tr>
+<td>Accordion</td>
+<td>1000</td>
+<td>—</td>
+<td>1280×760</td>
+<td>2</td>
+<td>5,532</td>
+<td>830.85</td>
+<td>3.33</td>
+<td>5.04</td>
+<td>28.01</td>
+<td>—</td>
+<td>211.18</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>同屏压力</strong>。在 1000 个混合控件全部可见的全量重绘场景，CPU 开销需削减约 <strong>94%</strong> 才能进入 8.33 ms。即使 300 个同屏 Button 也用了 14.45 ms。应先限制正常交互的脏区域和布局，而全屏同时变化作为独立极端验收。</li>
+<li><strong>Table 实测 A/B</strong>。1000 行虚拟模式构建快 <strong>46.9 倍</strong>。滚动 p95 由 <strong>4.85 ms</strong> 到 <strong>18.71 ms</strong>，说明虚拟化的当前主要收益在构建和工作集。跨行时，当前实现重新绑定可视窗口的所有行、更新选中状态并同步表头。下一步用行槽轮转和差量更新验证滚动收益。统一行高和自定义高行分开验收。 <a href="../table.md#%E6%80%A7%E8%83%BD%E8%A1%8C%E5%A4%8D%E7%94%A8%E4%B8%8E%E8%99%9A%E6%8B%9F%E5%8C%96">Table 虚拟化说明</a> · <a href="../../hero_side_ui/components/table/_virtual.py#L34">虚拟窗口更新</a></li>
+<li><strong>Tree 延迟建行有可量化收益</strong>。同一份 1000 文件数据，全展开构建 4,694 ms，折叠构建 417.58 ms。两种状态的子项可见性天然不同，后续目标是在仍然展开的状态用可视区数量限制活跃行。 <a href="../../hero_side_ui/components/tree/tree.py#L342">Tree 图元同步路径</a></li>
+<li><strong>Select 堆叠是控件树膨胀的压力基准</strong>。1000 个各带 12 项的 Select，单轮构建 67.20 s，首轮显示另用 15.85 s。首次显示后工作集差值约 3.87 GiB，含 Qt 缓存与该轮进程开销。菜单保持关闭。</li>
+<li><strong>超过 1000 项同样复测</strong>。混合 2000 控件构建 17,546 ms。单轮大负载主要用于数量级判断，百分位以表中绘制或滚动样本数为准。</li>
+</ul>
+</div></details>
+  </section>
+
+  <section id="comparisons" aria-labelledby="comparisons-heading">
+    <div class="heading"><span class="tile mint"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-swap"></use></svg></span><h2 id="comparisons-heading">实测对照</h2></div>
+    <div class="comparisons"><article class="surface"><div class="comp-title"><span class="tile mint"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-rows"></use></svg></span><div><h3>Listbox</h3><small>1000 项 · 构建 p50</small></div></div><div class="delta"><span>25.83 <small>s</small></span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow"></use></svg><span class="good">1.92 <small>s</small></span></div><div class="micro-bars"><div class="track" aria-hidden="true" style="--budget:0.032%"><div class="bar blue" style="--width:100.000%"></div></div><div class="track" aria-hidden="true" style="--budget:0.032%"><div class="bar " style="--width:7.430%"></div></div></div><div class="comp-foot"><span class=""><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check"></use></svg>批量原型 · 样例初始像素一致</span><button class="inline-button" type="button" data-jump="Listbox" aria-label="查看 Listbox 组件数据"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-right"></use></svg></button></div></article><article class="surface"><div class="comp-title"><span class="tile sky"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-grid"></use></svg></span><div><h3>Table</h3><small>1000 × 6 · 构建 p50</small></div></div><div class="delta"><span>7.94 <small>s</small></span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow"></use></svg><span class="good">169 <small>ms</small></span></div><div class="micro-bars"><div class="track" aria-hidden="true" style="--budget:0.105%"><div class="bar blue" style="--width:100.000%"></div></div><div class="track" aria-hidden="true" style="--budget:0.105%"><div class="bar " style="--width:2.133%"></div></div></div><div class="comp-foot"><span class="warn"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-warning"></use></svg>滚动 p95 4.85 → 18.71 ms</span><button class="inline-button" type="button" data-jump="Table" aria-label="查看 Table 组件数据"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-right"></use></svg></button></div></article><article class="surface"><div class="comp-title"><span class="tile lavender"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-color"></use></svg></span><div><h3>Lab 色域</h3><small>单切片 · 绘制 p95</small></div></div><div class="delta"><span>14.76 <small>ms</small></span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow"></use></svg><span class="good">0.65 <small>ms</small></span></div><div class="micro-bars"><div class="track" aria-hidden="true" style="--budget:56.432%"><div class="bar blue" style="--width:100.000%"></div></div><div class="track" aria-hidden="true" style="--budget:56.432%"><div class="bar " style="--width:4.397%"></div></div></div><div class="comp-foot"><span class=""><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-swap"></use></svg>首次生成 → 缓存命中</span><button class="inline-button" type="button" data-jump="ColorPicker" aria-label="查看 ColorPicker 组件数据"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-right"></use></svg></button></div></article></div>
+  </section>
+
+  <section id="components" aria-labelledby="components-heading">
+    <div class="heading"><span class="tile lavender"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cubes"></use></svg></span><h2 id="components-heading">组件数据</h2></div>
+    <div class="toolbar">
+      <label class="search"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-search"></use></svg><input id="query" type="search" placeholder="搜索组件或优化方案" aria-label="搜索组件及优化方案" autocomplete="off"></label>
+      <div class="filters">
+        <div class="select-field"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-grid"></use></svg><select id="family" aria-label="组件分类"><option value="">全部分类</option><option value="按钮、文本、反馈">按钮、文本、反馈</option><option value="输入、开关与选择">输入、开关与选择</option><option value="容器、布局与大数据">容器、布局与大数据</option><option value="弹层、菜单和桌面">弹层、菜单和桌面</option><option value="色彩、图像、文档与媒体">色彩、图像、文档与媒体</option></select></div>
+        <div class="select-field"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sort"></use></svg><select id="order" aria-label="排序方式">
+          <option value="build">按构建耗时</option><option value="draw">按绘制耗时</option>
+          <option value="display">按首轮显示</option><option value="name">按组件名称</option>
+        </select></div>
+      </div>
+    </div>
+    <div class="fps-legend" aria-label="组件帧率标签图例">
+      <span>单组件离屏 CPU 绘制 p95</span>
+      <span><small class="fps-chip fps-240"><svg class="icon" aria-hidden="true"><use href="#i-bolt"></use></svg>240+ FPS</small> ≤ 3.2 ms</span>
+      <span><small class="fps-chip fps-120"><svg class="icon" aria-hidden="true"><use href="#i-gauge"></use></svg>120+ FPS</small> 3.2 &lt; p95 ≤ 6.5 ms</span>
+    </div>
+    <div class="component-grid" id="component-body"></div>
+    <div class="pager">
+      <span id="component-count" aria-live="polite"></span>
+      <div><button id="previous" type="button" aria-label="上一页"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-left"></use></svg></button><button id="next" type="button" aria-label="下一页"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-right"></use></svg></button></div>
+    </div>
+    <noscript><p><a href="performance_audit.md">阅读完整组件表</a></p></noscript>
+    <details class="surface reference"><summary><span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-gauge"></use></svg> 读表说明与 120 Hz／144 Hz／240 Hz 预算</span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-down"></use></svg></summary><div class="report-text" tabindex="-1"><p><strong>读表</strong>。时间单位 ms。<code>构建</code>列为首个样本 / 后续中位数。<code>显示</code>为首次显示 p50，<code>弹层</code>为首开 p50 / 重开单次。<code>绘制</code>、<code>交互</code>、<code>滚动</code>为各自 p95。<code>—</code>表示该负载没有合适的对应操作或本轮未取到该值。原始记录含表面类、实际尺寸、样本数、p50、p95 和最大值。估算区间都以同一配置、数据与硬件做复测。</p>
+<p><strong>120 FPS 列</strong>依据单组件的完整绘制 p95：≤3.2 ms 为 240 Hz 的 CPU 预算内，≤5.5 ms 为 144 Hz 的 CPU 预算内，≤6.5 ms 为 120 Hz 的 CPU 预算内，其余需要专项验证。留余量给平台合成、业务事件和多个控件同帧计算。含动效的组件还要过共享动画和原生呈现门槛。窗口与系统服务按平台验收，媒体另以给定源速率验收。规模结论优先看同屏压力表。</p>
+</div></details>
+  </section>
+
+  <section id="special" aria-labelledby="special-heading">
+    <div class="heading"><span class="tile gold"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-activity"></use></svg></span><h2 id="special-heading">专项测试</h2></div>
+    <div class="quick-grid"><article class="quick"><span class="tile gold"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-timer"></use></svg></span><div><strong>17.30 <em>ms</em></strong><small>动画更新间隔 p95</small></div></article><article class="quick"><span class="tile sky"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mouse"></use></svg></span><div><strong>27.65 <em>ms</em></strong><small>滚轮首次响应 p95</small></div></article><article class="quick"><span class="tile lavender"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-toggle"></use></svg></span><div><strong>341.75 <em>ms</em></strong><small>1000 个开关首轮 p95</small></div></article><article class="quick"><span class="tile mint"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-rocket"></use></svg></span><div><strong>7.98 <em>ms</em></strong><small>启动窗显示首轮 p95</small></div></article><article class="quick"><span class="tile sky"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-play"></use></svg></span><div><strong>10.00 <em>ms</em></strong><small>720p120 视频帧间隔 p95</small></div></article><article class="quick"><span class="tile lavender"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-color"></use></svg></span><div><strong>0.27 <em>ms</em></strong><small>静态取色更新 p95</small></div></article></div>
+    <details class="surface reference"><summary><span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-flask"></use></svg> 完整专项数据 · 27 项</span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-down"></use></svg></summary><div class="report-text" tabindex="-1"><ul>
+<li><strong>共享动画</strong>。实际 tween 回调 p50 <strong>15.87 ms</strong>、p95 <strong>17.30 ms</strong>。空闲时 8 ms 精确定时器 p95 <strong>9.04 ms</strong>，说明可以试更密的共享排程，负载下呈现节奏仍需复测。 <a href="../../hero_side_ui/animation/tween.py#L24">Tween 实现</a></li>
+</ul>
+<p>开关保留默认颜色和弹性动画，批量以同一帧请求切换。</p>
+<div class="table-wrap" tabindex="0" aria-label="数据表，可横向滚动"><table class="">
+<thead>
+<tr>
+<th>同屏 Switch</th>
+<th>请求 p50</th>
+<th>首轮 p95</th>
+<th>更新间隔 p50</th>
+<th>更新间隔 p95</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>20</td>
+<td>3.01</td>
+<td>6.68</td>
+<td>16.00</td>
+<td>19.03</td>
+</tr>
+<tr>
+<td>300</td>
+<td>30.43</td>
+<td>51.91</td>
+<td>18.92</td>
+<td>36.68</td>
+</tr>
+<tr>
+<td>1000</td>
+<td>175.98</td>
+<td>341.75</td>
+<td>95.91</td>
+<td>186.18</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>
+<p><strong>1000 文本行真实滚轮事件</strong>。事件分发 p95 0.42 ms，首次滚动 p95 <strong>27.65 ms</strong>，步进间隔 p95 17.55 ms。每阶行程中位 60.00 px，结束耗时 p50 266.48 ms、平均位移速度 p50 230.10 px/s。结束耗时包含设计中的平滑过渡，首个变化与长帧体现响应。 <a href="../../hero_side_ui/core/smooth_scroll.py#L115">平滑滚动驱动</a></p>
+</li>
+<li>
+<p><strong>ColorPicker 专业 Lab 平面</strong>。含正常圆角和指示圈的未缓存切片绘制 p95 <strong>14.76 ms</strong>，同一切片缓存命中 p95 <strong>0.65 ms</strong>。重点优化需要重算切片的滑杆，指示圈本身有充足余量。 <a href="../../hero_side_ui/components/color_picker/_plane.py#L65">色域生成器</a></p>
+</li>
+<li>
+<p><strong>ScreenColorPicker 静态帧</strong>。用 2560×1440 图像模拟桌面，采样、刷新浮标并推进 Qt 事件的 HEX p95 <strong>0.27 ms</strong>、Lab p95 <strong>0.44 ms</strong>。原生桌面抓取与多屏权限未进入本轮计时。</p>
+</li>
+<li>
+<p><strong>Select 对照</strong>。空 Select p50 <strong>18.92 ms</strong>、12 项 <strong>56.81 ms</strong>、只读 Input <strong>4.02 ms</strong>。空 Select 已创建弹层结构，这是延迟初始化能节省的独立路径。只读 Input 提供触发器参照，属于理论下限对照，闭合态仍需保留按键与选项状态。 <a href="../../hero_side_ui/components/select/select.py#L222">Select 构建路径</a></p>
+</li>
+</ul>
+<p>媒体负载使用静音本地文件，视频首帧计到有效 QVideoSink 帧到达。示例文件元数据为 18 FPS，压测短片由 FFmpeg 生成 720p120。Qt 帧到达间隔与物理屏幕呈现分开判断。</p>
+<div class="table-wrap" tabindex="0" aria-label="数据表，可横向滚动"><table class="">
+<thead>
+<tr>
+<th>负载</th>
+<th>时长可读</th>
+<th>播放状态</th>
+<th>视频首帧</th>
+<th>源尺寸/帧率</th>
+<th>帧间隔 p95</th>
+<th>UI 渲染 p95</th>
+<th>浮层显现绘制 p95</th>
+<th>音量更新 p95</th>
+<th>状态</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AudioPlayer · 本地语音</td>
+<td>115.89</td>
+<td>115.89</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>0.85</td>
+<td>—</td>
+<td>0.82</td>
+<td>有采样</td>
+</tr>
+<tr>
+<td>VideoPlayer · 示例</td>
+<td>649.47</td>
+<td>649.47</td>
+<td>687.70</td>
+<td>640×360 @ 18</td>
+<td>64.87</td>
+<td>1.35</td>
+<td>2.37</td>
+<td>2.17</td>
+<td>有采样</td>
+</tr>
+<tr>
+<td>VideoPlayer · 720p120</td>
+<td>135.71</td>
+<td>135.71</td>
+<td>180.49</td>
+<td>1280×720 @ 120</td>
+<td>10.00</td>
+<td>3.96</td>
+<td>2.10</td>
+<td>4.58</td>
+<td>有采样</td>
+</tr>
+</tbody>
+</table></div>
+<p>轮播以 640×360 本地图片为内容。绘制取过渡中段，更新节奏另跑自然动画。</p>
+<div class="table-wrap" tabindex="0" aria-label="数据表，可横向滚动"><table class="">
+<thead>
+<tr>
+<th>转场</th>
+<th>切换请求 p95</th>
+<th>过渡绘制 p95</th>
+<th>更新间隔 p95</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>slide</td>
+<td>1.40</td>
+<td>1.56</td>
+<td>16.46</td>
+</tr>
+<tr>
+<td>scale</td>
+<td>1.66</td>
+<td>1.80</td>
+<td>16.20</td>
+</tr>
+<tr>
+<td>fade</td>
+<td>1.23</td>
+<td>1.32</td>
+<td>16.62</td>
+</tr>
+<tr>
+<td>spring</td>
+<td>2.17</td>
+<td>1.32</td>
+<td>16.97</td>
+</tr>
+<tr>
+<td>blur</td>
+<td>1.93</td>
+<td>4.06</td>
+<td>16.43</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>SplashScreen 交接</strong>。离屏显示首轮 p95 <strong>7.98 ms</strong>，展开调用 p95 <strong>0.01 ms</strong>，主窗可见 p50 <strong>622.04 ms</strong>。这里从已建的启动窗开始计时，应用的导入、Qt 初始化和系统首次呈现分别检查。</li>
+</ul>
+<p>Listbox 纯数据项构建原型把每次追加后的全表样式传播收敛为末尾一次。原型只在压测进程内使用。压力表的当前值包含 ScrollShadow 容器，原型仅计列表装配。40 行同尺寸初始离屏画面对比<strong>一致</strong>，交互与动画仍需正式实现后验收。 <a href="../../hero_side_ui/components/listbox/listbox.py#L250">Listbox 逐项追加路径</a></p>
+<div class="table-wrap" tabindex="0" aria-label="数据表，可横向滚动"><table class="">
+<thead>
+<tr>
+<th>列表项</th>
+<th>当前构建 p50</th>
+<th>批量原型 p50</th>
+<th>样本比值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>300</td>
+<td>3,025</td>
+<td>542.87</td>
+<td>5.57 倍</td>
+</tr>
+<tr>
+<td>1000</td>
+<td>25,833</td>
+<td>1,919</td>
+<td>13.46 倍</td>
+</tr>
+<tr>
+<td>3000</td>
+<td>213,587</td>
+<td>5,851</td>
+<td>36.50 倍</td>
+</tr>
+</tbody>
+</table></div>
+<p>构建剖析按包含子调用的累计耗时排序，同一调用链的时间存在包含关系。</p>
+<div class="table-wrap" tabindex="0" aria-label="数据表，可横向滚动"><table class="">
+<thead>
+<tr>
+<th>组件</th>
+<th>无剖析构建 p50</th>
+<th>最重的库内调用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Select</td>
+<td>53.60</td>
+<td><code>select.set_items</code> 53.5 ms、<code>listbox.add_item</code> 31.9 ms、<code>listbox._propagate_style</code> 28.9 ms</td>
+</tr>
+<tr>
+<td>Autocomplete</td>
+<td>59.07</td>
+<td><code>autocomplete.set_items</code> 57.3 ms、<code>listbox.add_item</code> 31.8 ms、<code>listbox._propagate_style</code> 28.3 ms</td>
+</tr>
+<tr>
+<td>ColorPicker</td>
+<td>280.38</td>
+<td><code>_editor.__init__</code> 331.2 ms、<code>_editor._number_field</code> 162.6 ms、<code>number_input.__init__</code> 126.6 ms</td>
+</tr>
+<tr>
+<td>Table</td>
+<td>399.23</td>
+<td><code>table._rebuild</code> 499.0 ms、<code>table._rebuild_inner</code> 498.9 ms、<code>_data.set_rows</code> 486.7 ms</td>
+</tr>
+<tr>
+<td>DateRangePicker</td>
+<td>68.61</td>
+<td><code>calendar.__init__</code> 51.2 ms、<code>calendar._build_ui</code> 25.1 ms、<code>_range_field.__init__</code> 19.1 ms</td>
+</tr>
+<tr>
+<td>VideoPlayer</td>
+<td>139.07</td>
+<td><code>_video_controls.__init__</code> 116.8 ms、<code>_controls.__init__</code> 108.2 ms、<code>_video_controls._assemble</code> 55.7 ms</td>
+</tr>
+<tr>
+<td>MenuBar</td>
+<td>82.49</td>
+<td><code>menu_bar.__init__</code> 104.7 ms、<code>menu_bar.set_groups</code> 102.9 ms、<code>context_menu.set_items</code> 99.1 ms</td>
+</tr>
+<tr>
+<td>Markdown</td>
+<td>18.34</td>
+<td><code>markdown._rebuild</code> 26.1 ms、<code>_renderer.render</code> 18.0 ms、<code>_renderer.render_node</code> 17.7 ms</td>
+</tr>
+</tbody>
+</table></div>
+</div></details>
+  </section>
+
+  <section id="plan" aria-labelledby="plan-heading">
+    <div class="heading"><span class="tile sky"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-route"></use></svg></span><h2 id="plan-heading">优化路线</h2></div>
+    <div class="plan-grid"><button type="button" class="plan-card" data-details="plan-details" data-section="phase-fields"><span class="tile mint"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-bolt"></use></svg></span><strong>延迟建控件</strong><small>Select · ColorPicker</small></button><button type="button" class="plan-card" data-details="plan-details" data-section="phase-viewport"><span class="tile sky"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-scan"></use></svg></span><strong>可见区更新</strong><small>Table · Tree · Listbox</small></button><button type="button" class="plan-card" data-details="plan-details" data-section="phase-shared"><span class="tile lavender"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-layers"></use></svg></span><strong>合并重复工作</strong><small>主题 · 几何 · 样式</small></button><button type="button" class="plan-card" data-details="plan-details" data-section="phase-clock"><span class="tile gold"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-timer"></use></svg></span><strong>共享动画时钟</strong><small>滚动 · 拖拽</small></button><button type="button" class="plan-card" data-details="plan-details" data-section="phase-pixels"><span class="tile mint"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-paint"></use></svg></span><strong>降低像素计算</strong><small>Lab · 模糊 · 视频</small></button></div>
+    <details class="surface reference" id="plan-details"><summary><span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-route"></use></svg> 实施方案与量化目标</span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-down"></use></svg></summary><div class="report-text" tabindex="-1"><p><a href="optimization_plan.md">详细优化实施方案（Markdown）</a></p><ol>
+<li id="phase-fields" tabindex="-1"><strong>先拆字段的冷路径。</strong> Select、Autocomplete、Dropdown、DatePicker、ColorPicker 共用「触发器与可读状态先就绪，弹层按首次访问物化」的原则。调用方可立即读取/设置选中项、禁用项与主题，自定义插槽继续用 QWidget。首次打开既要跑冷路径也要测预热路径，防止把构建延迟推给第一次点击。混合面板以构建总耗时和首帧分别验收。</li>
+<li id="phase-viewport" tabindex="-1"><strong>大数据优先做可见区工作量约束。</strong> 复用 Table 的虚拟化思路，给 Tree、Listbox 和长列表建立按稳定 key 的行缓存与 overscan。先支持纯数据行，再适配活动编辑器、自定义 QWidget、选区锚点、展开状态与键盘导航。FlowLayout 复用测量结果并更新受影响范围。复杂面板保留同样的控件样式，屏幕上需要编辑时仍用真实控件。</li>
+<li id="phase-shared" tabindex="-1"><strong>在共享层消除重复工作。</strong> 对主题 token、样式字符串、字体度量与圆角/图标路径按 theme、状态、尺寸、DPR 缓存。批量建控件、批量切主题尽量合并为一次布局和重绘通知，动态属性及生命周期统一测试。拖动时按输入最新值提交，大量控件同步发生变化时合并脏区域。所有行为在公共 API 的正常入口复测。</li>
+<li id="phase-clock" tabindex="-1"><strong>共享动画时钟。</strong> 保留当前时长、缓动、弹性、透明度、拖拽跟手与打断语义。平滑滚动目前每次新的滚轮目标会生成一个属性动画，可让同轴驱动复用并继续累加目标。可试两段式迁移，先把动画数学与时间源解耦，再让多个活跃控件用同一个基于单调时钟的驱动，在刷新率变更时调整排程。实际帧的 <code>t</code> 由经过时间决定，确保忙时丢过时的插值更新仍能落到精确终态。高刷端必须同时量数据准备、布局、绘制、呈现。</li>
+<li id="phase-pixels" tabindex="-1"><strong>专业色域、阴影和媒体独立治理。</strong> 色域切片与图像按实际像素尺寸缓存，批量转换保留算法、ICC 颜色空间、透明度和图像清晰度。Qt 跨线程操作使用可安全传递的 QImage 或纯数据，QWidget、焦点、布局在 GUI 线程完成。播放器区分媒体源节奏、时间/悬浮控件的交互节奏和音视频同步。Gaussian blur 同档画质单列测量。</li>
+</ol>
+<div class="table-wrap" tabindex="0" aria-label="数据表，可横向滚动"><table class="">
+<thead>
+<tr>
+<th>性能场景</th>
+<th>当前</th>
+<th>阶段目标</th>
+<th>估算依据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1000 控件滚动面板，构建</td>
+<td>10,715 ms</td>
+<td>首轮 4,000–7,000 ms，然后通过按可视区构建把首屏压向 300–800 ms</td>
+<td>Select 的冷/暖对照 + 1000 逻辑项首屏只物化可见项。后者需新架构验证。</td>
+</tr>
+<tr>
+<td>同页滚动 p95</td>
+<td>64.06 ms</td>
+<td>第一轮 ≤16 ms，120 Hz 目标 ≤6.5 ms</td>
+<td>独立测布局、可视项重用、重绘与共享滚动时钟。</td>
+</tr>
+<tr>
+<td>1000 全同屏完整重绘 p95</td>
+<td>131.31 ms</td>
+<td>先压到 40–70 ms，8.33 ms 需新的批量渲染证据</td>
+<td>1000 控件都变化时，逐个 QWidget 绘制的上限明显。局部更新场景另测。</td>
+</tr>
+<tr>
+<td>Table 1000 × 6 构建</td>
+<td>7,944 ms</td>
+<td>169.47 ms（实测）</td>
+<td>先使用适合固定行高的数据化虚拟表格。</td>
+</tr>
+<tr>
+<td>Listbox 1000 项构建</td>
+<td>25,833 ms</td>
+<td>1,919 ms（进程内原型）</td>
+<td>末尾一次传播样式和刷新空态，正式实现要验收键盘选择、状态信号和自定义项。</td>
+</tr>
+<tr>
+<td>Table 虚拟模式滚动 p95</td>
+<td>18.71 ms</td>
+<td>6–9 ms，p95 8.33 ms 为是否可进入高刷验收的界线</td>
+<td>每次仅重新绑定进出的行并差量更新行状态，重测固定行高和自定义编辑。</td>
+</tr>
+<tr>
+<td>Tree 1000 文件全展开构建</td>
+<td>4,694 ms</td>
+<td>约 450–900 ms</td>
+<td>折叠建设成本作逻辑树与少量行的参考，增加可视行和 overscan，保留展开状态。</td>
+</tr>
+<tr>
+<td>共享动画更新间隔</td>
+<td>15.87 ms p50</td>
+<td>120 Hz 8.33 ms；144 Hz 6.94 ms；240 Hz 4.17 ms</td>
+<td>按实际刷新率同步。保持曲线和时长不变，先在原生 120/144 Hz 设备复验。</td>
+</tr>
+<tr>
+<td>Lab 首次切片 p95</td>
+<td>14.76 ms</td>
+<td>初始目标 3–6 ms，视觉容差通过后考虑原生扩展</td>
+<td>减少重复通道转换和 QColor 包装；同精度批量生成。</td>
+</tr>
+</tbody>
+</table></div>
+</div></details>
+    <details class="surface reference"><summary><span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-code"></use></svg> Python 与 C/C++ 的边界</span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-down"></use></svg></summary><div class="report-text" tabindex="-1"><p>CPython 支持用 C API 编写原生扩展。Windows 可交付 <code>.pyd</code>，macOS 与 Linux 用平台对应的共享扩展，并考虑各平台的 wheel 和 ABI。原生计算核若只需要稳定 C API，可评估 Limited API 和 abi3，同时保留 Python 回退。PySide6 自身已把控件、布局、路径栅格化和多媒体接到 Qt 原生代码。本轮剖析的构建热点主要是控件对象、布局、样式分发和无需求的预创建，优化控制流和数据结构的收益应先量化。 <a href="https://docs.python.org/3/extending/building.html">CPython 扩展教程</a> · <a href="https://docs.python.org/3/c-api/stable.html">稳定 ABI</a></p>
+<div class="table-wrap" tabindex="0" aria-label="数据表，可横向滚动"><table class="">
+<thead>
+<tr>
+<th>候选</th>
+<th>决策依据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Lab 色域生成</td>
+<td>首要原生候选。先用相同数学、D50 白点和采样密度做批量计算与可复用缓存。若 120 Hz、最坏通道连续拖动仍超预算，考虑以 C/C++ 批量输出整张像素缓冲，并逐像素验证一致性。</td>
+</tr>
+<tr>
+<td>布局</td>
+<td>FlowLayout 先消除重复测量与全量重排。只有纯几何计算仍是剖析中占多数且批量调用可明显缩短重排时，才尝试把纯计算部分搬到扩展。</td>
+</tr>
+<tr>
+<td>Paint、主题、动画事件</td>
+<td>优先压缩 Qt/Python 调用次数，复用已栅格化的路径和文本。动画共享时钟改善提交节奏。 C 重写无法消除多余创建、主题广播或串行 GUI 事件。</td>
+</tr>
+<tr>
+<td>图像、视频、高斯模糊</td>
+<td>Qt 与 FFmpeg 优先。性能受控于全分辨率转图、缓存失效或合成范围时，先收敛此类工作。画质不变下仍确认瓶颈为 CPU 数组运算，才评估原生 SIMD 或 Qt/GPU 压缩拷贝。</td>
+</tr>
+<tr>
+<td>必须使用 C 的组件</td>
+<td>当前证据中为 0 个。只有在同视觉验收的原生对照中，替换热点是满足预算的必要条件时，才升为必选依赖。</td>
+</tr>
+</tbody>
+</table></div>
+</div></details>
+  </section>
+
+  <section id="targets" aria-labelledby="targets-heading">
+    <div class="heading"><span class="tile gold"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-target"></use></svg></span><h2 id="targets-heading">性能验收目标</h2></div>
+    <div class="target-grid">
+      <article class="surface target-card">
+        <h3><span class="tile mint"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cubes"></use></svg></span>暖态构建 <small>p95</small></h3>
+        <dl>
+          <div><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-button"></use></svg> 基础控件</dt><dd>≤ 2 <small>ms／个</small></dd></div>
+          <div><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-input"></use></svg> 复合控件</dt><dd>≤ 10 <small>ms／个</small></dd></div>
+        </dl>
+      </article>
+      <article class="surface target-card">
+        <h3><span class="tile sky"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-window"></use></svg></span>首次显示 <small>p95</small></h3>
+        <dl>
+          <div><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-monitor"></use></svg> 已构建面板</dt><dd>≤ 16.7 <small>ms</small></dd></div>
+          <div><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-bolt"></use></svg> 热开菜单／弹层</dt><dd>≤ 50 <small>ms</small></dd></div>
+          <div><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-timer"></use></svg> 冷开菜单／弹层</dt><dd>≤ 100 <small>ms</small></dd></div>
+        </dl>
+      </article>
+      <article class="surface target-card">
+        <h3><span class="tile lavender"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-gauge"></use></svg></span>持续交互</h3>
+        <dl>
+          <div><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-timer"></use></svg> 120 FPS 整帧预算</dt><dd>8.33 <small>ms</small></dd></div>
+          <div><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cpu"></use></svg> CPU 侧 p95</dt><dd>≤ 6.5 <small>ms</small></dd></div>
+        </dl>
+      </article>
+    </div>
+    <div class="target-flows">
+      <article class="surface target-flow"><span class="tile sky"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-grid"></use></svg></span><div>
+        <h3>大型面板首屏可操作</h3><strong>300–800 <small>ms</small></strong> <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow"></use></svg> <strong>100–200 <small>ms</small></strong>
+      </div></article>
+      <article class="surface target-flow"><span class="tile gold"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mouse"></use></svg></span><div>
+        <h3>画布节点落位反馈</h3><strong>1–2 <small>帧</small></strong><span class="flow-caption">120 Hz · 约 8–17 ms</span>
+      </div></article>
+    </div>
+    <details class="surface reference" id="targets-details"><summary><span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-timer"></use></svg> 计时口径与场景目标</span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-down"></use></svg></summary><div class="report-text" tabindex="-1"><p>下列数值是 HeroSideUI 的验收目标。单次操作看延迟，持续交互看帧间隔和长帧。</p>
+<div class="table-wrap" tabindex="0" aria-label="数据表，可横向滚动"><table class="">
+<thead>
+<tr>
+<th>场景</th>
+<th>建议目标</th>
+<th>计时起点和终点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Button、Text、Switch 等基础控件</td>
+<td>暖态构建 p95 ≤ 2 ms／个</td>
+<td>调用构造器 → 控件构建完成。</td>
+</tr>
+<tr>
+<td>Input、Select 等复合控件</td>
+<td>暖态构建 p95 ≤ 10 ms／个</td>
+<td>调用构造器 → 触发器和可读状态可用。下拉内容按首开单测。</td>
+</tr>
+<tr>
+<td>已构建的普通面板</td>
+<td>首次显示 p95 ≤ 16.7 ms</td>
+<td>调用 show() → 首轮绘制完成。</td>
+</tr>
+<tr>
+<td>菜单、弹层、普通对话框</td>
+<td>热开 p95 ≤ 50 ms，冷开 p95 ≤ 100 ms</td>
+<td>点击或键盘触发 → 内容首次显示，包含这次触发的构建、布局与绘制。</td>
+</tr>
+<tr>
+<td>300–1000 项的复杂面板</td>
+<td>首屏可操作 p95 初期 300–800 ms，后续 100–200 ms</td>
+<td>打开页面 → 首屏内容可见且可交互。完整数据的加载时间另外记录。</td>
+</tr>
+<tr>
+<td>节点拖入或松手</td>
+<td>1–2 帧可见落位，120 Hz 下约 8–17 ms</td>
+<td>拖入或松手 → 能看到落位位置。完整节点可用时间和构建期间掉帧另外记录。</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>120 FPS 对应 8.33 ms 的整帧预算。</strong> 输入、状态更新、布局与绘制都会影响帧节奏。持续交互的 CPU 侧目标为 p95 ≤ 6.5 ms、p99 ≤ 8.33 ms，实际呈现间隔在对应刷新率的设备上测量。</p>
+<p><a href="https://learn.microsoft.com/en-us/windows/apps/develop/performance/planning-measuring-performance#time">Microsoft Windows 交互延迟参考</a></p>
+</div></details>
+    <details class="surface reference"><summary><span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check"></use></svg> 样式、动画和性能验收</span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-down"></use></svg></summary><div class="report-text" tabindex="-1"><ul>
+<li>几何和样式验证要求同参数、同主题、相同字体与 DPR。亮/暗色、DPR 1/1.25/1.5/2，圆角、裁剪、文本选择、焦点、高对比边框、图标和自定义插槽逐项对照。</li>
+<li>动画取同一时间点比较 0%、25%、50%、75%、100% 的关键画面，保持总时长、曲线、过冲及结束状态。拖动反向、释放中断、连续多次快速点击用实际 Qt 事件复测。</li>
+<li>性能门槛以同步测量独立冷热路径为准。持续场景按 120 Hz 的 8.33 ms、144 Hz 的 6.94 ms 和 240 Hz 的 4.17 ms 设置呈现区间。建议把 <strong>CPU p95 ≤ 6.5 ms、p99 ≤ 8.33 ms</strong> 作为 120 FPS 的前置门槛，首帧、图数据初次加载、时间推进和打开菜单另外看交互延迟。</li>
+<li>每波改动先比对相同负载的样本与预测，再跑对应组件、主题或动画架构契约。固定基准数据、启动环境与窗口尺寸，避免把全量 CI 时间变成定位工具。正常和禁用动效的控制组仅用于定位成本，默认行为走完整动效。</li>
+</ul>
+</div></details>
+  </section>
+
+
+  <section id="method" aria-labelledby="method-heading">
+    <div class="heading"><span class="tile mint"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-folder"></use></svg></span><h2 id="method-heading">原始资料</h2></div>
+    <div class="source-grid">
+      <a href="performance_audit.md"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-file"></use></svg> Markdown <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-external"></use></svg></a>
+      <a href="data/single.json"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-cubes"></use></svg> 单组件记录 <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-external"></use></svg></a>
+      <a href="data/mass.json"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-bars"></use></svg> 规模记录 <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-external"></use></svg></a>
+      <a href="data/advanced.json"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-flask"></use></svg> 专项记录 <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-external"></use></svg></a>
+    </div>
+    <details class="surface reference"><summary><span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-flask"></use></svg> 测试环境、单位与口径</span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-down"></use></svg></summary><div class="report-text" tabindex="-1"><ul>
+<li>源码版本 <code>0.29.4</code>，提交 <code>adb83c3</code>。Windows 11 专业版 10.0.26200，Intel Core Ultra 7 265（20 核），64 GiB 内存，Python 3.11.15，PySide6／Qt 6.12.0，使用 Windows 上的 Qt <code>offscreen</code> QPA。系统显示模式 2560 × 1440，显示设置读数约 59 Hz。负载在独立进程中运行，播放测试使用本地内容并静音。</li>
+<li>单组件每种场景重建五次，首个构建单列，后四次取中位数。每次对实测表面完整绘制 15 次。压力场景通常重建三次，每次采 25 个 DPR 1 和 15 个 DPR 2 绘制样本，再走可用的滚动区 45 步。个别重负载缩短重复数，表中标出 <code>n</code>。p95 采用近秩法，小样本时等于最大值。混合 2000、Select 1000、Listbox 3000 首轮到达 180 s 上限，单轮放宽至 360 s 复测完成。压力记录同时保留了两次运行。</li>
+<li><strong>构建</strong>从调用构造器到数据、子控件全部装配完。<strong>首次显示</strong>从 <code>show()</code> 开始，包含首轮布局、polish 与 Qt 事件处理。<strong>开弹层</strong>从公开打开 API 到第一轮 Qt 事件处理结束。<strong>完整绘制</strong>在固定尺寸的可见组件或窗口上复用 <code>QPixmap</code>，计 <code>QWidget.render()</code> 至返回的 CPU 墙钟时间。DPR 2 表示目标绘图设备的物理像素数，等效于四倍像素量。</li>
+<li><strong>滚动步进</strong>连续移动 24、32、40 px 并处理 Qt 更新，使用 p95 判断每步开销。<strong>滚轮延迟</strong>由合成 <code>QWheelEvent</code> 进入 Qt 控件后实际滚动条变化产生，保留平滑速度与动画曲线。<strong>动画间隔</strong>取实际驱动回调或控件 backing store 更新请求，物理屏幕的提交间隔仍需原生呈现追踪。绘制预算和动画节奏需要同时满足。 <a href="https://doc.qt.io/qt-6/qwidget.html#render">Qt QWidget 绘制接口</a></li>
+<li>离屏模式覆盖库里的布局、绘制、模型、动画与媒体数据路径。系统托盘、实时桌面像素抓取、DWM 合成、应用装载、macOS 原生菜单、Linux 合成器属于平台验收项目。进程工作集差值含 Qt 缓存与当轮内存，长生命周期泄露另测。报告中的优化区间是工程目标或有前提的收益估算，已运行的 A/B 会单独标明。</li>
+</ul>
+</div></details>
+    <details class="surface reference"><summary><span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-file"></use></svg> 复跑命令和脚本</span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-down"></use></svg></summary><div class="report-text" tabindex="-1"><pre><code class="language-powershell"># 在 HeroSideUI 仓库根目录运行，媒体负载使用已安装的 [media]。
+# 独立 ffmpeg 命令只用于生成 720p120 压测素材。
+uv run --no-sync python -B benchmarks/run.py --suite single --repeat 5 --output single.json
+uv run --no-sync python -B benchmarks/run.py --suite mass --repeat 3 --output mass.json
+uv run --no-sync python -B benchmarks/advanced.py --output advanced.json
+# 只复跑需要对照的场景
+uv run --no-sync python -B benchmarks/run.py --suite mass --filter 'table-(default|virtual):1000|mixed:300' --output focus.json
+</code></pre>
+<ul>
+<li><a href="../../benchmarks/run.py">通用离屏基准</a> · <a href="../../benchmarks/fixtures.py">组件与规模数据夹具</a> · <a href="../../benchmarks/advanced.py">专项基准与剖析</a></li>
+<li><a href="data/single.json">单组件原始记录</a> · <a href="data/mass.json">同屏与大数据原始记录</a> · <a href="data/advanced.json">动画、滚动及专项原始记录</a></li>
+</ul>
+</div></details>
+  </section>
+</main>
+<script type="application/json" id="audit-model">{"components":[{"name":"Button","group":"按钮、文本、反馈","glyph":"button","tone":"mint","build":"1.80 / 0.88","warm":"0.88","display":"1.37","open":"—","draw":"0.04","action":"—","plan":"缓存圆角和按压图形路径，按压、波纹和 hover 合成到同一个脏矩形。以同屏 Button 的数据验证，命中与焦点区域保留。","estimate":"绘制 p95 0.04–0.04","budget":"单件 240 Hz CPU 预算内","sort":{"build":0.877,"draw":0.045,"display":1.366}},{"name":"ButtonGroup","group":"按钮、文本、反馈","glyph":"button","tone":"mint","build":"5.82 / 5.34","warm":"5.34","display":"1.74","open":"—","draw":"0.12","action":"—","plan":"一次计算成员间圆角和相邻边，批量下发固定变体。保留各按钮的独立禁用、波纹和键盘顺序。","estimate":"构建 3.74–4.81","budget":"单件 240 Hz CPU 预算内","sort":{"build":5.343,"draw":0.115,"display":1.738}},{"name":"Text","group":"按钮、文本、反馈","glyph":"text","tone":"mint","build":"18.66 / 0.41","warm":"0.41","display":"1.22","open":"—","draw":"0.03","action":"—","plan":"缓存字体、Elide 宽度和媒体无关的文本布局，只刷新内容或主题变化的实例。选区仍走原 Qt 绘制。","estimate":"绘制 p95 0.02–0.03","budget":"单件 240 Hz CPU 预算内","sort":{"build":0.4105,"draw":0.029,"display":1.215}},{"name":"Title","group":"按钮、文本、反馈","glyph":"text","tone":"mint","build":"19.10 / 0.40","warm":"0.40","display":"1.07","open":"—","draw":"0.03","action":"—","plan":"与 Text 共用按字体、宽度和 DPR 区分的布局缓存，保留标题字号和可选中文本。","estimate":"绘制 p95 0.03–0.03","budget":"单件 240 Hz CPU 预算内","sort":{"build":0.40349999999999997,"draw":0.032,"display":1.069}},{"name":"Subtitle","group":"按钮、文本、反馈","glyph":"text","tone":"mint","build":"18.35 / 0.51","warm":"0.51","display":"1.03","open":"—","draw":"0.03","action":"—","plan":"复用已经解析的文字 token 和单行布局，按宽度变化失效。","estimate":"绘制 p95 0.02–0.03","budget":"单件 240 Hz CPU 预算内","sort":{"build":0.505,"draw":0.028,"display":1.029}},{"name":"Body","group":"按钮、文本、反馈","glyph":"text","tone":"mint","build":"17.80 / 0.38","warm":"0.38","display":"0.93","open":"—","draw":"0.03","action":"—","plan":"长正文按宽度缓存换行结果，保留富文本、复制和选择。","estimate":"绘制 p95 0.03–0.03","budget":"单件 240 Hz CPU 预算内","sort":{"build":0.3815,"draw":0.031,"display":0.93}},{"name":"Caption","group":"按钮、文本、反馈","glyph":"text","tone":"mint","build":"16.67 / 0.40","warm":"0.40","display":"1.05","open":"—","draw":"0.03","action":"—","plan":"复用弱化文字颜色和字体度量，保留高 DPI 下的对齐。","estimate":"绘制 p95 0.02–0.03","budget":"单件 240 Hz CPU 预算内","sort":{"build":0.4,"draw":0.029,"display":1.047}},{"name":"Link","group":"按钮、文本、反馈","glyph":"text","tone":"mint","build":"1.19 / 0.36","warm":"0.36","display":"0.97","open":"—","draw":"0.04","action":"—","plan":"按主题与 DPI 缓存锚点图标、下划线路径，只更新进入或离开的链接。","estimate":"绘制 p95 0.03–0.04","budget":"单件 240 Hz CPU 预算内","sort":{"build":0.363,"draw":0.037,"display":0.972}},{"name":"Kbd","group":"按钮、文本、反馈","glyph":"text","tone":"mint","build":"7.16 / 1.20","warm":"1.20","display":"1.87","open":"—","draw":"0.07","action":"—","plan":"复用固定键帽的文本度量和符号图标。按平台、字号和 icon/text 配置建立缓存键。","estimate":"构建 0.90–1.14","budget":"单件 240 Hz CPU 预算内","sort":{"build":1.1965,"draw":0.068,"display":1.871}},{"name":"Icon","group":"按钮、文本、反馈","glyph":"target","tone":"mint","build":"4.28 / 0.34","warm":"0.34","display":"0.80","open":"—","draw":"0.08","action":"—","plan":"对同源图标缓存已解析数据、渲染器和静态帧，按颜色、尺寸及 DPR 失效，动画只调变换和透明度。","estimate":"构建 0.22–0.31","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":0.34299999999999997,"draw":0.079,"display":0.798}},{"name":"Divider","group":"按钮、文本、反馈","glyph":"button","tone":"mint","build":"1.23 / 0.12","warm":"0.12","display":"0.77","open":"—","draw":"0.06","action":"—","plan":"缓存含文字分割线的基线和端点，主题改动只更新颜色。","estimate":"绘制 p95 0.05–0.06","budget":"单件 240 Hz CPU 预算内","sort":{"build":0.1215,"draw":0.057,"display":0.774}},{"name":"Spacer","group":"按钮、文本、反馈","glyph":"button","tone":"mint","build":"0.08 / 0.05","warm":"0.05","display":"0.45","open":"—","draw":"0.01","action":"—","plan":"保留公开 QWidget 接口。库内纯间距可用 QSpacerItem 避免 QObject、样式和布局节点。","estimate":"构建 0.04–0.05","budget":"由派生组件或宿主验收","sort":{"build":0.0465,"draw":0.008,"display":0.453}},{"name":"Chip","group":"按钮、文本、反馈","glyph":"button","tone":"mint","build":"10.32 / 3.08","warm":"3.08","display":"1.83","open":"—","draw":"0.08","action":"—","plan":"批量解析变体 token，仅在配置需要时构建清除按钮或头像。保留文本选择、焦点和关闭动画。","estimate":"构建 2.16–2.77","budget":"单件 240 Hz CPU 预算内","sort":{"build":3.082,"draw":0.077,"display":1.831}},{"name":"Badge","group":"按钮、文本、反馈","glyph":"button","tone":"mint","build":"26.48 / 2.32","warm":"2.32","display":"1.48","open":"—","draw":"0.14","action":"—","plan":"缓存标记轮廓、短文案和边界对齐结果，只在锚点或文案实际变化时重算位置。","estimate":"绘制 p95 0.10–0.13","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":2.3235,"draw":0.138,"display":1.48}},{"name":"Alert","group":"按钮、文本、反馈","glyph":"info","tone":"mint","build":"30.28 / 6.84","warm":"6.84","display":"2.40","open":"—","draw":"0.45","action":"—","plan":"图标包装和关闭按钮按配置创建，成组设置初始样式。保留各种语义颜色和可关闭动作。","estimate":"构建 4.79–6.16","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":6.8420000000000005,"draw":0.451,"display":2.401}},{"name":"Spinner","group":"按钮、文本、反馈","glyph":"gauge","tone":"mint","build":"1.66 / 0.78","warm":"0.78","display":"1.17","open":"—","draw":"0.10","action":"—","plan":"共享时间轴，缓存不同样式的基础路径，逐帧只改相位。分组停止离屏循环，回到视口用全局相位继续。","estimate":"绘制 p95 0.07–0.09","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":0.782,"draw":0.101,"display":1.166}},{"name":"Skeleton","group":"按钮、文本、反馈","glyph":"button","tone":"mint","build":"19.18 / 0.83","warm":"0.83","display":"1.35","open":"—","draw":"0.18","action":"切换加载态 1.53","plan":"共用相位和渐变，裁剪到骨架区域。淡入淡出继续混合真实子控件画面。","estimate":"绘制 p95 0.12–0.17","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":0.8300000000000001,"draw":0.184,"display":1.353}},{"name":"Progress","group":"按钮、文本、反馈","glyph":"gauge","tone":"mint","build":"3.18 / 1.38","warm":"1.38","display":"1.11","open":"—","draw":"0.18","action":"更新进度 17.56","plan":"缓存轨道和文字格式化结果，仅重绘进度变化的区域。条纹和不确定状态共享驱动并保留速度。","estimate":"交互 p95 12.29–15.80","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":1.3824999999999998,"draw":0.177,"display":1.106}},{"name":"CircularProgress","group":"按钮、文本、反馈","glyph":"gauge","tone":"mint","build":"1.61 / 0.97","warm":"0.97","display":"1.21","open":"—","draw":"0.22","action":"更新进度 17.24","plan":"缓存轨道圆弧与文字尺寸，只更新前景进度和数字。保留圆帽、高 DPI 边缘和不确定状态。","estimate":"交互 p95 11.21–15.52","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":0.975,"draw":0.221,"display":1.206}},{"name":"Input","group":"输入、开关与选择","glyph":"input","tone":"sky","build":"25.00 / 4.46","warm":"4.46","display":"3.31","open":"—","draw":"0.15","action":"替换值 1.09","plan":"合并初始状态和共享 FieldStyle 计算，按需构建清空、说明、首尾插槽。保留光标、选区和浮动标签曲线。","estimate":"构建 2.90–3.79","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":4.4635,"draw":0.147,"display":3.31}},{"name":"NumberInput","group":"输入、开关与选择","glyph":"input","tone":"sky","build":"32.91 / 5.07","warm":"5.07","display":"4.48","open":"—","draw":"0.24","action":"更新值 1.34","plan":"复用字段壳、格式器和步进图标。清空、校验与步进 QSS 差量更新，保留上下限、按住连发和滚轮语义。","estimate":"构建 3.04–4.31","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":5.074999999999999,"draw":0.242,"display":4.481}},{"name":"Textarea","group":"输入、开关与选择","glyph":"text","tone":"sky","build":"30.66 / 8.17","warm":"8.17","display":"4.61","open":"—","draw":"0.25","action":"增补文本 2.33","plan":"文本增量输入只重估受影响段落高度，批量写入合并 autosize 请求。三个右侧插槽保持位置和焦点。","estimate":"交互 p95 1.51–2.09","budget":"单件 240 Hz CPU 预算内","sort":{"build":8.1745,"draw":0.246,"display":4.612}},{"name":"InputOtp","group":"输入、开关与选择","glyph":"input","tone":"sky","build":"1.23 / 0.63","warm":"0.63","display":"0.98","open":"—","draw":"0.11","action":"写入验证码 2.25","plan":"固定字符格只共享度量和样式，焦点变化差量更新前后两个格。保持完整选区、粘贴和输入掩码。","estimate":"构建 0.38–0.54","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":0.634,"draw":0.11,"display":0.985}},{"name":"Checkbox","group":"输入、开关与选择","glyph":"button","tone":"sky","build":"1.83 / 0.35","warm":"0.35","display":"0.91","open":"—","draw":"0.08","action":"切换勾选 16.62","plan":"缓存勾线和轨道路径，组更新一次提交选区变化，独立过渡参数保持。","estimate":"绘制 p95 0.06–0.07","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":0.353,"draw":0.078,"display":0.905}},{"name":"CheckboxGroup","group":"输入、开关与选择","glyph":"button","tone":"sky","build":"19.81 / 2.45","warm":"2.45","display":"2.01","open":"—","draw":"0.32","action":"更新组选择 1.28","plan":"按选中键差集触达成员，批量传递 invalid/disabled 外观，保持组级信号只发一次。","estimate":"交互 p95 0.83–1.15","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":2.45,"draw":0.322,"display":2.01}},{"name":"Radio","group":"输入、开关与选择","glyph":"button","tone":"sky","build":"0.85 / 0.17","warm":"0.17","display":"0.84","open":"—","draw":"0.09","action":"切换选择 19.11","plan":"缓存圆环与焦点路径，切换只重绘原项和新项。保留互斥与键盘方向移动。","estimate":"绘制 p95 0.06–0.08","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":0.1685,"draw":0.085,"display":0.836}},{"name":"RadioBase","group":"输入、开关与选择","glyph":"button","tone":"sky","build":"0.40 / 0.13","warm":"0.13","display":"—","open":"—","draw":"—","action":"基类构建","plan":"把复用的 radio 状态和颜色映射做成不可变缓存，保留派生类绘制入口。","estimate":"构建 0.10–0.13","budget":"由派生组件或宿主验收","sort":{"build":0.132,"draw":null,"display":null}},{"name":"RadioGroup","group":"输入、开关与选择","glyph":"button","tone":"sky","build":"20.30 / 1.72","warm":"1.72","display":"1.88","open":"—","draw":"0.49","action":"更新组选择 1.35","plan":"保持值到 Radio 的索引，选择变更使用双项更新，保留错误提示和读屏状态。","estimate":"交互 p95 0.88–1.22","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":1.7189999999999999,"draw":0.488,"display":1.882}},{"name":"Switch","group":"输入、开关与选择","glyph":"toggle","tone":"sky","build":"0.58 / 0.29","warm":"0.29","display":"0.88","open":"—","draw":"0.07","action":"切换 16.68","plan":"每帧复用轨道、滑块路径与版式，状态变化只重绘滑块活动区。多个开关用统一时钟，维持弹性和图标切换。","estimate":"绘制 p95 0.04–0.06","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":0.2945,"draw":0.067,"display":0.88}},{"name":"Slider","group":"输入、开关与选择","glyph":"input","tone":"sky","build":"3.07 / 1.29","warm":"1.29","display":"1.56","open":"—","draw":"0.28","action":"调整值 1.27","plan":"轨道路径、标记位置和 DPR 几何共享缓存。拖动和 tooltip 更新按帧合并，松手最终值立即提交。","estimate":"交互 p95 0.83–1.14","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":1.292,"draw":0.278,"display":1.561}},{"name":"Select","group":"输入、开关与选择","glyph":"rows","tone":"sky","build":"84.55 / 56.49","warm":"56.49","display":"13.28","open":"8.79 / 7.97","draw":"0.96","action":"设置选项键 3.17、滚 1.49","plan":"把关闭态拆为触发器和选项数据，弹层首次访问按需物化并闲时预热。键盘 typeahead、首开、禁用项和自定义 QWidget 项单独验收。","estimate":"构建 6.78–21.46","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":56.4855,"draw":0.96,"display":13.277}},{"name":"Autocomplete","group":"输入、开关与选择","glyph":"input","tone":"sky","build":"85.31 / 57.21","warm":"57.21","display":"14.64","open":"3.55 / 4.58","draw":"0.35","action":"—","plan":"保留输入框即时创建，菜单首开按需准备。默认过滤预计算规范化匹配词、差量显隐。保留自定义过滤回调和 IME。","estimate":"构建 17.16–34.32","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":57.206500000000005,"draw":0.347,"display":14.637}},{"name":"ShortcutEditor","group":"输入、开关与选择","glyph":"bolt","tone":"sky","build":"44.57 / 19.41","warm":"19.41","display":"7.85","open":"5.10 / 4.31","draw":"0.78","action":"更新快捷键 9.13","plan":"录制前推迟清空按钮与状态项的实例化，常态键帽差量复用。保留横向滚动、冲突和空值语义。","estimate":"构建 12.62–16.50","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":19.4125,"draw":0.778,"display":7.853}},{"name":"DateInput","group":"输入、开关与选择","glyph":"grid","tone":"sky","build":"25.63 / 7.00","warm":"7.00","display":"3.71","open":"—","draw":"0.36","action":"—","plan":"共享 locale/ICU 格式与字段度量，按段差量写入并合并布局。日期约束、键盘环绕与输入格式保持。","estimate":"构建 4.55–6.30","budget":"单件 240 Hz CPU 预算内","sort":{"build":7.002,"draw":0.358,"display":3.715}},{"name":"TimeInput","group":"输入、开关与选择","glyph":"clock","tone":"sky","build":"27.53 / 7.94","warm":"7.94","display":"3.88","open":"—","draw":"0.18","action":"—","plan":"复用 DateInput 的分段度量和格式缓存。切换 12/24 小时、粘贴以及秒字段维持原逻辑。","estimate":"构建 5.16–7.15","budget":"单件 240 Hz CPU 预算内","sort":{"build":7.9445,"draw":0.182,"display":3.878}},{"name":"Calendar","group":"输入、开关与选择","glyph":"grid","tone":"sky","build":"44.61 / 20.34","warm":"20.34","display":"7.97","open":"—","draw":"1.75","action":"设置日期 5.39","plan":"复用月网格日期格，一次提交染色和无效日期。月切换保持原动画及键盘焦点。","estimate":"构建 12.20–17.29","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":20.3395,"draw":1.748,"display":7.975}},{"name":"RangeCalendar","group":"输入、开关与选择","glyph":"grid","tone":"sky","build":"46.78 / 20.63","warm":"20.63","display":"7.76","open":"—","draw":"2.24","action":"设置范围 6.59","plan":"批量改动范围差集并保留边缘圆角，只重绘高亮范围覆盖到的区域。","estimate":"交互 p95 3.30–5.27","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":20.63,"draw":2.24,"display":7.76}},{"name":"DatePicker","group":"输入、开关与选择","glyph":"grid","tone":"sky","build":"64.62 / 38.30","warm":"38.30","display":"6.93","open":"9.35 / 7.79","draw":"1.97","action":"—","plan":"输入就绪时保留独立数据，按需构建日历和弹层。首开通过尺寸预计算和空闲预热受控。","estimate":"构建 13.40–24.89","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":38.29900000000001,"draw":1.967,"display":6.93}},{"name":"DateRangePicker","group":"输入、开关与选择","glyph":"grid","tone":"sky","build":"103.05 / 67.33","warm":"67.33","display":"9.73","open":"15.19 / 9.35","draw":"3.87","action":"—","plan":"缓存左右月的数据、共用格式器，按需构建范围日历。保留高亮范围和切月动画。","estimate":"构建 23.57–43.76","budget":"单件 144 Hz CPU 预算内，另验动画","sort":{"build":67.3295,"draw":3.872,"display":9.734}},{"name":"Accordion","group":"容器、布局与大数据","glyph":"cubes","tone":"lavender","build":"23.78 / 16.26","warm":"16.26","display":"7.00","open":"—","draw":"0.35","action":"折叠与展开 17.75","plan":"一次变更合并相关 item 的布局和分割线，非活动段落只保存状态。展开时保留现有裁剪和渐变。","estimate":"交互 p95 9.76–15.09","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":16.256,"draw":0.355,"display":6.997}},{"name":"AccordionItem","group":"容器、布局与大数据","glyph":"cubes","tone":"lavender","build":"8.84 / 2.09","warm":"2.09","display":"2.77","open":"—","draw":"0.17","action":"—","plan":"关闭时仅延迟可安全重建的内部包装，外部传入的 QWidget 继续保持所有权和尺寸契约。","estimate":"构建 1.36–1.88","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":2.0885,"draw":0.166,"display":2.771}},{"name":"Avatar","group":"容器、布局与大数据","glyph":"image","tone":"lavender","build":"7.68 / 0.96","warm":"0.96","display":"1.15","open":"—","draw":"0.05","action":"—","plan":"缩略图缓存按尺寸、DPR、裁切和加载阶段区分，同源任务合并，保留占位和淡入。","estimate":"构建 0.63–0.87","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":0.9630000000000001,"draw":0.05,"display":1.154}},{"name":"AvatarGroup","group":"容器、布局与大数据","glyph":"image","tone":"lavender","build":"12.81 / 5.62","warm":"5.62","display":"1.83","open":"—","draw":"0.33","action":"—","plan":"仅给实际参与排列的头像计算几何，溢出徽标复用已有部件。自定义头像和总数显示保留。","estimate":"构建 3.09–4.77","budget":"单件 240 Hz CPU 预算内","sort":{"build":5.615,"draw":0.329,"display":1.826}},{"name":"Breadcrumbs","group":"容器、布局与大数据","glyph":"rows","tone":"lavender","build":"10.18 / 2.56","warm":"2.56","display":"3.19","open":"—","draw":"0.19","action":"—","plan":"key 驱动复用可见路径组件，溢出后按需创建菜单。保留可访问名称与省略号位置。","estimate":"构建 1.54–2.18","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":2.5614999999999997,"draw":0.194,"display":3.188}},{"name":"Card","group":"容器、布局与大数据","glyph":"cubes","tone":"lavender","build":"27.77 / 3.40","warm":"3.40","display":"3.11","open":"—","draw":"0.48","action":"—","plan":"缓存圆角裁剪路径与多层阴影，内容变化只更新对应插槽。鼠标穿透与子控件交互保持。","estimate":"绘制 p95 0.29–0.43","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":3.4045,"draw":0.476,"display":3.106}},{"name":"CardHeader","group":"容器、布局与大数据","glyph":"cubes","tone":"lavender","build":"20.63 / 0.56","warm":"0.56","display":"0.99","open":"—","draw":"0.04","action":"—","plan":"结构不变时复用标题度量并合并布局事件，保留自定义标头和双向文本。","estimate":"构建 0.45–0.56","budget":"单件 240 Hz CPU 预算内","sort":{"build":0.5609999999999999,"draw":0.036,"display":0.986}},{"name":"CardBody","group":"容器、布局与大数据","glyph":"cubes","tone":"lavender","build":"19.01 / 0.61","warm":"0.61","display":"1.34","open":"—","draw":"0.06","action":"—","plan":"限制 resize 时对 QLabel 的遍历，按宽度缓存换行高度并精确失效。","estimate":"绘制 p95 0.04–0.06","budget":"单件 240 Hz CPU 预算内","sort":{"build":0.609,"draw":0.062,"display":1.344}},{"name":"CardFooter","group":"容器、布局与大数据","glyph":"cubes","tone":"lavender","build":"18.15 / 0.61","warm":"0.61","display":"1.06","open":"—","draw":"0.04","action":"—","plan":"缓存与顶层卡片共享的背景参数，仅在 footer 内容或尺寸变化后重排。模糊质量单独验收。","estimate":"绘制 p95 0.03–0.03","budget":"单件 240 Hz CPU 预算内","sort":{"build":0.6094999999999999,"draw":0.036,"display":1.062}},{"name":"FlowLayout","group":"容器、布局与大数据","glyph":"grid","tone":"lavender","build":"31.18 / 21.60","warm":"21.60","display":"10.24","open":"—","draw":"1.18","action":"改变宽度重排 2.61","plan":"按宽度、布局模式、子项版本缓存测量和位置，heightForWidth 与 setGeometry 共用结果。瀑布流只对受影响后缀重排，保留分列和比例。","estimate":"交互 p95 1.17–2.09","budget":"单件 240 Hz CPU 预算内，规模见压力表","sort":{"build":21.604,"draw":1.181,"display":10.241}},{"name":"Listbox","group":"容器、布局与大数据","glyph":"rows","tone":"lavender","build":"59.51 / 49.40","warm":"49.40","display":"18.23","open":"—","draw":"1.24","action":"更新选择 19.38","plan":"提供批量 model 更新，空态只在空／非空跨越时重建。大量纯数据项用可见区复用，现有自定义项按需挂接。","estimate":"构建 12.35–32.11","budget":"单件 240 Hz CPU 预算内，规模见压力表","sort":{"build":49.4005,"draw":1.239,"display":18.227}},{"name":"ListboxItem","group":"容器、布局与大数据","glyph":"rows","tone":"lavender","build":"1.98 / 1.13","warm":"1.13","display":"1.70","open":"—","draw":"0.05","action":"—","plan":"固定文本项使用共享度量和调色绘制，开始/结束 QWidget 内容保留旧路径。","estimate":"构建 0.62–0.96","budget":"单件 240 Hz CPU 预算内","sort":{"build":1.1275,"draw":0.048,"display":1.695}},{"name":"ListboxSection","group":"容器、布局与大数据","glyph":"rows","tone":"lavender","build":"2.54 / 1.81","warm":"1.81","display":"2.29","open":"—","draw":"0.07","action":"—","plan":"一次处理区段标题和分割线，追加项目时只失效受影响高度。","estimate":"构建 1.08–1.63","budget":"单件 240 Hz CPU 预算内","sort":{"build":1.8079999999999998,"draw":0.067,"display":2.292}},{"name":"Pagination","group":"容器、布局与大数据","glyph":"grid","tone":"lavender","build":"10.92 / 2.81","warm":"2.81","display":"2.90","open":"—","draw":"0.63","action":"翻页 9.69","plan":"复用固定数量的页码键，更新页码文字、选中环和焦点，不重建按钮。保留滑动及省略号跳转。","estimate":"交互 p95 4.85–7.75","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":2.806,"draw":0.632,"display":2.897}},{"name":"ScrollShadow","group":"容器、布局与大数据","glyph":"mouse","tone":"lavender","build":"56.43 / 36.99","warm":"36.99","display":"7.91","open":"—","draw":"0.81","action":"滚 1.08","plan":"阴影路径按视口和主题缓存，只有首尾可见性变化时更新。滚动阶段把同一时隙的几何和重绘合并。","estimate":"滚动 p95 0.59–0.92","budget":"单件 240 Hz CPU 预算内，规模见压力表","sort":{"build":36.991,"draw":0.81,"display":7.913}},{"name":"SplitView","group":"容器、布局与大数据","glyph":"cubes","tone":"lavender","build":"5.42 / 1.04","warm":"1.04","display":"1.36","open":"—","draw":"0.08","action":"调整分割尺寸 0.96","plan":"交点拖动时每个时隙合并横纵向修改，布局只提交一次。分隔线增粗、折叠和回弹曲线保留。","estimate":"交互 p95 0.48–0.77","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":1.044,"draw":0.08,"display":1.359}},{"name":"Table","group":"容器、布局与大数据","glyph":"grid","tone":"lavender","build":"417.96 / 409.97","warm":"409.97","display":"67.14","open":"—","draw":"3.06","action":"滚 3.73","plan":"已有虚拟模式优先作为量化参照。后续页间复用纯文本单元格、批量更新行状态。自定义单元格和 sticky header 保持独立路径。","estimate":"滚动 p95 1.12–2.61","budget":"单件 240 Hz CPU 预算内，规模见压力表","sort":{"build":409.973,"draw":3.061,"display":67.139}},{"name":"Tabs","group":"容器、布局与大数据","glyph":"cubes","tone":"lavender","build":"3.86 / 1.34","warm":"1.34","display":"1.14","open":"—","draw":"0.03","action":"切换标签页 0.07","plan":"key 到按钮和对应面板索引复用，合并高亮与光标过渡。切换保留小键盘和插槽显示。","estimate":"交互 p95 0.04–0.06","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":1.336,"draw":0.031,"display":1.144}},{"name":"TabItem","group":"容器、布局与大数据","glyph":"cubes","tone":"lavender","build":"1.37 / 0.21","warm":"0.21","display":"0.79","open":"—","draw":"0.04","action":"—","plan":"缓存标签页文本和图标度量，纯文本与真实自定义部件两个路径。","estimate":"构建 0.15–0.20","budget":"单件 240 Hz CPU 预算内","sort":{"build":0.20750000000000002,"draw":0.041,"display":0.787}},{"name":"Tree","group":"容器、布局与大数据","glyph":"tree","tone":"lavender","build":"39.09 / 14.20","warm":"14.20","display":"4.19","open":"—","draw":"0.51","action":"展开与收起目录 44.94","plan":"保持折叠分支延迟初始化，展开仅准备可见区域和 overscan。内容行、连接符与选择状态做局部更新，保留复选框、懒加载和收起平滑跟随。","estimate":"交互 p95 15.73–33.71","budget":"单件 240 Hz CPU 预算内，规模见压力表","sort":{"build":14.199,"draw":0.513,"display":4.188}},{"name":"ContextMenu","group":"弹层、菜单和桌面","glyph":"rows","tone":"sky","build":"50.12 / 34.81","warm":"34.81","display":"—","open":"18.25 / 6.47","draw":"1.51","action":"—","plan":"菜单数据先建索引，首层和子层按需挂接视图。保留无限层级、横排图标、自定义插槽和选区焦点。","estimate":"构建 13.93–26.11","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":34.813500000000005,"draw":1.513,"display":null}},{"name":"ContextMenuItem","group":"弹层、菜单和桌面","glyph":"window","tone":"sky","build":"10.08 / 1.99","warm":"1.99","display":"1.25","open":"—","draw":"0.07","action":"—","plan":"统一图标和快捷键度量，高亮与选中差量更新。自定义 QWidget 插槽保留原生命中和访问性。","estimate":"构建 1.09–1.69","budget":"单件 240 Hz CPU 预算内","sort":{"build":1.9869999999999999,"draw":0.068,"display":1.247}},{"name":"ContextMenuSection","group":"弹层、菜单和桌面","glyph":"window","tone":"sky","build":"10.84 / 2.70","warm":"2.70","display":"1.73","open":"—","draw":"0.17","action":"—","plan":"子菜单批量加项后合并一次重排，分隔线仅在首末项变化时同步。","estimate":"构建 1.62–2.43","budget":"单件 240 Hz CPU 预算内","sort":{"build":2.7005,"draw":0.174,"display":1.734}},{"name":"Dropdown","group":"弹层、菜单和桌面","glyph":"rows","tone":"sky","build":"68.73 / 46.06","warm":"46.06","display":"—","open":"8.18 / 8.91","draw":"1.34","action":"滚 1.21","plan":"与 Select 复用延迟菜单管线和位置缓存，独立维护下拉的关闭与选择语义。","estimate":"构建 13.82–29.94","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":46.0595,"draw":1.342,"display":null}},{"name":"DropdownItem","group":"弹层、菜单和桌面","glyph":"rows","tone":"sky","build":"2.05 / 1.46","warm":"1.46","display":"5.22","open":"—","draw":"0.05","action":"—","plan":"纯字项复用 ListboxItem 共享绘制通路，有自定义插槽解析时保留控件。","estimate":"构建 0.80–1.24","budget":"单件 240 Hz CPU 预算内","sort":{"build":1.456,"draw":0.046,"display":5.219}},{"name":"DropdownSection","group":"弹层、菜单和桌面","glyph":"rows","tone":"sky","build":"2.50 / 1.71","warm":"1.71","display":"2.17","open":"—","draw":"0.08","action":"—","plan":"批量添加分组项，标题、分割线与快捷键行只排版一次。","estimate":"构建 1.03–1.54","budget":"单件 240 Hz CPU 预算内","sort":{"build":1.7135,"draw":0.084,"display":2.173}},{"name":"SelectItem","group":"弹层、菜单和桌面","glyph":"rows","tone":"sky","build":"2.34 / 1.16","warm":"1.16","display":"1.77","open":"—","draw":"0.04","action":"—","plan":"选项先保存为数据，按需生成行控件。触发器只从选项 key 读所需文本。","estimate":"构建 0.64–0.99","budget":"单件 240 Hz CPU 预算内","sort":{"build":1.1625,"draw":0.039,"display":1.768}},{"name":"SelectSection","group":"弹层、菜单和桌面","glyph":"rows","tone":"sky","build":"2.49 / 2.14","warm":"2.14","display":"2.16","open":"—","draw":"0.10","action":"—","plan":"复用分组高宽度量和选择状态索引，保留首尾自定义槽。","estimate":"构建 1.28–1.93","budget":"单件 240 Hz CPU 预算内","sort":{"build":2.1395,"draw":0.095,"display":2.161}},{"name":"AutocompleteItem","group":"弹层、菜单和桌面","glyph":"window","tone":"sky","build":"2.44 / 1.19","warm":"1.19","display":"1.77","open":"—","draw":"0.04","action":"—","plan":"首次规范化搜索文字，筛选后复用已有行内布局和选项形态。","estimate":"构建 0.65–1.01","budget":"单件 240 Hz CPU 预算内","sort":{"build":1.1885,"draw":0.045,"display":1.774}},{"name":"AutocompleteSection","group":"弹层、菜单和桌面","glyph":"window","tone":"sky","build":"2.51 / 1.72","warm":"1.72","display":"2.04","open":"—","draw":"0.20","action":"—","plan":"仅切换有可见项的区段，避免每次输入都重建标题。","estimate":"构建 0.95–1.46","budget":"单件 240 Hz CPU 预算内","sort":{"build":1.722,"draw":0.205,"display":2.035}},{"name":"MenuBar","group":"弹层、菜单和桌面","glyph":"rows","tone":"sky","build":"85.37 / 76.90","warm":"76.90","display":"10.98","open":"22.45 / —","draw":"1.88","action":"—","plan":"顶栏先生成菜单分类按钮，分类菜单按访问初始化并复用。macOS 按 QAction 差量更新，保持系统菜单和 Alt 助记键。","estimate":"构建 19.23–46.14","budget":"需平台实测","sort":{"build":76.904,"draw":1.88,"display":10.982}},{"name":"Popover","group":"弹层、菜单和桌面","glyph":"window","tone":"sky","build":"29.77 / 2.02","warm":"2.02","display":"—","open":"2.21 / 3.67","draw":"0.12","action":"—","plan":"缓存稳定内容的 sizeHint，位置确认合并为一次，背景快照只在锚点区实质变化时作废。保留翻转、阴影及动画。","estimate":"打开 1.43–1.98","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":2.0195,"draw":0.124,"display":null}},{"name":"PopoverContent","group":"弹层、菜单和桌面","glyph":"window","tone":"sky","build":"20.00 / 0.58","warm":"0.58","display":"1.41","open":"—","draw":"0.06","action":"—","plan":"对内容替换统一挂布局并一次刷主题，保留任意 QWidget 嵌套。","estimate":"构建 0.46–0.58","budget":"单件 240 Hz CPU 预算内","sort":{"build":0.5755,"draw":0.061,"display":1.413}},{"name":"Tooltip","group":"弹层、菜单和桌面","glyph":"info","tone":"sky","build":"8.25 / 1.69","warm":"1.69","display":"—","open":"1.77 / 2.40","draw":"0.12","action":"—","plan":"复用提示窗和文案度量，目标变化只更新位置与文本。既有 hover 延迟、离开取消和淡出保持。","estimate":"打开 1.06–1.59","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":1.693,"draw":0.123,"display":null}},{"name":"Toast","group":"弹层、菜单和桌面","glyph":"info","tone":"sky","build":"13.56 / 4.10","warm":"4.10","display":"2.09","open":"—","draw":"0.72","action":"—","plan":"复用图标、进度条风格与文本布局。层叠位置更新批量化，保留逐条超时和进度动画。","estimate":"构建 2.46–3.69","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":4.1035,"draw":0.722,"display":2.093}},{"name":"ToastRegion","group":"弹层、菜单和桌面","glyph":"info","tone":"sky","build":"16.04 / 6.09","warm":"6.09","display":"—","open":"—","draw":"0.01","action":"—","plan":"按可见条目建立队列，保持独立超时，位置更新一次合成。保留同 key 更新、顺序和渐隐。","estimate":"构建 3.96–5.48","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":6.0905000000000005,"draw":0.008,"display":null}},{"name":"ToastProvider","group":"弹层、菜单和桌面","glyph":"info","tone":"sky","build":"0.61 / 0.21","warm":"0.21","display":"—","open":"6.65 / —","draw":"0.01","action":"—","plan":"减少新增通知的几何链和重入，按宿主共用 region。保留首次弹出和自动清理。","estimate":"打开 3.99–5.98","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":0.215,"draw":0.008,"display":null}},{"name":"Dialog","group":"弹层、菜单和桌面","glyph":"window","tone":"sky","build":"34.21 / 9.01","warm":"9.01","display":"—","open":"4.81 / —","draw":"0.34","action":"—","plan":"首开前一次确定布局和屏幕位置，原生窗口准备与主题窗口壳分开量化。保留置顶、遮罩、模态与系统对齐。","estimate":"打开 3.13–4.33","budget":"需平台实测","sort":{"build":9.0075,"draw":0.344,"display":null}},{"name":"Drawer","group":"弹层、菜单和桌面","glyph":"window","tone":"sky","build":"25.33 / 2.82","warm":"2.82","display":"—","open":"1.32 / 1.78","draw":"0.01","action":"—","plan":"复用同尺寸遮罩和布局结果，动画更新裁剪和位置。开闭、边缘阴影与裁剪手势保持。","estimate":"打开 0.86–1.19","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":2.8209999999999997,"draw":0.006,"display":null}},{"name":"Window","group":"弹层、菜单和桌面","glyph":"window","tone":"sky","build":"6.93 / 3.29","warm":"3.29","display":"—","open":"3.43 / —","draw":"0.32","action":"—","plan":"缓存标题栏度量和圆角几何，首开将 HWND 样式、最小最大位置与 DPR 一次应用。阴影和拖动保持。","estimate":"打开 2.23–3.26","budget":"需平台实测","sort":{"build":3.295,"draw":0.323,"display":null}},{"name":"SplashScreen","group":"弹层、菜单和桌面","glyph":"rocket","tone":"sky","build":"0.54 / 0.27","warm":"0.27","display":"—","open":"1.05 / —","draw":"0.42","action":"—","plan":"首帧轻量绘制、Logo 和字形预栅格，转场使用一次内容快照并保持 600 ms、曲线和效果。首帧单独守住 100 ms。","estimate":"打开 0.78–1.05","budget":"需平台实测","sort":{"build":0.268,"draw":0.421,"display":null}},{"name":"SystemTray","group":"弹层、菜单和桌面","glyph":"window","tone":"sky","build":"15.38 / 7.34","warm":"7.34","display":"—","open":"—","draw":"—","action":"离屏托盘载体","plan":"未打开的子菜单延迟建立，图标按 DPR 复用。系统托盘应测点击到列表出现，原生轮询维持节流。","estimate":"构建 4.41–6.61","budget":"以原生响应验收","sort":{"build":7.3445,"draw":null,"display":null}},{"name":"ColorPicker","group":"色彩、图像、文档与媒体","glyph":"color","tone":"gold","build":"313.23 / 283.40","warm":"283.40","display":"19.17","open":"24.29 / 16.65","draw":"4.23","action":"更新颜色 7.87、滚 5.78、Lab 冷切片 14.76","plan":"在不修改触发器或完整编辑器外观的前提下延迟物化 QWidget 层，按常用模式预热。Lab 平面用同精度批量转换加缓存，专业模式另验交互帧。","estimate":"构建 28.34–93.52","budget":"缓存命中有余量，切片重算另过门槛","sort":{"build":283.4015,"draw":4.232,"display":19.17}},{"name":"ColorPalette","group":"色彩、图像、文档与媒体","glyph":"color","tone":"gold","build":"103.78 / 76.74","warm":"76.74","display":"20.66","open":"32.95 / 20.28","draw":"4.70","action":"更新颜色 7.96、滚 5.98","plan":"打开首屏先按可见列物化色块，后续滚动复用列控件；棋盘格与颜色填充缓存。保持 alpha、选中轮廓和圆角。","estimate":"构建 23.02–46.04","budget":"单件 144 Hz CPU 预算内，另验动画","sort":{"build":76.7375,"draw":4.698,"display":20.665}},{"name":"ScreenColorPicker","group":"色彩、图像、文档与媒体","glyph":"color","tone":"gold","build":"9.51 / 1.65","warm":"1.65","display":"1.19","open":"—","draw":"0.08","action":"更新触发器颜色 1.93、静态 HEX 0.27","plan":"静态使用单份桌面帧复用，实时只更新光标位置及变更后的色值浮标。保留放大比例、alpha 格式和多屏 DPI 支持。","estimate":"构建 1.07–1.49","budget":"需平台实测","sort":{"build":1.651,"draw":0.08,"display":1.193}},{"name":"Image","group":"色彩、图像、文档与媒体","glyph":"image","tone":"gold","build":"5.70 / 0.61","warm":"0.61","display":"2.14","open":"—","draw":"0.34","action":"切换裁切策略 1.33","plan":"同图解码/缩放请求合并，缓存按物理尺寸、裁切和主题失效。准备阶段的解码可走 Qt 工作线程，圆角和淡入保留。","estimate":"构建 0.27–0.46","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":0.6075,"draw":0.344,"display":2.142}},{"name":"Carousel","group":"色彩、图像、文档与媒体","glyph":"image","tone":"gold","build":"33.18 / 9.80","warm":"9.80","display":"6.09","open":"—","draw":"1.15","action":"切换图片 2.69","plan":"一次准备 entering/outgoing 快照、复用圆角和模糊纹理，指示器按拖动分数增量绘制。保持弹簧幅度、拖动中断和比例。","estimate":"交互 p95 1.48–2.29","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":9.796,"draw":1.151,"display":6.088}},{"name":"CodeBlock","group":"色彩、图像、文档与媒体","glyph":"code","tone":"gold","build":"100.29 / 32.77","warm":"32.77","display":"14.85","open":"—","draw":"2.17","action":"—","plan":"缓存同源的 Pygments token 序列，延迟非活动 Tab 的渲染。保持高亮行、行号、复制和换行。","estimate":"构建 13.11–24.57","budget":"单件 240 Hz CPU 预算内","sort":{"build":32.7655,"draw":2.168,"display":14.852}},{"name":"CodeEditor","group":"色彩、图像、文档与媒体","glyph":"code","tone":"gold","build":"66.19 / 11.35","warm":"11.35","display":"4.69","open":"—","draw":"2.02","action":"替换整段文本 5.36、滚 1.74","plan":"按 QTextBlock 状态增量高亮并合并行号更新，光标和当前行只刷新局部。输入法、折行和缩进保留。","estimate":"交互 p95 2.68–4.56","budget":"单件 240 Hz CPU 预算内，规模见压力表","sort":{"build":11.345,"draw":2.018,"display":4.689}},{"name":"Markdown","group":"色彩、图像、文档与媒体","glyph":"text","tone":"gold","build":"46.08 / 17.54","warm":"17.54","display":"6.50","open":"—","draw":"0.90","action":"更新文档 31.50","plan":"解析与语法高亮共享内容缓存，按 block key 差量替换。保留自定义 block、文内 Widget、选择和复制。","estimate":"交互 p95 12.60–23.62","budget":"单件 240 Hz CPU 预算内，规模见压力表","sort":{"build":17.5435,"draw":0.895,"display":6.502}},{"name":"AudioPlayer","group":"色彩、图像、文档与媒体","glyph":"play","tone":"gold","build":"227.49 / 69.41","warm":"69.41","display":"16.91","open":"—","draw":"1.19","action":"—","plan":"静态控件早于音频后端，延迟绑定未显示的菜单和播放列表。进度、滚动数字、音量浮层逐帧合并。","estimate":"构建 24.29–45.12","budget":"控制条可测高刷，媒体取决于源与后端","sort":{"build":69.411,"draw":1.187,"display":16.915}},{"name":"VideoPlayer","group":"色彩、图像、文档与媒体","glyph":"play","tone":"gold","build":"299.46 / 134.96","warm":"134.96","display":"16.77","open":"—","draw":"0.60","action":"—","plan":"先建海报/控制条，按需启动解码和视频输出。只转换可见帧，缓存 overlay ROI 且不重复制备模糊。保留 PiP、全屏、字幕。","estimate":"构建 47.23–87.72","budget":"控制条可测高刷，媒体取决于源与后端","sort":{"build":134.9565,"draw":0.599,"display":16.771}},{"name":"ThemeSwitcher","group":"色彩、图像、文档与媒体","glyph":"contrast","tone":"gold","build":"6.67 / 1.07","warm":"1.07","display":"1.09","open":"—","draw":"0.11","action":"—","plan":"缓存日/月图标渲染结果，只在主题和 DPR 变化时更换。区分自身的图标动画和全局 ThemeProvider 广播代价。","estimate":"构建 0.59–0.91","budget":"单件 240 Hz CPU 预算内，另验动画","sort":{"build":1.073,"draw":0.112,"display":1.092}}],"draw":[{"name":"混合控件","glyph":"puzzle","dpr1":[48.125,131.315],"dpr2":[67.391,177.659],"dpr1_labels":["48.12","131.31"],"dpr2_labels":["67.39","177.66"]},{"name":"Button","glyph":"button","dpr1":[14.447,41.625],"dpr2":[23.8,59.454],"dpr1_labels":["14.45","41.62"],"dpr2_labels":["23.80","59.45"]},{"name":"Switch","glyph":"toggle","dpr1":[16.126,46.712],"dpr2":[34.568,96.382],"dpr1_labels":["16.13","46.71"],"dpr2_labels":["34.57","96.38"]}]}</script>
+<script>
+"use strict";
+const model = JSON.parse(document.getElementById("audit-model").textContent);
+const pick = id => document.getElementById(id);
+const escape = value => String(value ?? "").replace(/[&<>"']/g, character => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+})[character]);
+const icon = name => '<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-' + name + '"></use></svg>';
+
+function drawChart(dpr) {
+  const scale = dpr === "2" ? 200 : 150;
+  const metricKey = dpr === "2" ? "dpr2" : "dpr1";
+  const barBudget = (8.33 / scale * 100).toFixed(3) + "%";
+  pick("draw-chart").innerHTML = model.draw.map(series => {
+    const bars = series[metricKey].map((value, i) =>
+      '<div class="track budget" aria-hidden="true" style="--budget:' + barBudget +
+      '"><div class="bar ' + (i === 1 ? "blue" : "") + '" style="--width:' +
+      (value / scale * 100).toFixed(3) + '%"></div></div>'
+    ).join("");
+    const labels = series[metricKey + "_labels"].map((caption, i) =>
+      '<span class="metric" aria-label="' + (i === 0 ? "300" : "1000") +
+      ' 个，' + caption + ' ms">' + caption + ' ms</span>'
+    ).join("");
+    return '<div class="series"><span class="series-name">' + icon(series.glyph) + escape(series.name) +
+      '</span><div class="tracks">' + bars + '</div><div class="value-pair">' + labels + '</div></div>';
+  }).join("");
+  pick("draw-size").textContent = dpr === "2" ? "7680 × 4320 绘制目标" : "3840 × 2160 绘制目标";
+  for (const button of document.querySelectorAll("[data-dpr]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.dpr === dpr));
+  }
+}
+for (const button of document.querySelectorAll("[data-dpr]")) {
+  button.addEventListener("click", () => drawChart(button.dataset.dpr));
+}
+
+const query = pick("query");
+const family = pick("family");
+const order = pick("order");
+const body = pick("component-body");
+const previous = pick("previous");
+const next = pick("next");
+const pageSize = 9;
+let page = 0;
+let expanded = new Set();
+
+function componentRows() {
+  const term = query.value.trim().toLocaleLowerCase();
+  const group = family.value;
+  const metric = order.value;
+  const items = model.components.filter(row =>
+    (!group || group === row.group) &&
+    (!term || [row.name, row.group, row.plan, row.budget].some(value => value.toLocaleLowerCase().includes(term)))
+  );
+  items.sort((a, b) => (metric === "name" ? 0 : (b.sort[metric] ?? -Infinity) - (a.sort[metric] ?? -Infinity)) ||
+    a.name.localeCompare(b.name, "en"));
+  return items;
+}
+
+function metrics(fields) {
+  return fields.map(([glyph,label,value]) =>
+    '<div><dt>' + icon(glyph) + label + '</dt><dd>' + escape(value) + '</dd></div>'
+  ).join("");
+}
+
+function componentFpsChip(row) {
+  const draw = row.sort.draw;
+  // 专项、原生服务和布局占位沿用报告中的适用验收口径。
+  if (!Number.isFinite(draw) || !row.budget.startsWith("单件 ") || !row.budget.includes(" CPU 预算内")) {
+    return "";
+  }
+  const fps = draw <= 3.2 ? 240 : draw <= 6.5 ? 120 : 0;
+  if (!fps) return "";
+  return '<span class="fps-chip fps-' + fps + '" title="单组件离屏 CPU 绘制预算 · p95 ' +
+    escape(row.draw) + ' ms">' + icon(fps === 240 ? "bolt" : "gauge") + fps + '+ FPS</span>';
+}
+
+function componentCard(row) {
+  const id = "component-" + row.name;
+  const open = expanded.has(row.name);
+  return '<article class="component" data-draw="' + escape(row.sort.draw) + '">' +
+    '<button type="button" class="component-link" data-component="' + escape(row.name) +
+    '" aria-controls="' + id + '" aria-expanded="' + open + '">' +
+    '<span class="tile ' + row.tone + '">' + icon(row.glyph) +
+    '</span><span class="component-name"><strong>' + escape(row.name) +
+    '</strong><small>' + escape(row.group) + '</small></span>' +
+    componentFpsChip(row) + icon("right") + '</button>' +
+    '<dl class="component-metrics">' + metrics([
+      ["cubes","构建 ms",row.warm],["window","显示 ms",row.display],["paint","绘制 p95",row.draw]
+    ]) + '</dl><div class="detail-row" id="' + id + '"' + (open ? "" : " hidden") +
+    '><dl class="details-grid">' + metrics([
+      ["timer","构建 首／暖",row.build],["window","弹层 首／重",row.open],
+      ["activity","交互或滚动 p95",row.action],["target","优化后估计 ms",row.estimate]
+    ]) + '</dl><p>' + icon("route") + escape(row.plan) +
+    '</p><p class="cost-judgment">' + icon("gauge") + escape(row.budget) + '</p></div></article>';
+}
+
+function renderComponents() {
+  const items = componentRows();
+  const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
+  page = Math.min(page, totalPages - 1);
+  const start = page * pageSize;
+  const view = items.slice(start, start + pageSize);
+  body.innerHTML = view.length ? view.map(componentCard).join("") :
+    '<div class="empty">' + icon("search") + ' 没有符合条件的组件</div>';
+  pick("component-count").textContent = view.length ?
+    "显示 " + (start + 1) + "–" + (start + view.length) + "，共 " + items.length + " 个" :
+    "共 0 个";
+  previous.disabled = page === 0;
+  next.disabled = page + 1 >= totalPages;
+}
+
+query.addEventListener("input", () => { page = 0; renderComponents(); });
+for (const control of [family, order]) {
+  control.addEventListener("change", () => { page = 0; renderComponents(); });
+}
+previous.addEventListener("click", () => { page -= 1; renderComponents(); });
+next.addEventListener("click", () => { page += 1; renderComponents(); });
+body.addEventListener("click", event => {
+  const button = event.target.closest("[data-component]");
+  if (!button) return;
+  const name = button.dataset.component;
+  const details = pick(button.getAttribute("aria-controls"));
+  const open = button.getAttribute("aria-expanded") !== "true";
+  button.setAttribute("aria-expanded", String(open));
+  details.hidden = !open;
+  if (open) expanded.add(name);
+  else expanded.delete(name);
+});
+for (const button of document.querySelectorAll("[data-jump]")) {
+  button.addEventListener("click", () => {
+    query.value = button.dataset.jump;
+    family.value = "";
+    expanded = new Set([button.dataset.jump]);
+    page = 0;
+    renderComponents();
+    location.hash = "components";
+    pick("components").scrollIntoView();
+    query.focus({preventScroll:true});
+  });
+}
+for (const button of document.querySelectorAll("[data-details]")) {
+  button.addEventListener("click", () => {
+    const detail = pick(button.dataset.details);
+    detail.open = true;
+    const section = pick(button.dataset.section);
+    section.scrollIntoView({block:"center"});
+    section.focus({preventScroll:true});
+  });
+}
+function updateNavigation() {
+  const target = location.hash || "#overview";
+  for (const link of document.querySelectorAll(".sidebar nav a")) {
+    if (link.getAttribute("href") === target) link.setAttribute("aria-current", "location");
+    else link.removeAttribute("aria-current");
+  }
+}
+window.addEventListener("hashchange", updateNavigation);
+updateNavigation();
+renderComponents();
+
+</script>
+</body>
+</html>

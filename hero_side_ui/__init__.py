@@ -1,6 +1,6 @@
 """基于 PySide6 复现 HeroUI v2 的桌面组件库。"""
 
-__version__ = "0.29.5"
+__version__ = "0.29.6"
 
 from importlib import import_module
 from typing import TYPE_CHECKING

@@ -1,0 +1,2270 @@
+{
+  "animation": {
+    "tween_value_gap_ms": {
+      "n": 74,
+      "p50": 15.866,
+      "p95": 17.301,
+      "max": 17.856
+    },
+    "precise_8ms_gap_ms": {
+      "n": 149,
+      "p50": 8.061,
+      "p95": 9.044,
+      "max": 9.961
+    },
+    "tween_callbacks": 75
+  },
+  "carousel_slide": {
+    "change_call_ms": { "n": 4, "p50": 0.956, "p95": 1.401, "max": 1.401 },
+    "draw_mid_transition_ms": {
+      "n": 40,
+      "p50": 1.007,
+      "p95": 1.564,
+      "max": 2.393
+    },
+    "update_gap_ms": { "n": 150, "p50": 9.504, "p95": 16.456, "max": 18.177 }
+  },
+  "carousel_scale": {
+    "change_call_ms": { "n": 4, "p50": 0.963, "p95": 1.657, "max": 1.657 },
+    "draw_mid_transition_ms": {
+      "n": 40,
+      "p50": 1.028,
+      "p95": 1.796,
+      "max": 1.875
+    },
+    "update_gap_ms": { "n": 152, "p50": 8.646, "p95": 16.201, "max": 17.901 }
+  },
+  "carousel_fade": {
+    "change_call_ms": { "n": 4, "p50": 0.827, "p95": 1.231, "max": 1.231 },
+    "draw_mid_transition_ms": {
+      "n": 40,
+      "p50": 0.919,
+      "p95": 1.321,
+      "max": 1.381
+    },
+    "update_gap_ms": { "n": 144, "p50": 9.521, "p95": 16.625, "max": 26.43 }
+  },
+  "carousel_spring": {
+    "change_call_ms": { "n": 4, "p50": 1.012, "p95": 2.167, "max": 2.167 },
+    "draw_mid_transition_ms": {
+      "n": 40,
+      "p50": 0.962,
+      "p95": 1.319,
+      "max": 1.392
+    },
+    "update_gap_ms": { "n": 136, "p50": 10.711, "p95": 16.97, "max": 18.334 }
+  },
+  "carousel_blur": {
+    "change_call_ms": { "n": 4, "p50": 1.434, "p95": 1.925, "max": 1.925 },
+    "draw_mid_transition_ms": {
+      "n": 40,
+      "p50": 3.273,
+      "p95": 4.057,
+      "max": 4.544
+    },
+    "update_gap_ms": { "n": 152, "p50": 9.513, "p95": 16.431, "max": 17.536 }
+  },
+  "splash": {
+    "first_frame_ms": { "n": 5, "p50": 1.956, "p95": 7.981, "max": 7.981 },
+    "finish_call_ms": { "n": 5, "p50": 0.008, "p95": 0.012, "max": 0.012 },
+    "window_visible_ms": {
+      "n": 5,
+      "p50": 622.038,
+      "p95": 625.862,
+      "max": 625.862
+    }
+  },
+  "switch_20": {
+    "switches": 20,
+    "request_ms": { "n": 6, "p50": 3.011, "p95": 4.176, "max": 4.176 },
+    "first_update_ms": { "n": 6, "p50": 5.707, "p95": 6.685, "max": 6.685 },
+    "update_gap_ms": { "n": 96, "p50": 16.0, "p95": 19.034, "max": 22.2 },
+    "update_requests_median": 17.0
+  },
+  "switch_300": {
+    "switches": 300,
+    "request_ms": { "n": 6, "p50": 30.427, "p95": 33.092, "max": 33.092 },
+    "first_update_ms": { "n": 6, "p50": 47.077, "p95": 51.913, "max": 51.913 },
+    "update_gap_ms": { "n": 83, "p50": 18.918, "p95": 36.683, "max": 48.569 },
+    "update_requests_median": 15.0
+  },
+  "switch_1000": {
+    "switches": 1000,
+    "request_ms": { "n": 6, "p50": 175.978, "p95": 268.617, "max": 268.617 },
+    "first_update_ms": {
+      "n": 6,
+      "p50": 251.703,
+      "p95": 341.753,
+      "max": 341.753
+    },
+    "update_gap_ms": { "n": 24, "p50": 95.91, "p95": 186.182, "max": 188.976 },
+    "update_requests_median": 5.0
+  },
+  "wheel_1000": {
+    "input_dispatch_ms": { "n": 12, "p50": 0.173, "p95": 0.418, "max": 0.418 },
+    "input_to_first_scroll_ms": {
+      "n": 12,
+      "p50": 17.545,
+      "p95": 27.65,
+      "max": 27.65
+    },
+    "settle_ms": { "n": 12, "p50": 266.48, "p95": 310.045, "max": 310.045 },
+    "step_gap_ms": { "n": 162, "p50": 16.069, "p95": 17.555, "max": 83.043 },
+    "distance_px": { "n": 12, "p50": 60.0, "p95": 60, "max": 60 },
+    "speed_px_s": { "n": 12, "p50": 230.103, "p95": 266.622, "max": 266.622 }
+  },
+  "lab_plane": {
+    "first_unique_slice_ms": {
+      "n": 20,
+      "p50": 14.054,
+      "p95": 14.761,
+      "max": 14.937
+    },
+    "cached_slice_ms": { "n": 60, "p50": 0.435, "p95": 0.649, "max": 0.782 }
+  },
+  "screen_sample": {
+    "hex": {
+      "sample_and_ui_ms": { "n": 100, "p50": 0.11, "p95": 0.271, "max": 1.234 },
+      "tooltip_render_ms": { "n": 40, "p50": 0.04, "p95": 0.043, "max": 0.048 }
+    },
+    "lab": {
+      "sample_and_ui_ms": {
+        "n": 100,
+        "p50": 0.167,
+        "p95": 0.442,
+        "max": 0.992
+      },
+      "tooltip_render_ms": { "n": 40, "p50": 0.063, "p95": 0.134, "max": 0.213 }
+    }
+  },
+  "system_tray": {
+    "native_tray_available": false,
+    "create_ms": { "n": 12, "p50": 35.229, "p95": 58.981, "max": 58.981 },
+    "dispose_ms": { "n": 12, "p50": 4.491, "p95": 5.545, "max": 5.545 }
+  },
+  "audio": {
+    "duration_available_ms": 115.88519997894764,
+    "playing_state_ms": 115.88889989070594,
+    "playing_during_sample": true,
+    "first_video_frame_ms": null,
+    "video_frames": 0,
+    "video_size_and_source_rate": null,
+    "video_frame_gap": null,
+    "ui_render_ms": { "n": 45, "p50": 0.788, "p95": 0.854, "max": 0.904 },
+    "volume_update_ms": { "n": 25, "p50": 0.586, "p95": 0.824, "max": 0.928 },
+    "position_ms": 753,
+    "duration_ms": 15085
+  },
+  "video": {
+    "duration_available_ms": 649.4712999556214,
+    "playing_state_ms": 649.4741998612881,
+    "playing_during_sample": true,
+    "first_video_frame_ms": 687.699,
+    "video_frames": 17,
+    "video_size_and_source_rate": [640, 360, 0.0],
+    "video_frame_gap": { "n": 16, "p50": 56.033, "p95": 64.874, "max": 64.874 },
+    "ui_render_ms": { "n": 45, "p50": 0.504, "p95": 1.355, "max": 1.484 },
+    "volume_update_ms": { "n": 25, "p50": 0.961, "p95": 2.171, "max": 2.918 },
+    "position_ms": 889,
+    "duration_ms": 14008,
+    "overlay_controls_render_ms": {
+      "n": 40,
+      "p50": 1.816,
+      "p95": 2.371,
+      "max": 3.618
+    }
+  },
+  "video_120": {
+    "duration_available_ms": 135.71089995093644,
+    "playing_state_ms": 135.71440009400249,
+    "playing_during_sample": true,
+    "first_video_frame_ms": 180.486,
+    "video_frames": 156,
+    "video_size_and_source_rate": [1280, 720, 0.0],
+    "video_frame_gap": { "n": 155, "p50": 8.268, "p95": 10.002, "max": 11.004 },
+    "ui_render_ms": { "n": 45, "p50": 1.034, "p95": 3.955, "max": 4.187 },
+    "volume_update_ms": { "n": 25, "p50": 1.06, "p95": 4.58, "max": 5.125 },
+    "position_ms": 1291,
+    "duration_ms": 3000,
+    "overlay_controls_render_ms": {
+      "n": 40,
+      "p50": 1.653,
+      "p95": 2.099,
+      "max": 2.825
+    }
+  },
+  "select_comparison": {
+    "select_12": { "n": 30, "p50": 56.813, "p95": 63.703, "max": 77.255 },
+    "select_0": { "n": 30, "p50": 18.921, "p95": 20.891, "max": 21.647 },
+    "input_trigger_control": {
+      "n": 30,
+      "p50": 4.022,
+      "p95": 5.827,
+      "max": 6.138
+    }
+  },
+  "listbox_batch": {
+    "batched_build_ms": {
+      "300": { "n": 3, "p50": 542.867, "p95": 546.901, "max": 546.901 },
+      "1000": { "n": 3, "p50": 1919.389, "p95": 1926.214, "max": 1926.214 },
+      "3000": { "n": 3, "p50": 5851.085, "p95": 5901.472, "max": 5901.472 }
+    },
+    "initial_view_pixels_equal": true
+  },
+  "profile_Select": {
+    "unprofiled_ms": { "n": 4, "p50": 53.596, "p95": 53.884, "max": 53.884 },
+    "profile": [
+      {
+        "source": "benchmarks/fixtures.py",
+        "line": 435,
+        "function": "make_fixture",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.037,
+        "cumulative_ms": 78.668
+      },
+      {
+        "source": "hero_side_ui/components/select/select.py",
+        "line": 40,
+        "function": "__init__",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.247,
+        "cumulative_ms": 78.626
+      },
+      {
+        "source": "hero_side_ui/components/select/select.py",
+        "line": 350,
+        "function": "set_items",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.09,
+        "cumulative_ms": 53.454
+      },
+      {
+        "source": "hero_side_ui/components/listbox/listbox.py",
+        "line": 250,
+        "function": "add_item",
+        "calls": 12,
+        "primitive": 12,
+        "self_ms": 0.098,
+        "cumulative_ms": 31.879
+      },
+      {
+        "source": "hero_side_ui/components/listbox/listbox.py",
+        "line": 575,
+        "function": "_propagate_style",
+        "calls": 14,
+        "primitive": 14,
+        "self_ms": 0.141,
+        "cumulative_ms": 28.891
+      },
+      {
+        "source": "hero_side_ui/components/select/select.py",
+        "line": 369,
+        "function": "_make_item",
+        "calls": 12,
+        "primitive": 12,
+        "self_ms": 0.071,
+        "cumulative_ms": 18.723
+      },
+      {
+        "source": "hero_side_ui/components/listbox/item.py",
+        "line": 72,
+        "function": "__init__",
+        "calls": 12,
+        "primitive": 12,
+        "self_ms": 4.887,
+        "cumulative_ms": 18.637
+      },
+      {
+        "source": "hero_side_ui/components/text/text.py",
+        "line": 38,
+        "function": "__init__",
+        "calls": 73,
+        "primitive": 73,
+        "self_ms": 6.102,
+        "cumulative_ms": 18.611
+      },
+      {
+        "source": "hero_side_ui/components/listbox/_empty.py",
+        "line": 25,
+        "function": "_rebuild_empty_widget",
+        "calls": 16,
+        "primitive": 16,
+        "self_ms": 0.299,
+        "cumulative_ms": 17.057
+      },
+      {
+        "source": "hero_side_ui/components/listbox/_empty.py",
+        "line": 67,
+        "function": "_build_empty_widget",
+        "calls": 16,
+        "primitive": 16,
+        "self_ms": 2.727,
+        "cumulative_ms": 15.303
+      },
+      {
+        "source": "hero_side_ui/components/listbox/item.py",
+        "line": 453,
+        "function": "apply_style",
+        "calls": 78,
+        "primitive": 78,
+        "self_ms": 0.451,
+        "cumulative_ms": 13.781
+      },
+      {
+        "source": "hero_side_ui/components/text/text.py",
+        "line": 173,
+        "function": "_apply_color",
+        "calls": 386,
+        "primitive": 386,
+        "self_ms": 1.585,
+        "cumulative_ms": 8.822
+      },
+      {
+        "source": "hero_side_ui/components/listbox/item.py",
+        "line": 522,
+        "function": "_apply_size",
+        "calls": 78,
+        "primitive": 78,
+        "self_ms": 0.784,
+        "cumulative_ms": 8.07
+      },
+      {
+        "source": "hero_side_ui/components/text/text.py",
+        "line": 141,
+        "function": "_apply_font",
+        "calls": 408,
+        "primitive": 408,
+        "self_ms": 1.14,
+        "cumulative_ms": 7.665
+      },
+      {
+        "source": "~",
+        "line": 0,
+        "function": "<method 'addWidget' of 'PySide6.QtWidgets.QBoxLayout' objects>",
+        "calls": 152,
+        "primitive": 152,
+        "self_ms": 5.553,
+        "cumulative_ms": 6.725
+      },
+      {
+        "source": "hero_side_ui/components/input/input.py",
+        "line": 50,
+        "function": "__init__",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.101,
+        "cumulative_ms": 6.265
+      },
+      {
+        "source": "~",
+        "line": 0,
+        "function": "<method 'type' of 'PySide6.QtCore.QEvent' objects>",
+        "calls": 7057,
+        "primitive": 7057,
+        "self_ms": 2.249,
+        "cumulative_ms": 5.787
+      },
+      {
+        "source": "hero_side_ui/components/listbox/item.py",
+        "line": 779,
+        "function": "_refresh_palette",
+        "calls": 79,
+        "primitive": 79,
+        "self_ms": 0.664,
+        "cumulative_ms": 5.344
+      },
+      {
+        "source": "hero_side_ui/utils/icon_utils.py",
+        "line": 27,
+        "function": "load_svg_icon",
+        "calls": 22,
+        "primitive": 22,
+        "self_ms": 0.118,
+        "cumulative_ms": 4.682
+      },
+      {
+        "source": "hero_side_ui/components/listbox/listbox.py",
+        "line": 45,
+        "function": "__init__",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.179,
+        "cumulative_ms": 4.668
+      },
+      {
+        "source": "~",
+        "line": 0,
+        "function": "<method 'insertWidget' of 'PySide6.QtWidgets.QBoxLayout' objects>",
+        "calls": 28,
+        "primitive": 28,
+        "self_ms": 3.747,
+        "cumulative_ms": 4.46
+      },
+      {
+        "source": "hero_side_ui/core/theme_provider.py",
+        "line": 136,
+        "function": "register",
+        "calls": 79,
+        "primitive": 75,
+        "self_ms": 0.125,
+        "cumulative_ms": 4.435
+      },
+      {
+        "source": "hero_side_ui/core/_registry.py",
+        "line": 61,
+        "function": "broadcast_to",
+        "calls": 79,
+        "primitive": 75,
+        "self_ms": 0.034,
+        "cumulative_ms": 4.121
+      },
+      {
+        "source": "hero_side_ui/animation/tween.py",
+        "line": 24,
+        "function": "tween_value",
+        "calls": 316,
+        "primitive": 316,
+        "self_ms": 0.318,
+        "cumulative_ms": 4.104
+      },
+      {
+        "source": "hero_side_ui/core/theme_provider.py",
+        "line": 150,
+        "function": "<lambda>",
+        "calls": 79,
+        "primitive": 75,
+        "self_ms": 0.048,
+        "cumulative_ms": 4.089
+      },
+      {
+        "source": "hero_side_ui/core/theme_provider.py",
+        "line": 309,
+        "function": "_push_theme_to_widget",
+        "calls": 79,
+        "primitive": 75,
+        "self_ms": 0.063,
+        "cumulative_ms": 4.043
+      },
+      {
+        "source": "~/AppData/Roaming/uv/python/cpython-3.11-windows-x86_64-none/Lib/enum.py",
+        "line": 688,
+        "function": "__call__",
+        "calls": 7232,
+        "primitive": 7232,
+        "self_ms": 2.068,
+        "cumulative_ms": 3.678
+      },
+      {
+        "source": "hero_side_ui/components/text/text.py",
+        "line": 286,
+        "function": "set_size",
+        "calls": 250,
+        "primitive": 250,
+        "self_ms": 0.184,
+        "cumulative_ms": 3.674
+      }
+    ]
+  },
+  "profile_Autocomplete": {
+    "unprofiled_ms": { "n": 4, "p50": 59.066, "p95": 60.785, "max": 60.785 },
+    "profile": [
+      {
+        "source": "benchmarks/fixtures.py",
+        "line": 435,
+        "function": "make_fixture",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.034,
+        "cumulative_ms": 79.871
+      },
+      {
+        "source": "hero_side_ui/components/autocomplete/autocomplete.py",
+        "line": 65,
+        "function": "__init__",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.172,
+        "cumulative_ms": 79.834
+      },
+      {
+        "source": "hero_side_ui/components/autocomplete/autocomplete.py",
+        "line": 406,
+        "function": "set_items",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.08,
+        "cumulative_ms": 57.255
+      },
+      {
+        "source": "hero_side_ui/components/listbox/listbox.py",
+        "line": 250,
+        "function": "add_item",
+        "calls": 12,
+        "primitive": 12,
+        "self_ms": 0.073,
+        "cumulative_ms": 31.759
+      },
+      {
+        "source": "hero_side_ui/components/listbox/listbox.py",
+        "line": 575,
+        "function": "_propagate_style",
+        "calls": 14,
+        "primitive": 14,
+        "self_ms": 0.125,
+        "cumulative_ms": 28.317
+      },
+      {
+        "source": "hero_side_ui/components/listbox/_empty.py",
+        "line": 25,
+        "function": "_rebuild_empty_widget",
+        "calls": 16,
+        "primitive": 16,
+        "self_ms": 0.286,
+        "cumulative_ms": 18.029
+      },
+      {
+        "source": "hero_side_ui/components/text/text.py",
+        "line": 38,
+        "function": "__init__",
+        "calls": 73,
+        "primitive": 73,
+        "self_ms": 5.955,
+        "cumulative_ms": 17.873
+      },
+      {
+        "source": "hero_side_ui/components/autocomplete/autocomplete.py",
+        "line": 426,
+        "function": "_make_item",
+        "calls": 12,
+        "primitive": 12,
+        "self_ms": 0.057,
+        "cumulative_ms": 17.741
+      },
+      {
+        "source": "hero_side_ui/components/listbox/item.py",
+        "line": 72,
+        "function": "__init__",
+        "calls": 12,
+        "primitive": 12,
+        "self_ms": 4.489,
+        "cumulative_ms": 17.668
+      },
+      {
+        "source": "hero_side_ui/components/listbox/_empty.py",
+        "line": 67,
+        "function": "_build_empty_widget",
+        "calls": 16,
+        "primitive": 16,
+        "self_ms": 3.123,
+        "cumulative_ms": 16.212
+      },
+      {
+        "source": "hero_side_ui/components/listbox/item.py",
+        "line": 453,
+        "function": "apply_style",
+        "calls": 78,
+        "primitive": 78,
+        "self_ms": 0.376,
+        "cumulative_ms": 12.347
+      },
+      {
+        "source": "~",
+        "line": 0,
+        "function": "<method 'setVisible' of 'PySide6.QtWidgets.QWidget' objects>",
+        "calls": 216,
+        "primitive": 216,
+        "self_ms": 7.081,
+        "cumulative_ms": 8.838
+      },
+      {
+        "source": "hero_side_ui/components/text/text.py",
+        "line": 173,
+        "function": "_apply_color",
+        "calls": 386,
+        "primitive": 386,
+        "self_ms": 1.66,
+        "cumulative_ms": 8.391
+      },
+      {
+        "source": "hero_side_ui/components/autocomplete/autocomplete.py",
+        "line": 807,
+        "function": "_apply_filter",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.043,
+        "cumulative_ms": 7.45
+      },
+      {
+        "source": "hero_side_ui/components/listbox/item.py",
+        "line": 522,
+        "function": "_apply_size",
+        "calls": 78,
+        "primitive": 78,
+        "self_ms": 0.722,
+        "cumulative_ms": 6.578
+      },
+      {
+        "source": "~",
+        "line": 0,
+        "function": "<method 'type' of 'PySide6.QtCore.QEvent' objects>",
+        "calls": 7778,
+        "primitive": 7778,
+        "self_ms": 2.452,
+        "cumulative_ms": 6.232
+      },
+      {
+        "source": "hero_side_ui/components/text/text.py",
+        "line": 141,
+        "function": "_apply_font",
+        "calls": 408,
+        "primitive": 408,
+        "self_ms": 0.721,
+        "cumulative_ms": 6.193
+      },
+      {
+        "source": "~",
+        "line": 0,
+        "function": "<method 'addWidget' of 'PySide6.QtWidgets.QBoxLayout' objects>",
+        "calls": 152,
+        "primitive": 152,
+        "self_ms": 4.666,
+        "cumulative_ms": 5.734
+      },
+      {
+        "source": "hero_side_ui/components/listbox/item.py",
+        "line": 779,
+        "function": "_refresh_palette",
+        "calls": 78,
+        "primitive": 78,
+        "self_ms": 0.583,
+        "cumulative_ms": 5.302
+      },
+      {
+        "source": "hero_side_ui/components/input/input.py",
+        "line": 50,
+        "function": "__init__",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.056,
+        "cumulative_ms": 5.119
+      },
+      {
+        "source": "hero_side_ui/utils/icon_utils.py",
+        "line": 27,
+        "function": "load_svg_icon",
+        "calls": 22,
+        "primitive": 22,
+        "self_ms": 0.114,
+        "cumulative_ms": 5.047
+      },
+      {
+        "source": "~",
+        "line": 0,
+        "function": "<method 'insertWidget' of 'PySide6.QtWidgets.QBoxLayout' objects>",
+        "calls": 28,
+        "primitive": 28,
+        "self_ms": 4.208,
+        "cumulative_ms": 4.926
+      },
+      {
+        "source": "hero_side_ui/components/listbox/listbox.py",
+        "line": 45,
+        "function": "__init__",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.171,
+        "cumulative_ms": 4.754
+      },
+      {
+        "source": "hero_side_ui/core/theme_provider.py",
+        "line": 136,
+        "function": "register",
+        "calls": 79,
+        "primitive": 75,
+        "self_ms": 0.125,
+        "cumulative_ms": 4.297
+      },
+      {
+        "source": "hero_side_ui/animation/tween.py",
+        "line": 24,
+        "function": "tween_value",
+        "calls": 312,
+        "primitive": 312,
+        "self_ms": 0.268,
+        "cumulative_ms": 4.232
+      },
+      {
+        "source": "hero_side_ui/core/_registry.py",
+        "line": 61,
+        "function": "broadcast_to",
+        "calls": 79,
+        "primitive": 75,
+        "self_ms": 0.034,
+        "cumulative_ms": 3.991
+      },
+      {
+        "source": "hero_side_ui/core/theme_provider.py",
+        "line": 150,
+        "function": "<lambda>",
+        "calls": 79,
+        "primitive": 75,
+        "self_ms": 0.047,
+        "cumulative_ms": 3.959
+      },
+      {
+        "source": "hero_side_ui/core/theme_provider.py",
+        "line": 309,
+        "function": "_push_theme_to_widget",
+        "calls": 79,
+        "primitive": 75,
+        "self_ms": 0.058,
+        "cumulative_ms": 3.913
+      }
+    ]
+  },
+  "profile_ColorPicker": {
+    "unprofiled_ms": { "n": 4, "p50": 280.384, "p95": 284.73, "max": 284.73 },
+    "profile": [
+      {
+        "source": "benchmarks/fixtures.py",
+        "line": 435,
+        "function": "make_fixture",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.091,
+        "cumulative_ms": 376.807
+      },
+      {
+        "source": "hero_side_ui/components/color_picker/color_picker.py",
+        "line": 72,
+        "function": "__init__",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.253,
+        "cumulative_ms": 376.711
+      },
+      {
+        "source": "hero_side_ui/components/color_picker/_editor.py",
+        "line": 69,
+        "function": "__init__",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 1.056,
+        "cumulative_ms": 331.161
+      },
+      {
+        "source": "hero_side_ui/components/color_picker/_editor.py",
+        "line": 332,
+        "function": "_number_field",
+        "calls": 17,
+        "primitive": 17,
+        "self_ms": 0.279,
+        "cumulative_ms": 162.553
+      },
+      {
+        "source": "hero_side_ui/components/number_input/number_input.py",
+        "line": 82,
+        "function": "__init__",
+        "calls": 17,
+        "primitive": 17,
+        "self_ms": 0.348,
+        "cumulative_ms": 126.604
+      },
+      {
+        "source": "hero_side_ui/components/input/input.py",
+        "line": 50,
+        "function": "__init__",
+        "calls": 18,
+        "primitive": 18,
+        "self_ms": 1.17,
+        "cumulative_ms": 108.948
+      },
+      {
+        "source": "hero_side_ui/components/dropdown/dropdown.py",
+        "line": 65,
+        "function": "__init__",
+        "calls": 2,
+        "primitive": 2,
+        "self_ms": 0.473,
+        "cumulative_ms": 84.634
+      },
+      {
+        "source": "hero_side_ui/components/input/input.py",
+        "line": 160,
+        "function": "_setup_ui",
+        "calls": 18,
+        "primitive": 18,
+        "self_ms": 5.638,
+        "cumulative_ms": 72.139
+      },
+      {
+        "source": "~",
+        "line": 0,
+        "function": "<method 'addWidget' of 'PySide6.QtWidgets.QBoxLayout' objects>",
+        "calls": 450,
+        "primitive": 450,
+        "self_ms": 49.923,
+        "cumulative_ms": 61.423
+      },
+      {
+        "source": "hero_side_ui/components/dropdown/dropdown.py",
+        "line": 337,
+        "function": "set_items",
+        "calls": 2,
+        "primitive": 2,
+        "self_ms": 0.082,
+        "cumulative_ms": 57.768
+      },
+      {
+        "source": "hero_side_ui/components/text/text.py",
+        "line": 38,
+        "function": "__init__",
+        "calls": 164,
+        "primitive": 164,
+        "self_ms": 13.547,
+        "cumulative_ms": 46.877
+      },
+      {
+        "source": "hero_side_ui/components/number_input/number_input.py",
+        "line": 420,
+        "function": "_apply_styles",
+        "calls": 51,
+        "primitive": 51,
+        "self_ms": 0.312,
+        "cumulative_ms": 44.131
+      },
+      {
+        "source": "hero_side_ui/components/color_picker/_editor.py",
+        "line": 328,
+        "function": "_make_copy_button",
+        "calls": 18,
+        "primitive": 18,
+        "self_ms": 0.055,
+        "cumulative_ms": 38.192
+      },
+      {
+        "source": "hero_side_ui/components/color_picker/_copy_button.py",
+        "line": 19,
+        "function": "__init__",
+        "calls": 18,
+        "primitive": 18,
+        "self_ms": 0.739,
+        "cumulative_ms": 38.137
+      },
+      {
+        "source": "hero_side_ui/_shared/fields/styling_mixin.py",
+        "line": 35,
+        "function": "_apply_styles",
+        "calls": 53,
+        "primitive": 53,
+        "self_ms": 3.262,
+        "cumulative_ms": 37.658
+      },
+      {
+        "source": "hero_side_ui/components/button/button.py",
+        "line": 37,
+        "function": "__init__",
+        "calls": 23,
+        "primitive": 23,
+        "self_ms": 2.736,
+        "cumulative_ms": 37.302
+      },
+      {
+        "source": "hero_side_ui/components/window/window.py",
+        "line": 270,
+        "function": "set_content",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.009,
+        "cumulative_ms": 34.282
+      },
+      {
+        "source": "~",
+        "line": 0,
+        "function": "<method 'setParent' of 'PySide6.QtWidgets.QWidget' objects>",
+        "calls": 2,
+        "primitive": 2,
+        "self_ms": 22.18,
+        "cumulative_ms": 33.613
+      },
+      {
+        "source": "hero_side_ui/components/listbox/listbox.py",
+        "line": 250,
+        "function": "add_item",
+        "calls": 12,
+        "primitive": 12,
+        "self_ms": 0.13,
+        "cumulative_ms": 33.245
+      },
+      {
+        "source": "hero_side_ui/components/listbox/listbox.py",
+        "line": 575,
+        "function": "_propagate_style",
+        "calls": 16,
+        "primitive": 16,
+        "self_ms": 0.146,
+        "cumulative_ms": 32.758
+      },
+      {
+        "source": "hero_side_ui/core/theme_provider.py",
+        "line": 136,
+        "function": "register",
+        "calls": 221,
+        "primitive": 212,
+        "self_ms": 0.42,
+        "cumulative_ms": 30.279
+      },
+      {
+        "source": "~",
+        "line": 0,
+        "function": "<method 'type' of 'PySide6.QtCore.QEvent' objects>",
+        "calls": 36339,
+        "primitive": 36339,
+        "self_ms": 11.79,
+        "cumulative_ms": 29.776
+      },
+      {
+        "source": "hero_side_ui/core/_registry.py",
+        "line": 61,
+        "function": "broadcast_to",
+        "calls": 221,
+        "primitive": 212,
+        "self_ms": 0.105,
+        "cumulative_ms": 29.241
+      },
+      {
+        "source": "hero_side_ui/core/theme_provider.py",
+        "line": 150,
+        "function": "<lambda>",
+        "calls": 221,
+        "primitive": 212,
+        "self_ms": 0.155,
+        "cumulative_ms": 29.14
+      },
+      {
+        "source": "hero_side_ui/core/theme_provider.py",
+        "line": 309,
+        "function": "_push_theme_to_widget",
+        "calls": 221,
+        "primitive": 212,
+        "self_ms": 0.239,
+        "cumulative_ms": 28.991
+      },
+      {
+        "source": "hero_side_ui/components/listbox/_empty.py",
+        "line": 25,
+        "function": "_rebuild_empty_widget",
+        "calls": 20,
+        "primitive": 20,
+        "self_ms": 0.45,
+        "cumulative_ms": 26.773
+      },
+      {
+        "source": "~",
+        "line": 0,
+        "function": "<method 'setVisible' of 'PySide6.QtWidgets.QWidget' objects>",
+        "calls": 484,
+        "primitive": 484,
+        "self_ms": 17.629,
+        "cumulative_ms": 24.678
+      },
+      {
+        "source": "hero_side_ui/components/listbox/_empty.py",
+        "line": 67,
+        "function": "_build_empty_widget",
+        "calls": 20,
+        "primitive": 20,
+        "self_ms": 4.238,
+        "cumulative_ms": 23.596
+      }
+    ]
+  },
+  "profile_Table": {
+    "unprofiled_ms": { "n": 4, "p50": 399.227, "p95": 408.745, "max": 408.745 },
+    "profile": [
+      {
+        "source": "benchmarks/fixtures.py",
+        "line": 435,
+        "function": "make_fixture",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.02,
+        "cumulative_ms": 504.71
+      },
+      {
+        "source": "benchmarks/fixtures.py",
+        "line": 142,
+        "function": "_embedded",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.013,
+        "cumulative_ms": 504.69
+      },
+      {
+        "source": "benchmarks/fixtures.py",
+        "line": 46,
+        "function": "_table",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.035,
+        "cumulative_ms": 504.673
+      },
+      {
+        "source": "hero_side_ui/components/table/table.py",
+        "line": 407,
+        "function": "_rebuild",
+        "calls": 2,
+        "primitive": 2,
+        "self_ms": 0.014,
+        "cumulative_ms": 499.014
+      },
+      {
+        "source": "hero_side_ui/components/table/table.py",
+        "line": 416,
+        "function": "_rebuild_inner",
+        "calls": 2,
+        "primitive": 2,
+        "self_ms": 0.141,
+        "cumulative_ms": 498.852
+      },
+      {
+        "source": "hero_side_ui/components/table/_data.py",
+        "line": 54,
+        "function": "set_rows",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.061,
+        "cumulative_ms": 486.725
+      },
+      {
+        "source": "hero_side_ui/components/table/_engine.py",
+        "line": 153,
+        "function": "render",
+        "calls": 2,
+        "primitive": 2,
+        "self_ms": 0.23,
+        "cumulative_ms": 471.774
+      },
+      {
+        "source": "hero_side_ui/components/table/_engine.py",
+        "line": 189,
+        "function": "_fill_slot",
+        "calls": 48,
+        "primitive": 48,
+        "self_ms": 2.005,
+        "cumulative_ms": 376.26
+      },
+      {
+        "source": "hero_side_ui/components/table/_cell.py",
+        "line": 176,
+        "function": "update_content",
+        "calls": 288,
+        "primitive": 288,
+        "self_ms": 0.354,
+        "cumulative_ms": 225.656
+      },
+      {
+        "source": "hero_side_ui/components/table/_cell.py",
+        "line": 160,
+        "function": "set_content",
+        "calls": 576,
+        "primitive": 576,
+        "self_ms": 1.681,
+        "cumulative_ms": 225.269
+      },
+      {
+        "source": "hero_side_ui/components/table/_cell.py",
+        "line": 240,
+        "function": "apply_style",
+        "calls": 576,
+        "primitive": 576,
+        "self_ms": 4.324,
+        "cumulative_ms": 147.549
+      },
+      {
+        "source": "hero_side_ui/components/text/text.py",
+        "line": 38,
+        "function": "__init__",
+        "calls": 301,
+        "primitive": 301,
+        "self_ms": 21.05,
+        "cumulative_ms": 140.84
+      },
+      {
+        "source": "hero_side_ui/components/table/_cell.py",
+        "line": 368,
+        "function": "_refresh_content_style",
+        "calls": 576,
+        "primitive": 576,
+        "self_ms": 4.237,
+        "cumulative_ms": 108.499
+      },
+      {
+        "source": "hero_side_ui/components/text/text.py",
+        "line": 173,
+        "function": "_apply_color",
+        "calls": 1204,
+        "primitive": 1204,
+        "self_ms": 10.73,
+        "cumulative_ms": 99.893
+      },
+      {
+        "source": "hero_side_ui/components/table/_cell.py",
+        "line": 378,
+        "function": "_refresh_text_color",
+        "calls": 576,
+        "primitive": 576,
+        "self_ms": 1.29,
+        "cumulative_ms": 77.508
+      },
+      {
+        "source": "hero_side_ui/components/text/text.py",
+        "line": 296,
+        "function": "set_color",
+        "calls": 602,
+        "primitive": 602,
+        "self_ms": 1.722,
+        "cumulative_ms": 75.971
+      },
+      {
+        "source": "~",
+        "line": 0,
+        "function": "<method 'sizeHint' of 'PySide6.QtWidgets.QLabel' objects>",
+        "calls": 288,
+        "primitive": 288,
+        "self_ms": 57.591,
+        "cumulative_ms": 67.532
+      },
+      {
+        "source": "hero_side_ui/components/text/text.py",
+        "line": 319,
+        "function": "_apply_selectable",
+        "calls": 301,
+        "primitive": 301,
+        "self_ms": 0.653,
+        "cumulative_ms": 67.233
+      },
+      {
+        "source": "~",
+        "line": 0,
+        "function": "<method 'setTextInteractionFlags' of 'PySide6.QtWidgets.QLabel' objects>",
+        "calls": 301,
+        "primitive": 301,
+        "self_ms": 56.858,
+        "cumulative_ms": 65.923
+      },
+      {
+        "source": "hero_side_ui/components/table/_engine.py",
+        "line": 145,
+        "function": "_ensure_slot_count",
+        "calls": 2,
+        "primitive": 2,
+        "self_ms": 0.263,
+        "cumulative_ms": 55.142
+      },
+      {
+        "source": "hero_side_ui/components/table/_engine.py",
+        "line": 104,
+        "function": "_create_slot",
+        "calls": 48,
+        "primitive": 48,
+        "self_ms": 0.842,
+        "cumulative_ms": 54.868
+      },
+      {
+        "source": "hero_side_ui/components/table/_cell.py",
+        "line": 100,
+        "function": "__init__",
+        "calls": 288,
+        "primitive": 288,
+        "self_ms": 23.676,
+        "cumulative_ms": 52.978
+      },
+      {
+        "source": "~",
+        "line": 0,
+        "function": "<method 'setVisible' of 'PySide6.QtWidgets.QWidget' objects>",
+        "calls": 340,
+        "primitive": 340,
+        "self_ms": 34.824,
+        "cumulative_ms": 44.846
+      },
+      {
+        "source": "~",
+        "line": 0,
+        "function": "<method 'setStyleSheet' of 'PySide6.QtWidgets.QWidget' objects>",
+        "calls": 893,
+        "primitive": 893,
+        "self_ms": 37.223,
+        "cumulative_ms": 44.517
+      },
+      {
+        "source": "~",
+        "line": 0,
+        "function": "<method 'setParent' of 'PySide6.QtWidgets.QWidget' objects>",
+        "calls": 288,
+        "primitive": 288,
+        "self_ms": 34.252,
+        "cumulative_ms": 43.254
+      },
+      {
+        "source": "hero_side_ui/components/text/text.py",
+        "line": 141,
+        "function": "_apply_font",
+        "calls": 889,
+        "primitive": 889,
+        "self_ms": 3.473,
+        "cumulative_ms": 41.264
+      },
+      {
+        "source": "~",
+        "line": 0,
+        "function": "<method 'type' of 'PySide6.QtCore.QEvent' objects>",
+        "calls": 50898,
+        "primitive": 50898,
+        "self_ms": 16.84,
+        "cumulative_ms": 41.235
+      },
+      {
+        "source": "hero_side_ui/components/table/_engine.py",
+        "line": 229,
+        "function": "_show_slot",
+        "calls": 48,
+        "primitive": 48,
+        "self_ms": 0.282,
+        "cumulative_ms": 39.977
+      }
+    ]
+  },
+  "profile_DateRangePicker": {
+    "unprofiled_ms": { "n": 4, "p50": 68.607, "p95": 191.481, "max": 191.481 },
+    "profile": [
+      {
+        "source": "benchmarks/fixtures.py",
+        "line": 435,
+        "function": "make_fixture",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.027,
+        "cumulative_ms": 89.726
+      },
+      {
+        "source": "hero_side_ui/components/date_picker/date_range_picker.py",
+        "line": 35,
+        "function": "__init__",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.14,
+        "cumulative_ms": 89.695
+      },
+      {
+        "source": "hero_side_ui/components/calendar/calendar.py",
+        "line": 45,
+        "function": "__init__",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.09,
+        "cumulative_ms": 51.165
+      },
+      {
+        "source": "~",
+        "line": 0,
+        "function": "<method 'setStyleSheet' of 'PySide6.QtWidgets.QWidget' objects>",
+        "calls": 83,
+        "primitive": 83,
+        "self_ms": 21.174,
+        "cumulative_ms": 25.675
+      },
+      {
+        "source": "hero_side_ui/components/calendar/calendar.py",
+        "line": 174,
+        "function": "_build_ui",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.196,
+        "cumulative_ms": 25.057
+      },
+      {
+        "source": "hero_side_ui/components/date_picker/_range_field.py",
+        "line": 28,
+        "function": "__init__",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.025,
+        "cumulative_ms": 19.065
+      },
+      {
+        "source": "hero_side_ui/core/theme_provider.py",
+        "line": 136,
+        "function": "register",
+        "calls": 8,
+        "primitive": 8,
+        "self_ms": 0.021,
+        "cumulative_ms": 15.535
+      },
+      {
+        "source": "hero_side_ui/core/_registry.py",
+        "line": 61,
+        "function": "broadcast_to",
+        "calls": 8,
+        "primitive": 8,
+        "self_ms": 0.005,
+        "cumulative_ms": 15.482
+      },
+      {
+        "source": "hero_side_ui/core/theme_provider.py",
+        "line": 150,
+        "function": "<lambda>",
+        "calls": 8,
+        "primitive": 8,
+        "self_ms": 0.007,
+        "cumulative_ms": 15.476
+      },
+      {
+        "source": "hero_side_ui/core/theme_provider.py",
+        "line": 309,
+        "function": "_push_theme_to_widget",
+        "calls": 8,
+        "primitive": 8,
+        "self_ms": 0.011,
+        "cumulative_ms": 15.469
+      },
+      {
+        "source": "hero_side_ui/components/calendar/calendar.py",
+        "line": 475,
+        "function": "_apply_styles",
+        "calls": 2,
+        "primitive": 2,
+        "self_ms": 0.019,
+        "cumulative_ms": 14.481
+      },
+      {
+        "source": "hero_side_ui/components/calendar/calendar.py",
+        "line": 682,
+        "function": "_apply_provider_theme",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.004,
+        "cumulative_ms": 13.864
+      },
+      {
+        "source": "hero_side_ui/components/calendar/calendar.py",
+        "line": 694,
+        "function": "_propagate_theme",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.016,
+        "cumulative_ms": 13.86
+      },
+      {
+        "source": "hero_side_ui/components/popover/popover.py",
+        "line": 266,
+        "function": "set_content",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.023,
+        "cumulative_ms": 13.826
+      },
+      {
+        "source": "hero_side_ui/components/calendar/_month.py",
+        "line": 21,
+        "function": "__init__",
+        "calls": 2,
+        "primitive": 2,
+        "self_ms": 0.132,
+        "cumulative_ms": 13.605
+      },
+      {
+        "source": "hero_side_ui/components/calendar/_month.py",
+        "line": 48,
+        "function": "_build_ui",
+        "calls": 2,
+        "primitive": 2,
+        "self_ms": 0.338,
+        "cumulative_ms": 13.415
+      },
+      {
+        "source": "hero_side_ui/components/calendar/_cell.py",
+        "line": 22,
+        "function": "__init__",
+        "calls": 84,
+        "primitive": 84,
+        "self_ms": 6.691,
+        "cumulative_ms": 12.317
+      },
+      {
+        "source": "hero_side_ui/components/calendar/calendar.py",
+        "line": 468,
+        "function": "_render_all",
+        "calls": 2,
+        "primitive": 2,
+        "self_ms": 0.018,
+        "cumulative_ms": 11.258
+      },
+      {
+        "source": "~",
+        "line": 0,
+        "function": "<method 'type' of 'PySide6.QtCore.QEvent' objects>",
+        "calls": 11169,
+        "primitive": 11169,
+        "self_ms": 3.568,
+        "cumulative_ms": 10.878
+      },
+      {
+        "source": "hero_side_ui/components/text/text.py",
+        "line": 38,
+        "function": "__init__",
+        "calls": 37,
+        "primitive": 37,
+        "self_ms": 3.128,
+        "cumulative_ms": 9.504
+      },
+      {
+        "source": "hero_side_ui/components/date_picker/_range_field.py",
+        "line": 71,
+        "function": "_rebuild_segments",
+        "calls": 2,
+        "primitive": 2,
+        "self_ms": 0.024,
+        "cumulative_ms": 9.443
+      },
+      {
+        "source": "hero_side_ui/components/date_input/date_input.py",
+        "line": 41,
+        "function": "__init__",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.14,
+        "cumulative_ms": 9.409
+      },
+      {
+        "source": "hero_side_ui/components/calendar/calendar.py",
+        "line": 450,
+        "function": "_render_months",
+        "calls": 2,
+        "primitive": 2,
+        "self_ms": 0.014,
+        "cumulative_ms": 8.186
+      },
+      {
+        "source": "hero_side_ui/components/calendar/_month.py",
+        "line": 72,
+        "function": "render_month",
+        "calls": 4,
+        "primitive": 4,
+        "self_ms": 0.014,
+        "cumulative_ms": 8.082
+      },
+      {
+        "source": "hero_side_ui/components/calendar/_month.py",
+        "line": 81,
+        "function": "_refresh_cells",
+        "calls": 4,
+        "primitive": 4,
+        "self_ms": 0.272,
+        "cumulative_ms": 8.068
+      },
+      {
+        "source": "~",
+        "line": 0,
+        "function": "<method 'addWidget' of 'PySide6.QtWidgets.QBoxLayout' objects>",
+        "calls": 55,
+        "primitive": 55,
+        "self_ms": 6.34,
+        "cumulative_ms": 7.861
+      },
+      {
+        "source": "~/AppData/Roaming/uv/python/cpython-3.11-windows-x86_64-none/Lib/enum.py",
+        "line": 688,
+        "function": "__call__",
+        "calls": 11254,
+        "primitive": 11254,
+        "self_ms": 3.122,
+        "cumulative_ms": 7.374
+      },
+      {
+        "source": "hero_side_ui/components/date_input/_styling.py",
+        "line": 27,
+        "function": "_apply_styles",
+        "calls": 4,
+        "primitive": 4,
+        "self_ms": 0.182,
+        "cumulative_ms": 7.199
+      }
+    ]
+  },
+  "profile_VideoPlayer": {
+    "unprofiled_ms": { "n": 4, "p50": 139.067, "p95": 139.669, "max": 139.669 },
+    "profile": [
+      {
+        "source": "benchmarks/fixtures.py",
+        "line": 435,
+        "function": "make_fixture",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.03,
+        "cumulative_ms": 172.69
+      },
+      {
+        "source": "hero_side_ui/components/media_player/video_player.py",
+        "line": 96,
+        "function": "__init__",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.258,
+        "cumulative_ms": 172.656
+      },
+      {
+        "source": "hero_side_ui/components/media_player/_video_controls.py",
+        "line": 50,
+        "function": "__init__",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.029,
+        "cumulative_ms": 116.815
+      },
+      {
+        "source": "hero_side_ui/components/media_player/_controls.py",
+        "line": 22,
+        "function": "__init__",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.177,
+        "cumulative_ms": 108.247
+      },
+      {
+        "source": "hero_side_ui/components/media_player/_video_controls.py",
+        "line": 104,
+        "function": "_assemble",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.214,
+        "cumulative_ms": 55.714
+      },
+      {
+        "source": "hero_side_ui/components/media_player/video_player.py",
+        "line": 584,
+        "function": "set_settings_content",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.006,
+        "cumulative_ms": 43.187
+      },
+      {
+        "source": "hero_side_ui/components/media_player/_video_controls.py",
+        "line": 296,
+        "function": "set_settings_content",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.017,
+        "cumulative_ms": 43.16
+      },
+      {
+        "source": "hero_side_ui/components/dropdown/dropdown.py",
+        "line": 65,
+        "function": "__init__",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.175,
+        "cumulative_ms": 41.819
+      },
+      {
+        "source": "hero_side_ui/components/media_player/_video_options.py",
+        "line": 111,
+        "function": "__init__",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.021,
+        "cumulative_ms": 41.61
+      },
+      {
+        "source": "hero_side_ui/components/select/select.py",
+        "line": 40,
+        "function": "__init__",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.189,
+        "cumulative_ms": 39.555
+      },
+      {
+        "source": "~",
+        "line": 0,
+        "function": "<method 'addWidget' of 'PySide6.QtWidgets.QBoxLayout' objects>",
+        "calls": 184,
+        "primitive": 184,
+        "self_ms": 28.524,
+        "cumulative_ms": 36.932
+      },
+      {
+        "source": "hero_side_ui/components/dropdown/dropdown.py",
+        "line": 337,
+        "function": "set_items",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.035,
+        "cumulative_ms": 29.083
+      },
+      {
+        "source": "hero_side_ui/components/text/text.py",
+        "line": 38,
+        "function": "__init__",
+        "calls": 87,
+        "primitive": 87,
+        "self_ms": 7.106,
+        "cumulative_ms": 24.014
+      },
+      {
+        "source": "hero_side_ui/components/listbox/listbox.py",
+        "line": 575,
+        "function": "_propagate_style",
+        "calls": 13,
+        "primitive": 13,
+        "self_ms": 0.088,
+        "cumulative_ms": 23.681
+      },
+      {
+        "source": "hero_side_ui/components/listbox/listbox.py",
+        "line": 250,
+        "function": "add_item",
+        "calls": 9,
+        "primitive": 9,
+        "self_ms": 0.06,
+        "cumulative_ms": 23.54
+      },
+      {
+        "source": "hero_side_ui/components/listbox/_empty.py",
+        "line": 25,
+        "function": "_rebuild_empty_widget",
+        "calls": 17,
+        "primitive": 17,
+        "self_ms": 0.487,
+        "cumulative_ms": 22.223
+      },
+      {
+        "source": "hero_side_ui/components/media_player/_video_options.py",
+        "line": 34,
+        "function": "__init__",
+        "calls": 6,
+        "primitive": 6,
+        "self_ms": 0.241,
+        "cumulative_ms": 19.32
+      },
+      {
+        "source": "hero_side_ui/components/listbox/_empty.py",
+        "line": 67,
+        "function": "_build_empty_widget",
+        "calls": 17,
+        "primitive": 17,
+        "self_ms": 3.309,
+        "cumulative_ms": 19.215
+      },
+      {
+        "source": "hero_side_ui/components/media_player/_video_controls.py",
+        "line": 191,
+        "function": "_make_video_actions",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.033,
+        "cumulative_ms": 18.397
+      },
+      {
+        "source": "~",
+        "line": 0,
+        "function": "<method 'type' of 'PySide6.QtCore.QEvent' objects>",
+        "calls": 18728,
+        "primitive": 18728,
+        "self_ms": 5.979,
+        "cumulative_ms": 15.115
+      },
+      {
+        "source": "hero_side_ui/components/media_player/_audio_slots.py",
+        "line": 153,
+        "function": "__init__",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.159,
+        "cumulative_ms": 15.039
+      },
+      {
+        "source": "hero_side_ui/components/listbox/item.py",
+        "line": 72,
+        "function": "__init__",
+        "calls": 9,
+        "primitive": 9,
+        "self_ms": 3.781,
+        "cumulative_ms": 13.718
+      },
+      {
+        "source": "hero_side_ui/components/listbox/listbox.py",
+        "line": 45,
+        "function": "__init__",
+        "calls": 2,
+        "primitive": 2,
+        "self_ms": 0.528,
+        "cumulative_ms": 12.967
+      },
+      {
+        "source": "hero_side_ui/components/button/button.py",
+        "line": 37,
+        "function": "__init__",
+        "calls": 10,
+        "primitive": 10,
+        "self_ms": 1.274,
+        "cumulative_ms": 12.059
+      },
+      {
+        "source": "hero_side_ui/core/theme_provider.py",
+        "line": 136,
+        "function": "register",
+        "calls": 129,
+        "primitive": 121,
+        "self_ms": 0.226,
+        "cumulative_ms": 11.979
+      },
+      {
+        "source": "~",
+        "line": 0,
+        "function": "<method 'setVisible' of 'PySide6.QtWidgets.QWidget' objects>",
+        "calls": 133,
+        "primitive": 133,
+        "self_ms": 6.63,
+        "cumulative_ms": 11.749
+      },
+      {
+        "source": "hero_side_ui/components/select/select.py",
+        "line": 350,
+        "function": "set_items",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.025,
+        "cumulative_ms": 11.6
+      },
+      {
+        "source": "hero_side_ui/core/_registry.py",
+        "line": 61,
+        "function": "broadcast_to",
+        "calls": 129,
+        "primitive": 121,
+        "self_ms": 0.06,
+        "cumulative_ms": 11.418
+      }
+    ]
+  },
+  "profile_MenuBar": {
+    "unprofiled_ms": { "n": 4, "p50": 82.486, "p95": 83.423, "max": 83.423 },
+    "profile": [
+      {
+        "source": "benchmarks/fixtures.py",
+        "line": 435,
+        "function": "make_fixture",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.003,
+        "cumulative_ms": 104.728
+      },
+      {
+        "source": "benchmarks/fixtures.py",
+        "line": 142,
+        "function": "_embedded",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.027,
+        "cumulative_ms": 104.725
+      },
+      {
+        "source": "hero_side_ui/components/menu_bar/menu_bar.py",
+        "line": 39,
+        "function": "__init__",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.105,
+        "cumulative_ms": 104.678
+      },
+      {
+        "source": "hero_side_ui/components/menu_bar/menu_bar.py",
+        "line": 114,
+        "function": "set_groups",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.068,
+        "cumulative_ms": 102.859
+      },
+      {
+        "source": "hero_side_ui/components/context_menu/context_menu.py",
+        "line": 391,
+        "function": "set_items",
+        "calls": 7,
+        "primitive": 7,
+        "self_ms": 0.088,
+        "cumulative_ms": 99.052
+      },
+      {
+        "source": "hero_side_ui/components/context_menu/_data.py",
+        "line": 65,
+        "function": "prepare_entries",
+        "calls": 9,
+        "primitive": 9,
+        "self_ms": 0.081,
+        "cumulative_ms": 75.023
+      },
+      {
+        "source": "hero_side_ui/components/context_menu/_data.py",
+        "line": 194,
+        "function": "materialize",
+        "calls": 33,
+        "primitive": 7,
+        "self_ms": 0.221,
+        "cumulative_ms": 74.391
+      },
+      {
+        "source": "hero_side_ui/components/context_menu/item.py",
+        "line": 92,
+        "function": "__init__",
+        "calls": 26,
+        "primitive": 26,
+        "self_ms": 5.984,
+        "cumulative_ms": 73.288
+      },
+      {
+        "source": "hero_side_ui/components/context_menu/item.py",
+        "line": 384,
+        "function": "_replace",
+        "calls": 130,
+        "primitive": 130,
+        "self_ms": 0.569,
+        "cumulative_ms": 38.619
+      },
+      {
+        "source": "hero_side_ui/components/context_menu/item.py",
+        "line": 308,
+        "function": "set_content",
+        "calls": 26,
+        "primitive": 26,
+        "self_ms": 0.075,
+        "cumulative_ms": 28.15
+      },
+      {
+        "source": "hero_side_ui/components/context_menu/item.py",
+        "line": 563,
+        "function": "apply_style",
+        "calls": 52,
+        "primitive": 52,
+        "self_ms": 0.976,
+        "cumulative_ms": 24.856
+      },
+      {
+        "source": "hero_side_ui/components/context_menu/item.py",
+        "line": 686,
+        "function": "_refresh_colors",
+        "calls": 182,
+        "primitive": 182,
+        "self_ms": 1.168,
+        "cumulative_ms": 18.049
+      },
+      {
+        "source": "hero_side_ui/components/context_menu/item.py",
+        "line": 420,
+        "function": "_rebuild_layout",
+        "calls": 208,
+        "primitive": 208,
+        "self_ms": 1.559,
+        "cumulative_ms": 15.955
+      },
+      {
+        "source": "hero_side_ui/components/context_menu/context_menu.py",
+        "line": 616,
+        "function": "_refresh",
+        "calls": 13,
+        "primitive": 13,
+        "self_ms": 0.147,
+        "cumulative_ms": 15.192
+      },
+      {
+        "source": "hero_side_ui/components/text/text.py",
+        "line": 173,
+        "function": "_apply_color",
+        "calls": 208,
+        "primitive": 208,
+        "self_ms": 1.445,
+        "cumulative_ms": 14.431
+      },
+      {
+        "source": "hero_side_ui/components/icon/icon.py",
+        "line": 56,
+        "function": "__init__",
+        "calls": 26,
+        "primitive": 26,
+        "self_ms": 0.286,
+        "cumulative_ms": 12.471
+      },
+      {
+        "source": "hero_side_ui/components/context_menu/item.py",
+        "line": 320,
+        "function": "create",
+        "calls": 26,
+        "primitive": 26,
+        "self_ms": 1.324,
+        "cumulative_ms": 11.526
+      },
+      {
+        "source": "~",
+        "line": 0,
+        "function": "<method 'setParent' of 'PySide6.QtWidgets.QWidget' objects>",
+        "calls": 53,
+        "primitive": 53,
+        "self_ms": 7.505,
+        "cumulative_ms": 10.291
+      },
+      {
+        "source": "hero_side_ui/components/icon/icon.py",
+        "line": 280,
+        "function": "_apply_provider_theme",
+        "calls": 78,
+        "primitive": 78,
+        "self_ms": 0.644,
+        "cumulative_ms": 10.241
+      },
+      {
+        "source": "hero_side_ui/components/text/text.py",
+        "line": 296,
+        "function": "set_color",
+        "calls": 130,
+        "primitive": 130,
+        "self_ms": 0.34,
+        "cumulative_ms": 9.154
+      },
+      {
+        "source": "hero_side_ui/components/context_menu/context_menu.py",
+        "line": 434,
+        "function": "_adopt",
+        "calls": 7,
+        "primitive": 7,
+        "self_ms": 0.296,
+        "cumulative_ms": 8.874
+      },
+      {
+        "source": "~",
+        "line": 0,
+        "function": "<method 'setStyleSheet' of 'PySide6.QtWidgets.QWidget' objects>",
+        "calls": 110,
+        "primitive": 110,
+        "self_ms": 7.365,
+        "cumulative_ms": 8.487
+      },
+      {
+        "source": ".venv/Lib/site-packages/pyside_iconify/widgets/icon_widget.py",
+        "line": 846,
+        "function": "_replace_options",
+        "calls": 234,
+        "primitive": 234,
+        "self_ms": 1.288,
+        "cumulative_ms": 7.728
+      },
+      {
+        "source": "hero_side_ui/components/menu_bar/menu_bar.py",
+        "line": 348,
+        "function": "_update_overflow",
+        "calls": 2,
+        "primitive": 2,
+        "self_ms": 0.021,
+        "cumulative_ms": 7.57
+      },
+      {
+        "source": "hero_side_ui/components/context_menu/item.py",
+        "line": 461,
+        "function": "_sync_canvas",
+        "calls": 208,
+        "primitive": 208,
+        "self_ms": 0.958,
+        "cumulative_ms": 7.107
+      },
+      {
+        "source": "hero_side_ui/components/icon/icon.py",
+        "line": 237,
+        "function": "set_color",
+        "calls": 182,
+        "primitive": 182,
+        "self_ms": 0.116,
+        "cumulative_ms": 6.642
+      },
+      {
+        "source": "hero_side_ui/components/icon/icon.py",
+        "line": 229,
+        "function": "setColor",
+        "calls": 182,
+        "primitive": 182,
+        "self_ms": 0.225,
+        "cumulative_ms": 6.526
+      },
+      {
+        "source": ".venv/Lib/site-packages/pyside_iconify/widgets/icon_widget.py",
+        "line": 279,
+        "function": "setColor",
+        "calls": 182,
+        "primitive": 182,
+        "self_ms": 0.174,
+        "cumulative_ms": 6.214
+      }
+    ]
+  },
+  "profile_Markdown": {
+    "unprofiled_ms": { "n": 4, "p50": 18.335, "p95": 83.841, "max": 83.841 },
+    "profile": [
+      {
+        "source": "benchmarks/fixtures.py",
+        "line": 435,
+        "function": "make_fixture",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.022,
+        "cumulative_ms": 26.22
+      },
+      {
+        "source": "hero_side_ui/components/markdown/markdown.py",
+        "line": 62,
+        "function": "__init__",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.058,
+        "cumulative_ms": 26.195
+      },
+      {
+        "source": "hero_side_ui/components/markdown/markdown.py",
+        "line": 112,
+        "function": "_rebuild",
+        "calls": 2,
+        "primitive": 2,
+        "self_ms": 0.055,
+        "cumulative_ms": 26.096
+      },
+      {
+        "source": "hero_side_ui/components/markdown/_renderer.py",
+        "line": 176,
+        "function": "render",
+        "calls": 2,
+        "primitive": 2,
+        "self_ms": 0.065,
+        "cumulative_ms": 18.044
+      },
+      {
+        "source": "hero_side_ui/components/markdown/_renderer.py",
+        "line": 196,
+        "function": "render_node",
+        "calls": 32,
+        "primitive": 32,
+        "self_ms": 0.074,
+        "cumulative_ms": 17.692
+      },
+      {
+        "source": "hero_side_ui/components/markdown/_renderer.py",
+        "line": 150,
+        "function": "_rich_label",
+        "calls": 32,
+        "primitive": 32,
+        "self_ms": 0.199,
+        "cumulative_ms": 15.566
+      },
+      {
+        "source": "hero_side_ui/core/theme_provider.py",
+        "line": 136,
+        "function": "register",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.003,
+        "cumulative_ms": 13.103
+      },
+      {
+        "source": "hero_side_ui/core/_registry.py",
+        "line": 61,
+        "function": "broadcast_to",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.001,
+        "cumulative_ms": 13.096
+      },
+      {
+        "source": "hero_side_ui/core/theme_provider.py",
+        "line": 150,
+        "function": "<lambda>",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.001,
+        "cumulative_ms": 13.095
+      },
+      {
+        "source": "hero_side_ui/core/theme_provider.py",
+        "line": 309,
+        "function": "_push_theme_to_widget",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.002,
+        "cumulative_ms": 13.094
+      },
+      {
+        "source": "hero_side_ui/components/markdown/markdown.py",
+        "line": 205,
+        "function": "_apply_provider_theme",
+        "calls": 1,
+        "primitive": 1,
+        "self_ms": 0.004,
+        "cumulative_ms": 13.091
+      },
+      {
+        "source": "hero_side_ui/components/markdown/_renderer.py",
+        "line": 244,
+        "function": "_render_paragraph",
+        "calls": 16,
+        "primitive": 16,
+        "self_ms": 0.058,
+        "cumulative_ms": 9.752
+      },
+      {
+        "source": "hero_side_ui/components/text/text.py",
+        "line": 38,
+        "function": "__init__",
+        "calls": 32,
+        "primitive": 32,
+        "self_ms": 2.74,
+        "cumulative_ms": 8.132
+      },
+      {
+        "source": "hero_side_ui/components/markdown/_renderer.py",
+        "line": 234,
+        "function": "_render_heading",
+        "calls": 16,
+        "primitive": 16,
+        "self_ms": 0.083,
+        "cumulative_ms": 7.77
+      },
+      {
+        "source": "~",
+        "line": 0,
+        "function": "<method 'setText' of 'PySide6.QtWidgets.QLabel' objects>",
+        "calls": 32,
+        "primitive": 32,
+        "self_ms": 5.614,
+        "cumulative_ms": 6.619
+      },
+      {
+        "source": "hero_side_ui/components/markdown/_parser.py",
+        "line": 35,
+        "function": "parse",
+        "calls": 2,
+        "primitive": 2,
+        "self_ms": 0.011,
+        "cumulative_ms": 4.861
+      },
+      {
+        "source": ".venv/Lib/site-packages/markdown_it/main.py",
+        "line": 252,
+        "function": "parse",
+        "calls": 2,
+        "primitive": 2,
+        "self_ms": 0.008,
+        "cumulative_ms": 4.273
+      },
+      {
+        "source": ".venv/Lib/site-packages/markdown_it/parser_core.py",
+        "line": 43,
+        "function": "process",
+        "calls": 2,
+        "primitive": 2,
+        "self_ms": 0.029,
+        "cumulative_ms": 4.243
+      },
+      {
+        "source": "~",
+        "line": 0,
+        "function": "<method 'show' of 'PySide6.QtWidgets.QWidget' objects>",
+        "calls": 32,
+        "primitive": 32,
+        "self_ms": 2.193,
+        "cumulative_ms": 2.733
+      },
+      {
+        "source": "hero_side_ui/components/text/text.py",
+        "line": 173,
+        "function": "_apply_color",
+        "calls": 32,
+        "primitive": 32,
+        "self_ms": 0.408,
+        "cumulative_ms": 2.4
+      },
+      {
+        "source": ".venv/Lib/site-packages/markdown_it/rules_core/inline.py",
+        "line": 4,
+        "function": "inline",
+        "calls": 2,
+        "primitive": 2,
+        "self_ms": 0.034,
+        "cumulative_ms": 2.263
+      },
+      {
+        "source": ".venv/Lib/site-packages/markdown_it/parser_inline.py",
+        "line": 206,
+        "function": "parse",
+        "calls": 32,
+        "primitive": 32,
+        "self_ms": 0.102,
+        "cumulative_ms": 2.229
+      },
+      {
+        "source": "hero_side_ui/components/text/text.py",
+        "line": 141,
+        "function": "_apply_font",
+        "calls": 32,
+        "primitive": 32,
+        "self_ms": 0.154,
+        "cumulative_ms": 1.906
+      },
+      {
+        "source": ".venv/Lib/site-packages/markdown_it/rules_core/block.py",
+        "line": 5,
+        "function": "block",
+        "calls": 2,
+        "primitive": 2,
+        "self_ms": 0.005,
+        "cumulative_ms": 1.796
+      },
+      {
+        "source": ".venv/Lib/site-packages/markdown_it/parser_block.py",
+        "line": 105,
+        "function": "parse",
+        "calls": 2,
+        "primitive": 2,
+        "self_ms": 0.012,
+        "cumulative_ms": 1.791
+      },
+      {
+        "source": "~",
+        "line": 0,
+        "function": "<method 'type' of 'PySide6.QtCore.QEvent' objects>",
+        "calls": 2313,
+        "primitive": 2313,
+        "self_ms": 0.685,
+        "cumulative_ms": 1.725
+      },
+      {
+        "source": ".venv/Lib/site-packages/markdown_it/parser_block.py",
+        "line": 60,
+        "function": "tokenize",
+        "calls": 2,
+        "primitive": 2,
+        "self_ms": 0.262,
+        "cumulative_ms": 1.62
+      },
+      {
+        "source": ".venv/Lib/site-packages/markdown_it/parser_inline.py",
+        "line": 174,
+        "function": "tokenize",
+        "calls": 32,
+        "primitive": 32,
+        "self_ms": 0.195,
+        "cumulative_ms": 1.512
+      }
+    ]
+  }
+}

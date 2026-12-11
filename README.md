@@ -306,6 +306,8 @@ uv run python -m pytest tests/components/test_breadcrumbs.py -v
 
 测试覆盖构造参数、颜色/变体/尺寸遍历、动态 API、折叠/展开逻辑、信号触发等。视觉效果和动画通过 `examples/` 目录的示例人工验证。
 
+性能压测、验收目标和复跑命令见 [性能审计](docs/performance/performance_audit.md) 与 [HTML 报告](docs/performance/performance_audit.html)。
+
 ---
 
 ## 发布新版本
