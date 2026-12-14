@@ -475,11 +475,24 @@ def test_explicit_invalid_survives_value_change(qtbot):
 
 
 def test_helper_text_setters(qtbot):
+    """无提示时延后创建标签，错误与描述切换时复用同一标签。"""
     di = _make(qtbot, label="x")
+    assert di._helper_label is None
+
     di.set_description("desc")
-    assert di._description == "desc"
+    label = di._helper_label
+    assert label.text() == "desc"
+    assert not label.isHidden()
+
     di.set_error_message("err")
-    assert di._error_message == "err"
+    di.set_is_invalid(True)
+    assert di._helper_label is label
+    assert label.text() == "err"
+
+    di.set_is_invalid(False)
+    assert label.text() == "desc"
+    di.set_description("")
+    assert label.isHidden()
 
 
 def test_content_setters(qtbot):

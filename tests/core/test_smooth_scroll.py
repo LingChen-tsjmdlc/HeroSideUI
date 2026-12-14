@@ -1,10 +1,12 @@
 """SmoothScroll 平滑滚动测试"""
 
 import pytest
-from PySide6.QtCore import QEasingCurve
-from PySide6.QtWidgets import QPlainTextEdit, QScrollArea
+from PySide6.QtCore import QEasingCurve, QEvent
+from PySide6.QtWidgets import QPlainTextEdit, QScrollArea, QScrollBar
 
 from hero_side_ui import SmoothScroll
+from hero_side_ui.core.scroll_style import ScrollStyle
+from hero_side_ui.core.smooth_scroll import _ATTACHED
 
 
 class TestSmoothScrollAttach:
@@ -99,3 +101,30 @@ class TestSmoothScrollOnScrollArea:
         qtbot.addWidget(sa)
         filt = SmoothScroll.attach(sa)
         assert filt is not None
+
+
+def test_disabling_global_scroll_keeps_scrollbar_hover(qapp, qtbot, monkeypatch):
+    """分别验证平滑滚动的卸载和滚动条悬停分派。"""
+    style = ScrollStyle.instance()
+    events = []
+    monkeypatch.setattr(style, "_animate_bar", lambda bar, *, to_hover: events.append(to_hover))
+    SmoothScroll.apply_global()
+    try:
+        area = QScrollArea()
+        qtbot.addWidget(area)
+        qapp.sendEvent(area, QEvent(QEvent.Type.Show))
+        assert area in _ATTACHED
+
+        SmoothScroll.disable_global()
+        other_area = QScrollArea()
+        qtbot.addWidget(other_area)
+        qapp.sendEvent(other_area, QEvent(QEvent.Type.Show))
+        assert other_area not in _ATTACHED
+
+        bar = QScrollBar()
+        qtbot.addWidget(bar)
+        qapp.sendEvent(bar, QEvent(QEvent.Type.Enter))
+        qapp.sendEvent(bar, QEvent(QEvent.Type.Leave))
+        assert events == [True, False]
+    finally:
+        SmoothScroll.apply_global()

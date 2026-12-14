@@ -10,38 +10,14 @@ from PySide6.QtWidgets import QHBoxLayout, QLayout, QSizePolicy, QVBoxLayout, QW
 from shiboken6 import isValid
 
 from ...animation import CheckDrawAnimation, paint_animated_check
-from ...core import StatePalette
+from ...core import StatePalette, ThemeProvider
 from ...themes import LISTBOX_SIZES, RADIUS
 from ..icon import Icon
 from ..kbd import Kbd
 from ..text import Text
+from ..text._elided import _ElidedText
 
 _UNSET = object()
-
-
-class _ElidedText(Text):
-    """保留完整文案，并按可见宽度绘制省略文本。"""
-
-    def minimumSizeHint(self):
-        """允许文案在水平方向压缩。
-
-        Returns:
-            宽度为 0、保留文案高度的最小建议尺寸。
-        """
-        return QSize(0, self.sizeHint().height())
-
-    def paintEvent(self, event):
-        """绘制垂直居中的省略文本。
-
-        Args:
-            event: Qt 绘制事件。
-        """
-        painter = QPainter(self)
-        painter.setPen(self.palette().color(self.foregroundRole()))
-        text = self.fontMetrics().elidedText(
-            self.text(), Qt.TextElideMode.ElideRight, self.contentsRect().width()
-        )
-        painter.drawText(self.contentsRect(), Qt.AlignmentFlag.AlignVCenter, text)
 
 
 def validate_regions(
@@ -108,6 +84,7 @@ class ContextMenuItem(QWidget):
         close_on_select: bool | None = None,
         children=None,
         parent=None,
+        _defer_style: bool = False,
     ):
         """初始化菜单项的内容区域与行为配置。
 
@@ -128,6 +105,7 @@ class ContextMenuItem(QWidget):
             close_on_select: 单项关闭策略；None 表示跟随菜单。
             children: 子菜单项或分组的初始序列。
             parent: Qt 父控件。
+            _defer_style: 内部装配时，由菜单统一下发首次样式。
 
         Raises:
             TypeError: 键或内容区域的数据类型不合法。
@@ -163,13 +141,15 @@ class ContextMenuItem(QWidget):
             ("icon", "start_widget", "content", "end_widget", "shortcut")
         )
         self._values = {}
+        self._building_regions = True
         self._children = []
+        provider = None if _defer_style else ThemeProvider.instance()
         self._variant, self._color, self._size, self._radius, self._theme = (
             "solid",
             "default",
             "md",
             "md",
-            "light",
+            provider.current_theme if provider is not None else "light",
         )
         self._selected = self._highlighted = self._hover = self._pressed = False
         self._hide_selected_icon = False
@@ -191,9 +171,7 @@ class ContextMenuItem(QWidget):
         self._marker.setFixedSize(12, 12)
         self._display_only(self._marker)
         self._marker.hide()
-        self._arrow = Icon("heroicons--chevron-right", size=12, parent=self._marker)
-        self._display_only(self._arrow)
-        self._arrow.hide()
+        self._arrow = None
         self._check_anim = CheckDrawAnimation(
             self,
             on_step=self._on_check_progress,
@@ -212,7 +190,11 @@ class ContextMenuItem(QWidget):
             from ._data import prepare_entries
 
             self._children = prepare_entries(children, container=self)
-        self.apply_style()
+        self._building_regions = False
+        self._applied_style = None
+        if provider is not None:
+            self.apply_style(theme=self._theme)
+            provider.theme_changed.connect(self._apply_standalone_theme)
 
     @staticmethod
     def _check_region_owner(widget, item=None, region=None):
@@ -273,6 +255,7 @@ class ContextMenuItem(QWidget):
             disabled: 是否禁用当前项。
         """
         self._is_disabled = bool(disabled)
+        self._applied_style = None
         self.setEnabled(not self._is_disabled)
         self._refresh_colors()
         self.changed.emit()
@@ -412,6 +395,8 @@ class ContextMenuItem(QWidget):
             self._layout.removeWidget(old)
             old.hide()
             old.deleteLater()
+        if self._building_regions:
+            return
         self._rebuild_layout()
         self._refresh_colors()
         self.updateGeometry()
@@ -460,12 +445,14 @@ class ContextMenuItem(QWidget):
 
     def _sync_canvas(self):
         """更新行内画布尺寸并限制横向偏移。"""
-        self._horizontal_offset = min(self._horizontal_offset, self.horizontal_maximum())
+        overflow = self.horizontal_maximum()
+        self._horizontal_offset = min(self._horizontal_offset, overflow)
         self._viewport.setGeometry(self.rect())
         self._canvas.setGeometry(
-            -self._horizontal_offset, 0, self.width() + self.horizontal_maximum(), self.height()
+            -self._horizontal_offset, 0, self.width() + overflow, self.height()
         )
-        self._layout.activate()
+        if self.isVisible():
+            self._layout.activate()
         self.update()
 
     def control_handles_wheel(self, receiver):
@@ -592,6 +579,26 @@ class ContextMenuItem(QWidget):
             horizontal: 是否在横排根层显示，分隔线沿竖直方向。
             shortcut_labels: 数组快捷键是否用可读文字名渲染。
         """
+        style = (
+            variant,
+            color,
+            size,
+            radius,
+            theme,
+            selected,
+            disabled,
+            hide_selected_icon,
+            disable_animation,
+            overflow,
+            horizontal,
+            shortcut_labels,
+            self._color_override,
+            self._is_disabled,
+        )
+        if self._applied_style == style:
+            return
+        initial = self._applied_style is None and not self._layout.count()
+        self._applied_style = style
         self._overflow = overflow
         self._horizontal = horizontal
         self._variant, self._size, self._radius, self._theme = variant, size, radius, theme
@@ -613,7 +620,6 @@ class ContextMenuItem(QWidget):
         self.setEnabled(not (self._is_disabled or disabled))
         cfg = LISTBOX_SIZES[size]
         self._marker.setFixedSize(cfg["selected_icon_size"], cfg["selected_icon_size"])
-        self._arrow.set_size(cfg["selected_icon_size"])
         extra = cfg["divider_margin_bot"] if self._show_divider else 0
         self._layout.setContentsMargins(
             cfg["item_padding_x"],
@@ -630,21 +636,52 @@ class ContextMenuItem(QWidget):
                     if index == 0
                     else min(cfg["desc_font_size"], cfg["title_font_size"] - 2)
                 )
-                text.set_theme(theme)
         for name, widget in self._regions.items():
-            if name in ("icon", "shortcut") and isinstance(widget, (Icon, Text, Kbd)):
-                widget.set_theme(theme)
+            if name == "shortcut":
                 if isinstance(widget, Kbd):
                     widget.set_size(size)
-                    if name == "shortcut" and labels_changed:
+                    if labels_changed:
                         widget.set_use_label(self._shortcut_labels)
-                elif name == "shortcut":
+                elif isinstance(widget, Text):
                     widget.set_size(cfg["shortcut_font_size"])
-        self._arrow.set_theme(theme)
         self.set_submenu_side(self._submenu_side)
-        self._rebuild_layout()
+        if self._arrow is not None:
+            self._arrow.set_size(cfg["selected_icon_size"])
+        self._sync_region_themes()
+        if initial:
+            self._rebuild_layout()
+        else:
+            self._marker.setVisible(self._marker_visible())
+            self._sync_canvas()
         self._refresh_colors()
         self.updateGeometry()
+
+    def _apply_standalone_theme(self, theme: str) -> None:
+        """独立菜单项跟随全局主题。
+
+        Args:
+            theme: 更新后的有效主题名。
+        """
+        menu = self._menu_ref() if self._menu_ref is not None else None
+        if (menu is not None and isValid(menu)) or self._theme == theme:
+            return
+        self._theme = theme
+        self._applied_style = None
+        self._sync_region_themes()
+        self._refresh_colors()
+
+    def _sync_region_themes(self) -> None:
+        """把行主题传给内置区域，保留调用方自定义控件的主题。"""
+        content = self._regions["content"]
+        if isinstance(self._values.get("content"), str) and content is not None:
+            for text in content.findChildren(Text):
+                text.set_theme(self._theme)
+        for name in ("icon", "shortcut"):
+            widget = self._regions[name]
+            if isinstance(widget, (Icon, Text, Kbd)):
+                widget.set_theme(self._theme)
+        if self._arrow is not None:
+            self._arrow.set_theme(self._theme)
 
     def set_submenu_side(self, side):
         """同步子菜单实际方向及箭头位置。
@@ -655,10 +692,17 @@ class ContextMenuItem(QWidget):
         if side != self._submenu_side:
             self._submenu_side = side
             self._rebuild_layout()
-        self._arrow.setVisible(bool(self._children))
         if self._children:
+            if self._arrow is None:
+                self._arrow = Icon("heroicons--chevron-right", size=12, parent=self._marker)
+                self._display_only(self._arrow)
+                self._arrow.set_size(self._marker.width())
+                self._arrow.set_theme(self._theme)
             self._arrow.set_icon(f"heroicons--chevron-{'down' if side == 'up' else side}")
             self._arrow.setFlips(False, side == "up")
+            self._arrow.show()
+        elif self._arrow is not None:
+            self._arrow.hide()
 
     def set_highlighted(self, value):
         """设置菜单导航使用的行高亮状态。
@@ -666,8 +710,10 @@ class ContextMenuItem(QWidget):
         Args:
             value: 是否高亮当前行。
         """
-        self._highlighted = bool(value)
-        self._refresh_colors()
+        value = bool(value)
+        if self._highlighted != value:
+            self._highlighted = value
+            self._refresh_colors()
 
     def _state(self):
         """解析当前行的有效视觉状态。
@@ -700,7 +746,8 @@ class ContextMenuItem(QWidget):
             ):
                 for text in widget.findChildren(Text):
                     text.set_color(color)
-        self._arrow.set_color(color)
+        if self._arrow is not None:
+            self._arrow.set_color(color)
         self.update()
 
     def sizeHint(self):

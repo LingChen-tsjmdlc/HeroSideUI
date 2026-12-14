@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, Qt, Signal
-from PySide6.QtWidgets import QGridLayout, QSizePolicy, QWidget
+from PySide6.QtCore import QEvent, QSize, Qt, Signal
+from PySide6.QtGui import QCursor, QFont
+from PySide6.QtWidgets import QButtonGroup, QWidget
 
 from ..._shared.dates import CalendarDate
+from ...core import make_text_qfont
 from ._cell import _CalendarCell
 from ._grid import compute_cell_state, get_weeks
 
 _MAX_WEEKS = 6
+_VERTICAL_PADDING = 8
 
 
 class _MonthGrid(QWidget):
@@ -21,7 +24,7 @@ class _MonthGrid(QWidget):
     def __init__(
         self, state, sizes: dict, *, color: str, theme: str, col_width: int, parent=None
     ) -> None:
-        """创建单月网格并预建 6×7 个复用 cell。
+        """创建单月网格，日期格随月数据同步装配并复用。
 
         Args:
             state: 实现 _GridState 协议的状态视图。
@@ -37,40 +40,85 @@ class _MonthGrid(QWidget):
         self._color = color
         self._theme = theme
         self._col_width = col_width
+        self._cell_size = sizes["cell_size"]
+        self._row_step = self._cell_size + sizes["cell_gap_y"] * 2
+        self._pad = sizes["grid_pad_x"]
         self._month_start: CalendarDate | None = None
+        self._weeks_key: tuple[CalendarDate, int] | None = None
+        self._weeks: list[list[CalendarDate | None]] = []
         self._cells: list[list[_CalendarCell]] = []
+        self._visible_weeks = 0
+        self._day_fonts: dict[bool, QFont] = {}
+        self._buttons = QButtonGroup(self)
+        self._buttons.setExclusive(False)
+        self._buttons.buttonClicked.connect(self._on_cell_clicked)
 
-        self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
-        self._build_ui()
+    def _on_cell_clicked(self, button: _CalendarCell) -> None:
+        """上报实际点击或激活的日期格。
 
-    # ---- 构建 ---------------------------------------------------------
+        Args:
+            button: 月网格内的日期按钮。
+        """
+        if button.date is not None:
+            self.date_clicked.emit(button.date)
 
-    def _build_ui(self) -> None:
-        """构建 6 行 × 7 列的 cell 网格并接好点击与 hover 转发。"""
-        pad = self._sizes["grid_pad_x"]
-        cell = self._sizes["cell_size"]
+    def day_font(self, selected: bool) -> QFont:
+        """为同一个月内的日期格复用字体。
 
-        grid = QGridLayout(self)
-        grid.setContentsMargins(pad, 8, pad, 8)
-        grid.setHorizontalSpacing(0)
-        grid.setVerticalSpacing(self._sizes["cell_gap_y"] * 2)
-        self._grid = grid
+        Args:
+            selected: 是否按选中态字重绘制。
 
-        for r in range(_MAX_WEEKS):
-            row: list[_CalendarCell] = []
-            for c in range(7):
-                cb = _CalendarCell(cell, parent=self)
-                cb.setFixedWidth(self._col_width)  # 列宽与星期名条一致；cell 内容居中
-                cb.clicked.connect(lambda _=False, rr=r, cc=c: self._on_cell_clicked(rr, cc))
-                cb.installEventFilter(self)
-                grid.addWidget(cb, r, c, Qt.AlignmentFlag.AlignCenter)
-                row.append(cb)
-            self._cells.append(row)
+        Returns:
+            对应字重的当前全局字体。
+        """
+        font = self._day_fonts.get(selected)
+        if font is None:
+            font = make_text_qfont(self._sizes["day_font"], "medium" if selected else "normal")
+            self._day_fonts[selected] = font
+        return font
+
+    def invalidate_day_fonts(self) -> None:
+        """释放受全局字体配置影响的日期字体。"""
+        self._day_fonts.clear()
+
+    def full_size(self) -> QSize:
+        """计算固定的日期网格视口尺寸。
+
+        Returns:
+            能容纳六周日期格的宽高。
+        """
+        width = self._col_width * 7 + self._pad * 2
+        height = self._row_step * (_MAX_WEEKS - 1) + self._cell_size + _VERTICAL_PADDING * 2
+        return QSize(width, height)
+
+    def _column_positions(self) -> range:
+        """按布局方向返回七列的左边缘。
+
+        Returns:
+            从逻辑首列到末列的左边缘坐标。
+        """
+        last = self._pad + 6 * self._col_width
+        if self.isRightToLeft():
+            return range(last, self._pad - 1, -self._col_width)
+        return range(self._pad, last + 1, self._col_width)
+
+    def changeEvent(self, event: QEvent) -> None:
+        """布局方向切换时镜像日期列。
+
+        Args:
+            event: Qt 通知的控件变化事件。
+        """
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.LayoutDirectionChange:
+            columns = self._column_positions()
+            for row in self._cells:
+                for cell, x in zip(row, columns, strict=True):
+                    cell.move(x, cell.y())
 
     # ---- 渲染 ---------------------------------------------------------
 
     def render_month(self, month_start: CalendarDate) -> None:
-        """渲染指定月份：只换状态，不重建 cell。
+        """渲染指定月份，复用已装配的日期格。
 
         Args:
             month_start: 目标月的任意一天。
@@ -80,72 +128,57 @@ class _MonthGrid(QWidget):
 
     def _refresh_cells(self) -> None:
         """重算每个 cell 的状态并按周行数控制显隐。"""
-        weeks = get_weeks(self._month_start, self._state.first_day_of_week)
+        weeks_key = (self._month_start, self._state.first_day_of_week)
+        if self._weeks_key != weeks_key:
+            self._weeks = get_weeks(*weeks_key)
+            self._weeks_key = weeks_key
         today = CalendarDate.today(self._month_start.identifier)
-        font = self._sizes["day_font"]
-        n = len(weeks)
-        for r in range(_MAX_WEEKS):
-            visible = r < n
-            for c in range(7):
-                cb = self._cells[r][c]
-                if not visible:
-                    cb.hide()
-                    continue
-                date = weeks[r][c]
+        visible_weeks = len(self._weeks)
+        if visible_weeks != self._visible_weeks:
+            height = self._row_step * (visible_weeks - 1) + self._cell_size + _VERTICAL_PADDING * 2
+            self.setFixedSize(self.full_size().width(), height)
+        for row in self._cells[visible_weeks : self._visible_weeks]:
+            for cb in row:
+                cb.hide()
+
+        existing_weeks = len(self._cells)
+        self._visible_weeks = visible_weeks
+        for cells, dates in zip(self._cells, self._weeks, strict=False):
+            for cb, date in zip(cells, dates, strict=True):
                 cs = compute_cell_state(date, self._month_start, self._state, today)
-                cb.apply_state(cs, color=self._color, theme=self._theme, font_size=font)
-                cb.setVisible(not cs.is_empty)
+                cb.apply_state(cs, color=self._color, theme=self._theme)
+                if cb.isHidden() != cs.is_empty:
+                    cb.setVisible(not cs.is_empty)
 
-    # ---- 事件 ---------------------------------------------------------
-
-    def _on_cell_clicked(self, r: int, c: int) -> None:
-        """处理 cell 点击：换算行列回日期后上报。
-
-        Args:
-            r: 行号。
-            c: 列号。
-        """
-        cs = self._cell_state_at(r, c)
-        if cs and cs.date is not None:
-            self.date_clicked.emit(cs.date)
-
-    def _cell_state_at(self, r: int, c: int):
-        """取指定行列 cell 的当前状态。
-
-        Args:
-            r: 行号。
-            c: 列号。
-
-        Returns:
-            对应 CellState；越界或空格时为 None。
-        """
-        weeks = get_weeks(self._month_start, self._state.first_day_of_week)
-        if r < len(weeks):
-            date = weeks[r][c]
-            if date is not None:
-                today = CalendarDate.today(self._month_start.identifier)
-                return compute_cell_state(date, self._month_start, self._state, today)
-        return None
-
-    def eventFilter(self, obj, ev):
-        """转发 cell 的 hover 事件（供范围日历预览；单选下无副作用）。
-
-        Args:
-            obj: 被监听的 cell。
-            ev: 当前事件。
-
-        Returns:
-            一律交回父类。
-        """
-        # 转发 cell 的 hover（供范围日历预览；单选下无副作用）
-        if ev.type() == QEvent.Type.Enter and isinstance(obj, _CalendarCell):
-            for r, row in enumerate(self._cells):
-                for c, cb in enumerate(row):
-                    if cb is obj:
-                        cs = self._cell_state_at(r, c)
-                        self.date_hovered.emit(cs.date if cs else None)
-                        break
-        return super().eventFilter(obj, ev)
+        if visible_weeks > existing_weeks:
+            cursor = QCursor(Qt.CursorShape.PointingHandCursor)
+            columns = self._column_positions()
+            for row_index in range(existing_weeks, visible_weeks):
+                row = []
+                y = _VERTICAL_PADDING + self._row_step * row_index
+                for x, date in zip(columns, self._weeks[row_index], strict=True):
+                    cs = compute_cell_state(date, self._month_start, self._state, today)
+                    cell = _CalendarCell(
+                        self._cell_size,
+                        self._col_width,
+                        cs,
+                        color=self._color,
+                        theme=self._theme,
+                        cursor=cursor,
+                        x=x,
+                        y=y,
+                        parent=self,
+                    )
+                    self._buttons.addButton(cell)
+                    if cs.is_empty:
+                        cell.hide()
+                    row.append(cell)
+                self._cells.append(row)
+            if self.isVisible():
+                for row in self._cells[existing_weeks:]:
+                    for cell in row:
+                        if cell.date is not None:
+                            cell.show()
 
     # ---- 主题 / 颜色 --------------------------------------------------
 

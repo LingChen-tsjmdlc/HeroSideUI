@@ -1,0 +1,40 @@
+{
+  "environment": {
+    "platform": "Windows-10-10.0.26200-SP0",
+    "os_version": "10.0.26200",
+    "cpu": "Intel64 Family 6 Model 198 Stepping 2, GenuineIntel",
+    "cpu_count": 20,
+    "memory_gib": 63.43,
+    "python": "3.11.15",
+    "qt": "6.12.0",
+    "qpa": "windows",
+    "library": "0.29.6",
+    "theme": "dark",
+    "font": {
+      "family": "Microsoft YaHei UI",
+      "point_size": 9.0
+    },
+    "screen": {
+      "name": "HP P27q G4 (2)",
+      "geometry": [
+        2560,
+        1440
+      ],
+      "physical": [
+        2560,
+        1440
+      ],
+      "dpr": 1.0,
+      "refresh_hz": 59.951,
+      "logical_dpi": 96.0
+    }
+  },
+  "case": "scroll-shadow",
+  "head": "998e5ce85579f6134ffd5020d4afe158f8234a54",
+  "working_tree_changes": 174,
+  "fixture_build_ms": 30243.201799923554,
+  "construction_ms": 45058.46840003505,
+  "first_paint_ms": 11091.849700082093,
+  "scroll_shadows": 1000,
+  "selectable_text_widgets": 80000
+}

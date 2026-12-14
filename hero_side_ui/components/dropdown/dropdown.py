@@ -14,13 +14,12 @@ from ...themes import HEROUI_COLORS, RADIUS
 from ...utils import safe_delete
 from ..button import Button
 from ..listbox import Listbox, ListboxItem, ListboxSection
-from ..popover import Popover, PopoverContent
-from ..scroll_shadow import ScrollShadow
+from ._popup import _DropdownPopupMixin
 from ._styling import _DropdownStylingMixin
 from ._trigger import _DropdownTriggerMixin
 
 
-class Dropdown(_DropdownStylingMixin, _DropdownTriggerMixin, QWidget):
+class Dropdown(_DropdownPopupMixin, _DropdownStylingMixin, _DropdownTriggerMixin, QWidget):
     """HeroUI 风格 Dropdown（点击触发器展开菜单）。"""
 
     action = Signal(str)
@@ -157,6 +156,15 @@ class Dropdown(_DropdownStylingMixin, _DropdownTriggerMixin, QWidget):
         self._max_height = max_height
         self._hide_selected_icon = bool(hide_selected_icon)
         self._disable_animation = bool(disable_animation)
+        self._allow_flip = bool(allow_flip)
+        self._shadow = shadow
+        self._backdrop = backdrop
+        self._disallow_empty_selection = bool(disallow_empty_selection)
+        self._empty_content = empty_content
+        self._top_content = top_content
+        self._bottom_content = bottom_content
+        self._items_data: list[dict] = []
+        self._item_specs: list = []
         self._theme_mode = theme
         self._theme = self._resolve_theme(theme)
         self._is_disabled = bool(is_disabled)
@@ -195,70 +203,19 @@ class Dropdown(_DropdownStylingMixin, _DropdownTriggerMixin, QWidget):
         self._trigger = trigger
         self._outer.addWidget(trigger)
 
-        # ---------- Popover + ScrollShadow + Listbox ----------
-        self._popover = Popover(
-            color="default",
-            placement=placement,
-            allow_flip=allow_flip,
-            shadow=shadow,
-            radius=self._popover_radius(),
-            backdrop=backdrop,
-            trigger_scale_on_open=False,
-            disable_animation=disable_animation,
-            theme=theme,
-        )
-        self._popover.set_fade_durations(140, 100)
-        self._popover.attach(trigger, event="manual")
-
-        pop_content = PopoverContent()
-        pop_content.layout().setContentsMargins(0, 0, 0, 0)
-        pop_content.layout().setSpacing(0)
-        self._scroll = ScrollShadow(
-            orientation="vertical",
-            size=48,
-            hide_scrollbar=True,
-            theme=theme,
-        )
-        pop_content.layout().addWidget(self._scroll)
-
-        self._listbox = Listbox(
-            variant=variant,
-            color=color,
-            size=size,
-            radius=radius,
-            selection_mode=selection_mode,
-            disabled_keys=self._disabled_keys,
-            selected_keys=self._selected_keys,
-            disallow_empty_selection=disallow_empty_selection,
-            empty_content=empty_content,
-            hide_selected_icon=hide_selected_icon,
-            should_highlight_on_focus=True,
-            disable_animation=disable_animation,
-            top_content=top_content,
-            bottom_content=bottom_content,
-            theme=theme,
-        )
-        self._scroll.add_widget(self._listbox)
-        self._listbox.action.connect(self._on_action)
-        self._listbox.selection_changed.connect(self._on_selection_changed)
-        self._popover.set_content(pop_content)
-        self._popover.opened.connect(lambda: self._on_open_changed(True))
-        self._popover.closed.connect(lambda: self._on_open_changed(False))
-
         # ---------- Esc 关闭（只在菜单打开时生效） ----------
         self._esc = QShortcut(QKeySequence(Qt.Key_Escape), self)
         self._esc.setContext(Qt.ShortcutContext.WindowShortcut)
         self._esc.activated.connect(self.close)
         self._esc.setEnabled(False)
 
-        # ---------- Items ----------
+        # ---------- Items（只存数据；弹层首次访问时才物化） ----------
         if items:
-            self.set_items(items)
+            self._prepare_specs(items)
 
         # ---------- 事件 ----------
         self._bind_trigger()
         self._apply_disabled_state()
-        self._refresh_menu_height()
 
         # ---------- 主题注册 ----------
         if self._theme_mode == "auto":
@@ -286,10 +243,11 @@ class Dropdown(_DropdownStylingMixin, _DropdownTriggerMixin, QWidget):
             self._theme = theme
         else:
             return
-        self._popover.set_theme(theme)
-        self._listbox.set_theme(theme)
-        if hasattr(self._scroll, "set_theme"):
-            self._scroll.set_theme(theme)
+        if self._popup_built:
+            self._popover.set_theme(theme)
+            self._listbox.set_theme(theme)
+            if hasattr(self._scroll, "set_theme"):
+                self._scroll.set_theme(theme)
         if hasattr(self._trigger, "set_theme"):
             self._trigger.set_theme(theme)
         self._apply_item_color_overrides()
@@ -323,7 +281,8 @@ class Dropdown(_DropdownStylingMixin, _DropdownTriggerMixin, QWidget):
         self._trigger = widget
         self._owns_trigger = False
         self._outer.addWidget(widget)
-        self._popover.attach(widget, event="manual")
+        if self._popup_built:
+            self._popover.attach(widget, event="manual")
         self._bind_trigger()
         if owns:
             safe_delete(old)
@@ -341,17 +300,11 @@ class Dropdown(_DropdownStylingMixin, _DropdownTriggerMixin, QWidget):
             items: 可迭代集合；dict 支持 label/description/shortcut/color
                 等字段，也可传 tuple / str / ListboxItem。
         """
-        self._listbox.clear()
         self._item_colors.clear()
         self._item_close_on_select.clear()
-        for raw in items:
-            it = self._make_item(raw)
-            self._listbox.add_item(it)
-        self._listbox.set_disabled_keys(self._disabled_keys)
-        if self._selection_mode != "none" and self._selected_keys:
-            self._listbox.set_selected_keys(self._selected_keys)
-        self._apply_item_color_overrides()
-        self._refresh_menu_height(prefer_below=self._is_open)
+        self._prepare_specs(items)
+        if self._popup_built:
+            self._populate_popup()
 
     def add_item(self, item_or_title, **kwargs) -> ListboxItem:
         """追加一项；在 Listbox 参数之外额外支持 color / close_on_select。
@@ -431,25 +384,6 @@ class Dropdown(_DropdownStylingMixin, _DropdownTriggerMixin, QWidget):
         if isinstance(raw, tuple) and len(raw) >= 2:
             return ListboxItem(raw[1], key=raw[0])
         return ListboxItem(str(raw), key=str(raw))
-
-    def items(self) -> list[ListboxItem]:
-        """返回菜单全部项。
-
-        Returns:
-            listbox 持有的 ListboxItem 列表。
-        """
-        return self._listbox.items()
-
-    def item_by_key(self, key: str) -> ListboxItem | None:
-        """按 key 查找菜单项。
-
-        Args:
-            key: 目标 key。
-
-        Returns:
-            对应 ListboxItem；不存在时为 None。
-        """
-        return self._listbox.item_by_key(key)
 
     def menu(self) -> Listbox:
         """取内部菜单（Listbox）。
@@ -591,6 +525,8 @@ class Dropdown(_DropdownStylingMixin, _DropdownTriggerMixin, QWidget):
         Returns:
             以 Listbox 为唯一数据源的 set，避免两侧缓存不同步。
         """
+        if not self._popup_built:
+            return set(self._selected_keys)
         return self._listbox.selected_keys()
 
     def selected_key(self) -> str | None:
@@ -610,8 +546,16 @@ class Dropdown(_DropdownStylingMixin, _DropdownTriggerMixin, QWidget):
         """
         if self._selection_mode == "none":
             return
-        self._selected_keys = set(keys)
-        self._listbox.set_selected_keys(self._selected_keys)
+        new_keys = set(keys)
+        if self._popup_built:
+            self._selected_keys = new_keys
+            self._listbox.set_selected_keys(self._selected_keys)
+            return
+        if self._selection_mode == "single" and len(new_keys) > 1:
+            new_keys = {next(iter(new_keys))}
+        if new_keys != self._selected_keys:
+            self._selected_keys = new_keys
+            self.selection_changed.emit(self._emit_selection_payload())
 
     def set_selected_key(self, key: str | None):
         """设置单选值。
@@ -628,7 +572,8 @@ class Dropdown(_DropdownStylingMixin, _DropdownTriggerMixin, QWidget):
             keys: 要禁用的 key 集合。
         """
         self._disabled_keys = set(keys)
-        self._listbox.set_disabled_keys(self._disabled_keys)
+        if self._popup_built:
+            self._listbox.set_disabled_keys(self._disabled_keys)
 
     def set_disallow_empty_selection(self, v: bool):
         """切换是否禁止清空选中。
@@ -636,7 +581,9 @@ class Dropdown(_DropdownStylingMixin, _DropdownTriggerMixin, QWidget):
         Args:
             v: True 表示至少保留一项选中。
         """
-        self._listbox.set_disallow_empty_selection(v)
+        self._disallow_empty_selection = bool(v)
+        if self._popup_built:
+            self._listbox.set_disallow_empty_selection(v)
 
     def set_selection_mode(self, mode: str):
         """切换选择模式并同步已有选中。
@@ -652,12 +599,14 @@ class Dropdown(_DropdownStylingMixin, _DropdownTriggerMixin, QWidget):
         self._selection_mode = mode
         if mode == "none":
             self._selected_keys.clear()
-        self._listbox.set_selection_mode(mode)
+        if self._popup_built:
+            self._listbox.set_selection_mode(mode)
         if mode == "single" and len(self._selected_keys) > 1:
             self._selected_keys = {next(iter(self._selected_keys))}
-        if mode != "none" and self._selected_keys:
-            self._listbox.set_selected_keys(self._selected_keys)
-        self._apply_item_color_overrides()
+        if self._popup_built:
+            if mode != "none" and self._selected_keys:
+                self._listbox.set_selected_keys(self._selected_keys)
+            self._apply_item_color_overrides()
 
     def selection_mode(self) -> str:
         """返回当前选择模式。
@@ -702,10 +651,11 @@ class Dropdown(_DropdownStylingMixin, _DropdownTriggerMixin, QWidget):
         if variant not in self.VALID_VARIANTS:
             return
         self._variant = variant
-        self._listbox.set_variant(variant)
         if hasattr(self._trigger, "set_variant"):
             self._trigger.set_variant(self._trigger_variant(variant))
-        self._apply_item_color_overrides()
+        if self._popup_built:
+            self._listbox.set_variant(variant)
+            self._apply_item_color_overrides()
 
     def set_color(self, color: str):
         """切换语义色并联动列表与单项配色。
@@ -716,8 +666,9 @@ class Dropdown(_DropdownStylingMixin, _DropdownTriggerMixin, QWidget):
         if color not in self.VALID_COLORS:
             return
         self._color = color
-        self._listbox.set_color(color)
-        self._apply_item_color_overrides()
+        if self._popup_built:
+            self._listbox.set_color(color)
+            self._apply_item_color_overrides()
 
     def set_size(self, size: str):
         """切换尺寸档位、联动 trigger 并重算菜单高度。
@@ -728,11 +679,12 @@ class Dropdown(_DropdownStylingMixin, _DropdownTriggerMixin, QWidget):
         if size not in self.VALID_SIZES:
             return
         self._size = size
-        self._listbox.set_size(size)
         if hasattr(self._trigger, "set_size"):
             self._trigger.set_size(size)
-        self._apply_item_color_overrides()
-        self._refresh_menu_height(prefer_below=self._is_open)
+        if self._popup_built:
+            self._listbox.set_size(size)
+            self._apply_item_color_overrides()
+            self._refresh_menu_height(prefer_below=self._is_open)
 
     def set_radius(self, radius: str):
         """圆角作用于浮层与菜单项；浮层不跟随 full，退化为 lg。
@@ -743,9 +695,10 @@ class Dropdown(_DropdownStylingMixin, _DropdownTriggerMixin, QWidget):
         if radius not in self.VALID_RADII:
             return
         self._radius = radius
-        self._popover.set_radius(self._popover_radius())
-        self._listbox.set_radius(radius)
-        self._apply_item_color_overrides()
+        if self._popup_built:
+            self._popover.set_radius(self._popover_radius())
+            self._listbox.set_radius(radius)
+            self._apply_item_color_overrides()
 
     def set_placement(self, placement: str):
         """切换弹层方位。
@@ -756,7 +709,8 @@ class Dropdown(_DropdownStylingMixin, _DropdownTriggerMixin, QWidget):
         if placement not in self.VALID_PLACEMENTS:
             return
         self._placement = placement
-        self._popover.set_placement(placement)
+        if self._popup_built:
+            self._popover.set_placement(placement)
 
     def set_close_on_select(self, v: bool):
         """切换选中后是否自动收起。
@@ -783,7 +737,8 @@ class Dropdown(_DropdownStylingMixin, _DropdownTriggerMixin, QWidget):
             h: 像素值；None 表示完全由内容撑开。
         """
         self._max_height = h
-        self._refresh_menu_height(prefer_below=self._is_open)
+        if self._popup_built:
+            self._refresh_menu_height(prefer_below=self._is_open)
 
     def set_backdrop(self, kind: str):
         """切换弹层遮罩类型。
@@ -791,7 +746,9 @@ class Dropdown(_DropdownStylingMixin, _DropdownTriggerMixin, QWidget):
         Args:
             kind: 遮罩类型名。
         """
-        self._popover.set_backdrop(kind)
+        self._backdrop = kind
+        if self._popup_built:
+            self._popover.set_backdrop(kind)
 
     def set_shadow(self, shadow: str):
         """切换弹层阴影档位。
@@ -799,7 +756,9 @@ class Dropdown(_DropdownStylingMixin, _DropdownTriggerMixin, QWidget):
         Args:
             shadow: 阴影档位名。
         """
-        self._popover.set_shadow(shadow)
+        self._shadow = shadow
+        if self._popup_built:
+            self._popover.set_shadow(shadow)
 
     def set_hide_selected_icon(self, v: bool):
         """切换选中项对勾显隐。
@@ -808,7 +767,8 @@ class Dropdown(_DropdownStylingMixin, _DropdownTriggerMixin, QWidget):
             v: True 隐藏对勾。
         """
         self._hide_selected_icon = bool(v)
-        self._listbox.set_hide_selected_icon(v)
+        if self._popup_built:
+            self._listbox.set_hide_selected_icon(v)
 
     def set_empty_content(self, text: str | None):
         """设置空列表占位文本。
@@ -816,7 +776,9 @@ class Dropdown(_DropdownStylingMixin, _DropdownTriggerMixin, QWidget):
         Args:
             text: 占位文本；None 恢复默认。
         """
-        self._listbox.set_empty_content(text)
+        self._empty_content = text
+        if self._popup_built:
+            self._listbox.set_empty_content(text)
 
     def set_top_content(self, w: QWidget | None):
         """设置列表上方自定义内容。
@@ -824,7 +786,9 @@ class Dropdown(_DropdownStylingMixin, _DropdownTriggerMixin, QWidget):
         Args:
             w: 自定义 widget；None 移除。
         """
-        self._listbox.set_top_content(w)
+        self._top_content = w
+        if self._popup_built:
+            self._listbox.set_top_content(w)
 
     def set_bottom_content(self, w: QWidget | None):
         """设置列表下方自定义内容。
@@ -832,7 +796,9 @@ class Dropdown(_DropdownStylingMixin, _DropdownTriggerMixin, QWidget):
         Args:
             w: 自定义 widget；None 移除。
         """
-        self._listbox.set_bottom_content(w)
+        self._bottom_content = w
+        if self._popup_built:
+            self._listbox.set_bottom_content(w)
 
     def set_disable_animation(self, v: bool):
         """切换列表动画开关。
@@ -841,7 +807,8 @@ class Dropdown(_DropdownStylingMixin, _DropdownTriggerMixin, QWidget):
             v: True 关闭动画。
         """
         self._disable_animation = bool(v)
-        self._listbox.set_disable_animation(v)
+        if self._popup_built:
+            self._listbox.set_disable_animation(v)
 
 
 # ============================================================

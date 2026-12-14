@@ -96,11 +96,7 @@ def get_dates_in_week(
     first = start_date.first_of_month()
     lead = (first.weekday - first_day_of_week) % 7
 
-    result: list[CalendarDate | None] = []
-    for col in range(7):
-        offset = week_index * 7 + col - lead  # 相对本月首日的天数偏移（可负 / 可超月末）
-        result.append(first.add(days=offset))
-    return result
+    return list(first.consecutive_days(week_index * 7 - lead, 7))
 
 
 def get_weeks(start_date: CalendarDate, first_day_of_week: int) -> list[list[CalendarDate | None]]:
@@ -113,8 +109,11 @@ def get_weeks(start_date: CalendarDate, first_day_of_week: int) -> list[list[Cal
     Returns:
         weeks_in_month 行、每行 7 列的日期（或 None）嵌套列表。
     """
-    n = weeks_in_month(start_date, first_day_of_week)
-    return [get_dates_in_week(start_date, w, first_day_of_week) for w in range(n)]
+    first = start_date.first_of_month()
+    leading = (first.weekday - first_day_of_week) % 7
+    count = 7 * weeks_in_month(first, first_day_of_week)
+    dates: list[CalendarDate | None] = list(first.consecutive_days(-leading, count))
+    return [dates[index : index + 7] for index in range(0, count, 7)]
 
 
 def compute_cell_state(

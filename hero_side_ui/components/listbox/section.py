@@ -6,7 +6,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QPainter, QPen
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
-from ...core import StatePalette
+from ...core import StatePalette, ThemeProvider
 from ...themes import LISTBOX_SIZES
 from ..text import Text
 from .item import ListboxItem
@@ -32,7 +32,8 @@ class ListboxSection(QWidget):
         self._title = title
         self._show_divider = show_divider
 
-        self._theme = "light"
+        provider = ThemeProvider.instance()
+        self._theme = provider.current_theme
         self._size = "md"
 
         self._v = QVBoxLayout(self)
@@ -57,6 +58,18 @@ class ListboxSection(QWidget):
         self._has_divider_painted = False
 
         self._items: list[ListboxItem] = []
+        self._applied_style: dict | None = None  # 最近一次由父 Listbox 注入的样式参数
+        provider.theme_changed.connect(self._apply_standalone_theme)
+
+    def _apply_standalone_theme(self, theme: str) -> None:
+        """独立分组跟随全局主题重绘分隔线。
+
+        Args:
+            theme: 更新后的有效主题名。
+        """
+        if self._applied_style is None:
+            self._theme = theme
+            self.update()
 
     def title(self) -> str:
         """返回当前分组标题。
@@ -101,7 +114,9 @@ class ListboxSection(QWidget):
             it = ListboxItem(item_or_title, **kwargs)
         self._items.append(it)
         self._group_v.addWidget(it)
-        # 父 Listbox 在 add_section 后会调 _propagate_style 注入样式
+        # 分组已被父 Listbox 注入过样式时，新项直接继承
+        if self._applied_style is not None:
+            it.apply_style(**self._applied_style)
         return it
 
     def items(self) -> list[ListboxItem]:
@@ -140,6 +155,17 @@ class ListboxSection(QWidget):
         """
         self._theme = theme
         self._size = size
+        self._applied_style = {
+            "variant": variant,
+            "color": color,
+            "size": size,
+            "radius": radius,
+            "theme": theme,
+            "disable_animation": disable_animation,
+            "hide_selected_icon": hide_selected_icon,
+            "highlight_on_focus": highlight_on_focus,
+            "selectable": selectable,
+        }
 
         cfg = LISTBOX_SIZES.get(size, LISTBOX_SIZES["md"])
         self._v.setSpacing(0)
@@ -147,6 +173,7 @@ class ListboxSection(QWidget):
 
         # heading 样式：text-tiny + text-foreground-500
         self._heading.set_size(cfg["desc_font_size"])
+        self._heading.set_theme(theme)
         self._heading.set_color(StatePalette.text_description(theme).name())
         # 原 QSS padding: 0 Xpx → 走 contentsMargins。
         pad = cfg["item_padding_x"] // 2

@@ -16,6 +16,8 @@ from PySide6.QtCore import (
 )
 from PySide6.QtWidgets import QAbstractScrollArea, QApplication, QScrollBar
 
+from ._app_events import register_app_events, unregister_app_events
+
 __all__ = ["SmoothScroll"]
 
 
@@ -215,26 +217,6 @@ class _SmoothScrollFilter(QObject):
         anim.start()
 
 
-class _GlobalAutoAttachFilter(QObject):
-    """QApplication 事件过滤器：给新出现的 QAbstractScrollArea 自动挂载。
-
-    Note:
-        监听 Show 而非 ChildAdded——Show 时 viewport 必已就绪；
-        attach 内部有防重标记，多次触发安全。
-    """
-
-    def eventFilter(self, obj, event):
-        """在新出现的滚动区显示时自动挂载平滑滚动。"""
-        if event.type() == QEvent.Type.Show and isinstance(obj, QAbstractScrollArea):
-            try:
-                if not _OPTED_OUT.get(obj) and obj not in _ATTACHED:
-                    SmoothScroll.attach(obj)
-            except RuntimeError:
-                # obj 的 C++ 端已释放，不再尝试包装或挂载
-                return False
-        return False
-
-
 class SmoothScroll:
     """命名空间工具：给滚动区挂载平滑滚动。
 
@@ -249,7 +231,27 @@ class SmoothScroll:
     _default_enabled: bool = True
 
     # 全局自动挂载相关
-    _global_filter: _GlobalAutoAttachFilter | None = None
+    _global_enabled = False
+
+    @classmethod
+    def _auto_attach(cls, obj, _event) -> bool:
+        """滚动区首次显示时挂载平滑滚动。
+
+        Args:
+            obj: Show 事件的接收对象。
+            _event: 应用路由器分派的 Show 事件。
+
+        Returns:
+            False，保留 Qt 默认的 Show 处理。
+        """
+        if isinstance(obj, QAbstractScrollArea):
+            try:
+                if not _OPTED_OUT.get(obj) and obj not in _ATTACHED:
+                    cls.attach(obj)
+            except RuntimeError:
+                # C++ 对象已释放。
+                return False
+        return False
 
     @classmethod
     def attach(
@@ -323,7 +325,7 @@ class SmoothScroll:
         Returns:
             是否已安装。
         """
-        if cls._global_filter is not None:
+        if cls._global_enabled:
             return True
         if QApplication.instance() is None:
             return False  # 不记志完成，等下次重试
@@ -352,9 +354,9 @@ class SmoothScroll:
             return
 
         # 装一次全局事件过滤器
-        if cls._global_filter is None:
-            cls._global_filter = _GlobalAutoAttachFilter()
-            app.installEventFilter(cls._global_filter)
+        if not cls._global_enabled:
+            register_app_events(app, (QEvent.Type.Show,), cls._auto_attach)
+            cls._global_enabled = True
 
         # 立即扫一遍现有的 area
         for w in app.allWidgets():
@@ -365,11 +367,9 @@ class SmoothScroll:
     def disable_global(cls):
         """卸载全局自动接管（已挂的 area 不会自动 detach，需要的话各自调 detach）"""
         app = QApplication.instance()
-        if app is not None and cls._global_filter is not None:
-            app.removeEventFilter(cls._global_filter)
-        if cls._global_filter is not None:
-            cls._global_filter.deleteLater()
-            cls._global_filter = None
+        if app is not None and cls._global_enabled:
+            unregister_app_events(app, (QEvent.Type.Show,))
+        cls._global_enabled = False
 
     @classmethod
     def set_global_default(

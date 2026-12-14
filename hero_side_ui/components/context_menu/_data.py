@@ -191,22 +191,60 @@ def prepare_entries(
     if validate_only:
         return checked
 
-    def materialize(values, parent):
-        """根据已校验字段创建节点并记录所属容器。"""
-        result = []
-        for value in values:
-            if isinstance(value, dict):
-                options = dict(value)
-                children = options.pop("children")
-                entry = ContextMenuItem(**options)
-                entry._children = materialize(children, entry)
-                entry._rebuild_layout()
-            else:
-                entry = value
-            entry._container_ref = weakref.ref(parent) if parent is not None else None
-            if isinstance(parent, QWidget):
-                entry.setParent(parent)
-            result.append(entry)
-        return result
+    return materialize_entries(checked, container)
 
-    return materialize(checked, container)
+
+def materialize_entries(values, parent, *, defer_style=False):
+    """根据已校验字段创建节点并记录所属容器。
+
+    Args:
+        values: ``prepare_entries(validate_only=True)`` 的结果，字典会被创建为菜单项。
+        parent: 当前层的所有权容器。
+        defer_style: 是否把首次样式交给菜单控制器统一下发。
+
+    Returns:
+        节点列表；已是节点的条目原样保留。
+    """
+    result = []
+    for value in values:
+        if isinstance(value, dict):
+            options = dict(value)
+            children = options.pop("children")
+            entry = ContextMenuItem(**options, _defer_style=defer_style)
+            if children:
+                entry._children = materialize_entries(children, entry, defer_style=defer_style)
+                if not defer_style:
+                    entry.set_submenu_side(entry._submenu_side)
+                    entry._rebuild_layout()
+        else:
+            entry = value
+        entry._container_ref = weakref.ref(parent) if parent is not None else None
+        if isinstance(parent, QWidget) and not defer_style:
+            entry.setParent(parent)
+        result.append(entry)
+    return result
+
+
+def leaf_keys(entries):
+    """按树顺序列出叶子项的键，兼容尚未创建节点的校验结果。
+
+    Args:
+        entries: 节点、分组或 ``validate_only`` 产生的规范化字典。
+
+    Returns:
+        没有子菜单的菜单项键列表。
+    """
+    from .section import ContextMenuSection
+
+    result = []
+    stack = list(reversed(entries))
+    while stack:
+        entry = stack.pop()
+        if isinstance(entry, ContextMenuSection):
+            stack.extend(reversed(entry.items()))
+            continue
+        children = (entry.get("children") if isinstance(entry, dict) else entry.children()) or []
+        if not children:
+            result.append(entry["key"] if isinstance(entry, dict) else entry.key())
+        stack.extend(reversed(children))
+    return result

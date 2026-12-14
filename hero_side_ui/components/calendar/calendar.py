@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QSizePolicy,
@@ -141,6 +141,8 @@ class Calendar(QWidget):
 
         self._months: list[_MonthGrid] = []
         self._picker = None
+        self._error_label = None
+        self._apply_styles()
         self._build_ui()
 
         if self._theme_mode == "auto":
@@ -148,10 +150,11 @@ class Calendar(QWidget):
         FontProvider.instance().register(self)
 
         self._render_all()
-        self._apply_styles()
 
     def _apply_font(self) -> None:
         """日期格文字绘制时取当前字体，字体变化后重绘全部子件。"""
+        for month in self._months:
+            month.invalidate_day_fonts()
         for child in self.findChildren(QWidget):
             child.update()
         self.update()
@@ -172,19 +175,20 @@ class Calendar(QWidget):
     # ---- 构建 ---------------------------------------------------------
 
     def _build_ui(self) -> None:
-        """构建完整布局：header → 星期名条 → 网格 viewport → 自定义内容。
+        """构建头部、星期名、日期网格和内容插槽。
 
         Note:
             top/bottom content 包进固定宽度的横向滚动容器，既不撑宽
             日历也不裁切内容（对齐 HeroUI bottomContent 的 overflow-scroll）。
-            错误消息总是创建，以支持运行时 set_invalid 动态显隐。
+            错误消息只在需要显示时创建。
         """
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
 
         # 统一列宽 = max(cell, 最长星期名宽 + 留白)，星期名条与日期网格共用
-        self._col_width = self._compute_col_width()
+        weekday_names = self._weekday_names()
+        self._col_width = self._compute_col_width(weekday_names)
 
         # top_content 需插在最前，但要等日历宽度算出后才能约束/包滚动，
         # 故此处仅占位，实际插入在 viewport 尺寸确定后（见下）。
@@ -209,6 +213,7 @@ class Calendar(QWidget):
             visible_months=self._visible_months,
             col_width=self._col_width,
             theme=self._theme,
+            names=weekday_names,
             parent=self,
         )
         root.addWidget(self._weekday_bar)
@@ -233,8 +238,9 @@ class Calendar(QWidget):
             mg.date_hovered.connect(self._on_date_hovered)
             cl.addWidget(mg)
             self._months.append(mg)
-        self._content.adjustSize()
-        size = self._content.sizeHint()
+        # 固定视口为六周高，短月份在其中垂直居中。
+        month_size = self._months[0].full_size()
+        size = QSize(month_size.width() * self._visible_months, month_size.height())
         self._content.setFixedSize(size)
         self._content.move(0, 0)
         self._viewport.setFixedSize(size)
@@ -253,24 +259,30 @@ class Calendar(QWidget):
 
         self._transition = _SlideTransition(self._viewport, self._content)
 
-        # 错误消息（is_invalid + 有文本时显示，danger 色）。总是创建以支持
-        # 运行时 set_invalid 动态显隐。
-        self._error_label = Text(
-            self._error_message or "", size="xs", color="danger-500", theme=self._theme, parent=self
-        )
-        self._error_label.setContentsMargins(
-            self._sizes["grid_pad_x"], 2, self._sizes["grid_pad_x"], 6
-        )
-        self._error_label.setVisible(bool(self._is_invalid and self._error_message))
-        root.addWidget(self._error_label)
+        self._sync_error_label()
 
         if self._show_pickers:
             self._build_picker()
             if self._is_expanded:
                 self._apply_expanded(True, animate=False)
 
-    def _compute_col_width(self) -> int:
+    def _sync_error_label(self) -> None:
+        """显示当前错误信息，首次进入错误态时才创建标签。"""
+        visible = bool(self._is_invalid and self._error_message)
+        if visible and self._error_label is None:
+            self._error_label = Text(size="xs", color="danger-500", theme=self._theme, parent=self)
+            pad = self._sizes["grid_pad_x"]
+            self._error_label.setContentsMargins(pad, 2, pad, 6)
+            self.layout().addWidget(self._error_label)
+        if self._error_label is not None:
+            self._error_label.setText(self._error_message)
+            self._error_label.setVisible(visible)
+
+    def _compute_col_width(self, names: list[str]) -> int:
         """计算星期名条与日期网格共用的列宽。
+
+        Args:
+            names: 按周起点排列的星期名称。
 
         Returns:
             max(cell_size, 该周起点下最长星期名文字宽 + 10px 留白)。
@@ -280,11 +292,6 @@ class Calendar(QWidget):
         from ...core import make_text_qfont
 
         cell = self._sizes["cell_size"]
-        names = weekday_names(
-            self._state.first_day_of_week,
-            self._weekday_style,
-            self._state.identifier if hasattr(self._state, "identifier") else "gregorian",
-        )
         fm = QFontMetrics(make_text_qfont("xs", "normal"))
         longest = max((fm.horizontalAdvance(n) for n in names), default=0)
         return max(cell, longest + 10)
@@ -458,18 +465,20 @@ class Calendar(QWidget):
         titles = [month_title(s.year, s.month, s.identifier) for s in self._month_starts()]
         self._header.set_titles(titles)
 
-    def _render_weekdays(self) -> None:
-        """按周起点与宽度样式刷新星期名条。"""
-        names = weekday_names(
-            self._state.first_day_of_week, self._weekday_style, self._month_starts()[0].identifier
+    def _weekday_names(self) -> list[str]:
+        """读取当前历法和周起点对应的星期名。
+
+        Returns:
+            从当前周起点开始的 7 个星期名。
+        """
+        return weekday_names(
+            self._state.first_day_of_week, self._weekday_style, self._state.identifier
         )
-        self._weekday_bar.set_names(names)
 
     def _render_all(self) -> None:
-        """整体刷新：网格、标题、星期名、翻页按钮启用态。"""
+        """刷新受日期状态影响的网格、标题与翻页按钮。"""
         self._render_months()
         self._render_titles()
-        self._render_weekdays()
         self._header.set_page_enabled(self._state.can_page_previous(), self._state.can_page_next())
 
     def _apply_styles(self) -> None:
@@ -495,12 +504,14 @@ class Calendar(QWidget):
             border = HEROUI_COLORS["default"][200]
         # 边框模拟卡片浮起。禁用 QGraphicsDropShadowEffect：给含交互子按钮的容器加
         # effect 会走离屏渲染，Windows 下子按钮被合成到错误偏移。
-        self.setStyleSheet(
+        style = (
             f"#HeroCalendar {{ background: {base_bg}; border-radius: {radius}px;"
             f" border: 1px solid {border}; }}"
             f"#HeroCalendarHeader {{ background: {header_bg};"
             f" border-top-left-radius: {radius}px; border-top-right-radius: {radius}px; }}"
         )
+        if self.styleSheet() != style:
+            self.setStyleSheet(style)
 
     # ---- state 回调 ---------------------------------------------------
 
@@ -616,8 +627,7 @@ class Calendar(QWidget):
         self._is_invalid = bool(is_invalid)
         if error_message is not None:
             self._error_message = error_message
-            self._error_label.setText(error_message)
-        self._error_label.setVisible(bool(self._is_invalid and self._error_message))
+        self._sync_error_label()
         self._apply_styles()
 
     def set_surface(self, surface: str) -> None:

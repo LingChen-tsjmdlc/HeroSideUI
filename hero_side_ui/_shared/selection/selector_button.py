@@ -1,4 +1,4 @@
-"""Select and Autocomplete's shared, rotating trigger button."""
+"""Select 与 Autocomplete 共用的旋转触发按钮。"""
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPainter
@@ -20,8 +20,9 @@ class SelectorButton(QPushButton):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setFlat(True)
-        self.setStyleSheet("border: 0; background: transparent; padding: 0;")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         self._pixmap = None
+        self._icon_x = self._icon_y = 0
         self._angle = 0.0
         self._angle_anim_runner = None
 
@@ -32,6 +33,10 @@ class SelectorButton(QPushButton):
             pix: 要绘制的图标位图。
         """
         self._pixmap = pix
+        if pix is not None:
+            ratio = pix.devicePixelRatio()
+            self._icon_x = int(-pix.width() / ratio / 2)
+            self._icon_y = int(-pix.height() / ratio / 2)
         self.update()
 
     def angle(self):
@@ -74,14 +79,14 @@ class SelectorButton(QPushButton):
         if self._pixmap is None or self._pixmap.isNull():
             return
         painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        painter.translate(self.width() / 2, self.height() / 2)
-        painter.rotate(self._angle)
-        ratio = self._pixmap.devicePixelRatio() or 1.0
-        painter.drawPixmap(
-            int(-self._pixmap.width() / ratio / 2),
-            int(-self._pixmap.height() / ratio / 2),
-            self._pixmap,
-        )
+        center_x, center_y = self.width() / 2, self.height() / 2
+        if self._angle == 0 and center_x.is_integer() and center_y.is_integer():
+            painter.drawPixmap(
+                int(center_x) + self._icon_x, int(center_y) + self._icon_y, self._pixmap
+            )
+        else:
+            painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
+            painter.translate(center_x, center_y)
+            painter.rotate(self._angle)
+            painter.drawPixmap(self._icon_x, self._icon_y, self._pixmap)
         painter.end()

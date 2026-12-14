@@ -4,6 +4,9 @@
 """
 
 import pytest
+from PySide6.QtCore import QEvent, QPointF, Qt
+from PySide6.QtGui import QEnterEvent
+from PySide6.QtWidgets import QApplication
 
 from hero_side_ui import RangeCalendar
 from hero_side_ui.components.calendar import CalendarDate
@@ -51,12 +54,19 @@ def test_reverse_order_sorted(qtbot):
 
 
 def test_hover_preview(qtbot):
-    c = _make(qtbot)
-    c._on_date_clicked(CalendarDate(2026, 7, 10))  # 锚定
-    c._on_date_hovered(CalendarDate(2026, 7, 15))
+    """真实日期按钮收到进入事件后更新范围预览。"""
+    start, end = CalendarDate(2026, 7, 10), CalendarDate(2026, 7, 15)
+    c = _make(qtbot, value=(start, start))
+    c.show()
+    cells = {cell.date: cell for row in c._months[0]._cells for cell in row}
+    qtbot.mouseClick(cells[start], Qt.MouseButton.LeftButton)
+    pos = QPointF(cells[end].rect().center())
+    event = QEnterEvent(pos, pos, QPointF(cells[end].mapToGlobal(pos.toPoint())))
+    QApplication.sendEvent(cells[end], event)
     rng = c._state.highlighted_range()
-    assert rng[0].is_same_day(CalendarDate(2026, 7, 10))
-    assert rng[1].is_same_day(CalendarDate(2026, 7, 15))
+    assert rng == (start, end)
+    assert cells[end]._hover_anim is not None
+    QApplication.sendEvent(cells[end], QEvent(QEvent.Type.Leave))
 
 
 def test_is_range_flag(qtbot):

@@ -199,6 +199,8 @@ class _CalendarHeader(QWidget):
         self._prev_btn = Button(
             icon_only=True,
             icon="heroicons--chevron-left",
+            icon_size=self._sizes["nav_icon_size"],
+            icon_only_side=_BTN_SIDE,
             variant="light",
             color="default",
             size="md",
@@ -208,15 +210,14 @@ class _CalendarHeader(QWidget):
         self._next_btn = Button(
             icon_only=True,
             icon="heroicons--chevron-right",
+            icon_size=self._sizes["nav_icon_size"],
+            icon_only_side=_BTN_SIDE,
             variant="light",
             color="default",
             size="md",
             theme=self._theme,
             parent=self,
         )
-        # 边长走 set_icon_only_side：裸 setFixedSize 会被按钮自己的几何重置冲回尺寸档位的边长
-        self._prev_btn.set_icon_only_side(_BTN_SIDE)
-        self._next_btn.set_icon_only_side(_BTN_SIDE)
         self._prev_btn.clicked.connect(self.prev_clicked.emit)
         self._next_btn.clicked.connect(self.next_clicked.emit)
 

@@ -2,6 +2,7 @@
 
 import shiboken6
 from PySide6.QtCore import QPoint, Qt
+from PySide6.QtGui import QColor
 
 from ...themes import HEROUI_COLORS, INPUT_SIZES
 
@@ -27,24 +28,12 @@ class InputLayoutMixin:
             outside-top 用上方静态 label；outside-left 用左侧静态 label；
             inside 与 outside 共用浮动 label，差别只在浮起终点。
         """
-        has_label = self._has_label()
-
-        # 默认全部隐藏
-        self._outside_label.setVisible(False)
-        self._outside_left_label.setVisible(False)
-        self._inside_label.setVisible(False)
-
-        # outside-left 使用横向行布局，其他使用竖向
-        self._outside_left_row.setContentsMargins(0, 0, 0, 0)
-
-        if self._label_placement == "outside-top" and has_label:
-            # 静态 label 在上方
-            self._outside_label.setVisible(True)
-        elif self._label_placement == "outside-left" and has_label:
-            self._outside_left_label.setVisible(True)
-        elif self._label_placement in ("inside", "outside") and has_label:
-            # inside 与 outside 都用浮动 label 动画，差别只在浮起终点
-            self._inside_label.setVisible(True)
+        placement = self._label_placement if self._has_label() else None
+        if self._outside_label is not None:
+            self._outside_label.setVisible(placement == "outside-top")
+        if self._outside_left_label is not None:
+            self._outside_left_label.setVisible(placement == "outside-left")
+        self._inside_label.setVisible(placement in ("inside", "outside"))
 
     def _reposition_inside_label(self):
         """按当前动画 progress 手动摆放浮动 label 的位置。
@@ -84,9 +73,32 @@ class InputLayoutMixin:
 
         # 字号与字重交给 Text 自身管理，全局字体切换时才不会被重置。
         weight = "medium" if progress > 0.5 else "normal"
-        self._inside_label.set_size(round(font_size))
-        self._inside_label.set_weight(weight)
-        self._inside_label.adjustSize()
+        label = self._inside_label
+        label.set_size(round(font_size))
+        label.set_weight(weight)
+
+        c1 = self._label_color_resting
+        c2 = self._label_color_floated
+        r = int(c1.red() + (c2.red() - c1.red()) * progress)
+        g = int(c1.green() + (c2.green() - c1.green()) * progress)
+        b = int(c1.blue() + (c2.blue() - c1.blue()) * progress)
+        text = self._label_text
+        if self._is_required or any(char in text for char in "<&>"):
+            required = (
+                f" <span style='color:{HEROUI_COLORS['danger'][500]};'>*</span>"
+                if self._is_required and text
+                else ""
+            )
+            format_ = Qt.TextFormat.RichText
+            text = f"<span style='color:rgb({r},{g},{b});'>{text}</span>{required}"
+        else:
+            format_ = Qt.TextFormat.PlainText
+            label.set_color(QColor(r, g, b))
+        if label.textFormat() != format_:
+            label.setTextFormat(format_)
+        if label.text() != text:
+            label.setText(text)
+        label.adjustSize()
 
         # ---- 定位 ----
         # wrapper 在 Input 根坐标系中的位置
@@ -94,7 +106,6 @@ class InputLayoutMixin:
         wrapper_pos_in_self = self._wrapper.mapTo(self, QPoint(0, 0))
         wrapper_x = wrapper_pos_in_self.x()
         wrapper_y = wrapper_pos_in_self.y()
-        self._wrapper.width()
         wrapper_h = self._wrapper.height()
 
         # wrapper 内部 padding（用于决定 label 在 wrapper 内部的对齐基点）
@@ -124,24 +135,8 @@ class InputLayoutMixin:
         x = int(x_rest + (x_float - x_rest) * progress)
         y = int(y_rest + (y_float - y_rest) * progress)
 
-        self._inside_label.move(x, y)
-        self._inside_label.raise_()
-
-        # 颜色插值
-        c1 = self._label_color_resting
-        c2 = self._label_color_floated
-        r = int(c1.red() + (c2.red() - c1.red()) * progress)
-        g = int(c1.green() + (c2.green() - c1.green()) * progress)
-        b = int(c1.blue() + (c2.blue() - c1.blue()) * progress)
-
-        req_mark = ""
-        if self._is_required and self._label_text:
-            req_mark = f" <span style='color:{HEROUI_COLORS['danger'][500]};'>*</span>"
-        self._inside_label.setTextFormat(Qt.TextFormat.RichText)
-        self._inside_label.setText(
-            f"<span style='color:rgb({r},{g},{b});'>{self._label_text}</span>{req_mark}"
-        )
-        self._inside_label.adjustSize()
+        label.move(x, y)
+        label.raise_()
 
     def _on_label_progress(self, progress: float):
         """LabelFloatAnimation 的进度回调。

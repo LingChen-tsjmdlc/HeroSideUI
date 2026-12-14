@@ -2,17 +2,19 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QRect, QSize, Qt, Signal
+from PySide6.QtCore import QEasingCurve, QEvent, QRect, Qt, Signal
 from PySide6.QtGui import (
     QColor,
-    QFontMetrics,
     QPainter,
     QPainterPath,
 )
 from PySide6.QtWidgets import (
     QAbstractButton,
+    QApplication,
     QHBoxLayout,
     QLabel,
+    QSizePolicy,
+    QSpacerItem,
     QVBoxLayout,
     QWidget,
 )
@@ -20,12 +22,15 @@ from PySide6.QtWidgets import (
 from ...animation import (
     CheckDrawAnimation,
     paint_animated_check,
-    tween_value,
 )
-from ...core import StatePalette
+from ...core import FontProvider, StatePalette, ThemeProvider
+from ...core.scroll_style import _without_scrollbar_stylesheet
 from ...themes import LISTBOX_SIZES, RADIUS
-from ...utils import aligned_color_pair, load_svg_icon, safe_delete
+from ...utils import load_svg_icon, safe_delete
 from ..text import Text
+from ..text._elided import _ElidedText
+from ._item_palette import _ItemPaletteMixin
+from ._item_slots import _ItemSlotsMixin
 
 # ============================================================
 # 颜色解析
@@ -53,7 +58,7 @@ from ..text import Text
 # ============================================================
 
 
-class ListboxItem(QAbstractButton):
+class ListboxItem(_ItemPaletteMixin, _ItemSlotsMixin, QAbstractButton):
     """单个列表项，继承 QAbstractButton。
 
     样式由父 Listbox 经 apply_style 注入，用户不要手动调。
@@ -81,6 +86,7 @@ class ListboxItem(QAbstractButton):
         is_disabled: bool = False,
         show_divider: bool = False,
         parent=None,
+        _inline_title: bool = False,
     ):
         """初始化一个列表项。
 
@@ -94,8 +100,10 @@ class ListboxItem(QAbstractButton):
             is_disabled: 是否禁用。
             show_divider: 是否在项底部绘制分隔线。
             parent: 父控件。
+            _inline_title: 是否允许直接在行上绘制纯文本标题。
         """
         super().__init__(parent)
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, self.sizePolicy().verticalPolicy())
         self.setCursor(Qt.PointingHandCursor)
         self.setFocusPolicy(Qt.StrongFocus)
         self.setAttribute(Qt.WA_Hover, True)
@@ -126,7 +134,9 @@ class ListboxItem(QAbstractButton):
         self._color = "default"
         self._size = "md"
         self._radius = "sm"
-        self._theme = "light"
+        self._theme = ThemeProvider.instance().current_theme
+        self._has_listbox_style = False
+        self._tracks_standalone_theme = False
         self._disable_animation = False
         self._hide_selected_icon = False  # 对齐 HeroUI 源码 hideSelectedIcon=false：默认显示对勾
         self._highlight_on_focus = False
@@ -136,7 +146,7 @@ class ListboxItem(QAbstractButton):
         # 当前过渡色（tween 改这两个，paintEvent / 字色直接读）
         self._cur_bg = QColor(0, 0, 0, 0)
         self._cur_border = QColor(0, 0, 0, 0)
-        self._cur_text = StatePalette.text_default("light")
+        self._cur_text = StatePalette.text_default(self._theme)
         self._cur_indicator_alpha = (
             0.0  # 选中勾外层透明度（用于淡出，paint_animated_check 内部走 progress）
         )
@@ -145,77 +155,54 @@ class ListboxItem(QAbstractButton):
         self._text_anim_runner = None
         self._indicator_anim_runner = None
 
-        # 选中勾的"按路径描出 / 反向擦除"动画
-        # - 选中: progress 0 → 1（带 delay_in 让背景先铺开再描勾）
-        # - 取消: progress 1 → 0（按原路径反向把勾擦掉，节奏要明显快于描出，
-        #         避免"勾还在 hover 退出动画就开始消失"的体验拖沓）
-        # 由 CheckDrawAnimation 的 draw_out=True 启用反向擦除；外层不再走 alpha 淡出。
-        # easing_out 用 OutCubic（"快出慢收"），让擦除节奏与 in 段对称。
-        from PySide6.QtCore import QEasingCurve
-
-        self._check_anim = CheckDrawAnimation(
-            self,
-            on_step=lambda v: self.update(),
-            duration_in=400,
-            duration_out=120,
-            delay_in=80,
-            draw_out=True,
-            easing_out=QEasingCurve.Type.OutCubic,
-        )
+        # 首次播放描勾或擦除时才分配控制器和定时器。
+        self._check_anim: CheckDrawAnimation | None = None
 
         # 内部布局：HBox = [start_content] [wrapper(title/description)] [shortcut] [end_content / selectedIcon]
-        self._h = QHBoxLayout(self)
-        self._h.setContentsMargins(0, 0, 0, 0)  # padding 由 _content_margins 决定（见 _apply_size）
-        self._h.setSpacing(0)
+        self._h: QHBoxLayout | None = None
 
-        # start_content 槽（QWidget 或 SVG 名/路径，str 时内部包成 QLabel + pixmap）
-        self._start_label = QLabel(self)
-        self._start_label.setAttribute(Qt.WA_TranslucentBackground, True)
-        self._start_label.hide()
-        self._h.addWidget(self._start_label, 0, Qt.AlignVCenter)
+        # start_content 槽（QWidget 或 SVG 名/路径，str 时内部包成 QLabel + pixmap）；
+        # 前后置图标槽、描述、快捷键和对勾槽按需创建。
+        self._start_label: QLabel | None = None
         self._start_widget: QWidget | None = None
         self._start_src: str | None = None
 
         # wrapper: title + description
-        self._wrap = QWidget(self)
-        self._wrap.setAttribute(Qt.WA_TranslucentBackground, True)
-        self._wrap_v = QVBoxLayout(self._wrap)
-        self._wrap_v.setContentsMargins(0, 0, 0, 0)
-        self._wrap_v.setSpacing(0)
-        self._title_label = Text(self._title, parent=self._wrap, selectable=False)
-        self._title_label.setAttribute(Qt.WA_TranslucentBackground, True)
-        self._desc_label = Text(self._description, parent=self._wrap, selectable=False)
-        self._desc_label.setAttribute(Qt.WA_TranslucentBackground, True)
-        self._wrap_v.addWidget(self._title_label)
-        self._wrap_v.addWidget(self._desc_label)
-        if not self._description:
-            self._desc_label.hide()
-        self._h.addWidget(self._wrap, 1)
+        self._wrap_v: QVBoxLayout | None = None
+        self._title_widget: _ElidedText | None = None
+        self._title_font = None
+        self._inline_paint_text = None
+        self._desc_label: _ElidedText | None = None
 
-        # shortcut 标记
-        self._shortcut_label = Text(self._shortcut, parent=self, selectable=False)
-        self._shortcut_label.setAttribute(Qt.WA_TranslucentBackground, True)
-        if not self._shortcut:
-            self._shortcut_label.hide()
-        self._h.addWidget(self._shortcut_label, 0, Qt.AlignVCenter)
+        # shortcut 标记（有文案时才创建）
+        self._shortcut_label: Text | None = None
 
-        # end_content 槽
-        self._end_label = QLabel(self)
-        self._end_label.setAttribute(Qt.WA_TranslucentBackground, True)
-        self._end_label.hide()
-        self._h.addWidget(self._end_label, 0, Qt.AlignVCenter)
+        # end_content 槽（SVG 名时才创建 QLabel）
+        self._end_label: QLabel | None = None
         self._end_widget: QWidget | None = None
         self._end_src: str | None = None
 
-        # selectedIcon 占位槽 —— 用一个空 QWidget 占住对勾画的位置，
-        # 让 wrapper / shortcut / end_content 的 layout 自动避开（不会重叠）。
-        # 只在"会画对勾"的场景显示（selectable + hide_selected_icon=False + 没 end_content），
-        # 其他时候 hide()。paintEvent 里 `_paint_check` 直接画到这个槽的 geometry。
-        self._check_slot = QWidget(self)
-        self._check_slot.setAttribute(Qt.WA_TransparentForMouseEvents, True)
-        self._check_slot.setAttribute(Qt.WA_TranslucentBackground, True)
-        self._check_slot.hide()
-        self._h.addWidget(self._check_slot, 0, Qt.AlignVCenter)
+        # 布局占位保留右端对勾的位置，实际图标由行自身绘制。
+        self._check_slot: QSpacerItem | None = None
+        self._inline_check_width = 0
+
+        self._inline_title_accessible_name = (
+            _inline_title
+            and not (
+                description or shortcut or start_content is not None or end_content is not None
+            )
+            and not self._needs_title_layout(title)
+        )
+        if self._inline_title_accessible_name:
+            self.setAccessibleName(title)
+            self._apply_font()
+            FontProvider.instance().register(self)
+        else:
+            self._ensure_content_layout()
+        if self._description:
+            self._ensure_desc_label()
+        if self._shortcut:
+            self._ensure_shortcut_label()
 
         # 设置初始 content
         if start_content is not None:
@@ -270,8 +257,19 @@ class ListboxItem(QAbstractButton):
         Args:
             t: 新标题；同步更新标题标签显示。
         """
+        if self._inline_title_accessible_name and self.accessibleName() == self._title:
+            self.setAccessibleName(t)
         self._title = t
-        self._title_label.setText(t)
+        if self._h is None:
+            if self._needs_title_layout(t):
+                self._ensure_content_layout()
+            else:
+                self._inline_paint_text = None
+                self.updateGeometry()
+                self.update()
+                return
+        self._title_widget.setText(t)
+        self._refresh_shortcut_visibility()
 
     def description(self) -> str:
         """返回副标题（描述）文案。
@@ -288,8 +286,13 @@ class ListboxItem(QAbstractButton):
             d: 新描述；为空则隐藏描述标签。
         """
         self._description = d
-        self._desc_label.setText(d)
-        self._desc_label.setVisible(bool(d))
+        if d:
+            label = self._ensure_desc_label()
+            label.setText(d)
+            label.setVisible(True)
+        elif self._desc_label is not None:
+            self._desc_label.setText(d)
+            self._desc_label.setVisible(False)
 
     def shortcut_text(self) -> str:
         """返回快捷键标记文案。
@@ -306,8 +309,12 @@ class ListboxItem(QAbstractButton):
             s: 新快捷键文案；为空则隐藏快捷键标签。
         """
         self._shortcut = s
-        self._shortcut_label.setText(s)
-        self._shortcut_label.setVisible(bool(s))
+        if s:
+            label = self._ensure_shortcut_label()
+            label.setText(s)
+        elif self._shortcut_label is not None:
+            self._shortcut_label.setText(s)
+        self._refresh_shortcut_visibility()
 
     def is_disabled(self) -> bool:
         """返回是否处于禁用态。
@@ -362,10 +369,7 @@ class ListboxItem(QAbstractButton):
         self.setChecked(v)
         self.blockSignals(False)
         # 选中态变化：驱动对勾描边动画
-        if self._disable_animation:
-            self._check_anim.set_immediate(v)
-        else:
-            self._check_anim.play(v)
+        self._update_check(v)
         self._refresh_palette(animated=not self._disable_animation)
         self.selected_changed.emit(v)
 
@@ -400,14 +404,17 @@ class ListboxItem(QAbstractButton):
             safe_delete(self._start_widget)
             self._start_widget = None
         self._start_src = None
-        self._start_label.hide()
+        if self._start_label is not None:
+            self._start_label.hide()
 
         if content is None:
             return
+        self._ensure_content_layout()
         if isinstance(content, str):
             self._start_src = content
+            label = self._ensure_start_label()
             self._refresh_start_pixmap()
-            self._start_label.show()
+            label.show()
         elif isinstance(content, QWidget):
             self._start_widget = content
             self._h.insertWidget(0, content, 0, Qt.AlignVCenter)
@@ -427,25 +434,27 @@ class ListboxItem(QAbstractButton):
             safe_delete(self._end_widget)
             self._end_widget = None
         self._end_src = None
-        self._end_label.hide()
+        if self._end_label is not None:
+            self._end_label.hide()
 
         if content is None:
-            self._update_layout_spacing()
             self._refresh_check_slot()
+            self._update_layout_spacing()
             return
+        self._ensure_content_layout()
         if isinstance(content, str):
             self._end_src = content
+            self._refresh_check_slot()
+            label = self._ensure_end_label()
             self._refresh_end_pixmap()
-            self._end_label.show()
+            label.show()
         elif isinstance(content, QWidget):
             self._end_widget = content
-            # 插在 _check_slot 之前（_check_slot 永远在最右），确保 end_content
-            # 占据用户视觉关注的 endContent 槽位、selectedIcon 占位被 hide。
-            slot_idx = self._h.indexOf(self._check_slot)
-            insert_idx = slot_idx if slot_idx >= 0 else self._h.count()
-            self._h.insertWidget(insert_idx, content, 0, Qt.AlignVCenter)
+            self._refresh_check_slot()
+            self._h.addWidget(content, 0, Qt.AlignVCenter)
+        else:
+            self._refresh_check_slot()
         self._update_layout_spacing()
-        self._refresh_check_slot()
 
     # ------------------------------------------------------------
     # 父 Listbox 注入样式
@@ -480,10 +489,11 @@ class ListboxItem(QAbstractButton):
         self._color = color
         self._size = size
         self._radius = radius
-        self._theme = theme
+        self._has_listbox_style = True
+        self._set_effective_theme(theme)
         self._disable_animation = disable_animation
         if disable_animation:
-            self._check_anim.set_immediate(self._is_selected)
+            self._finish_check()
         self._hide_selected_icon = hide_selected_icon
         self._highlight_on_focus = highlight_on_focus
         self._selectable = selectable
@@ -492,6 +502,48 @@ class ListboxItem(QAbstractButton):
         self._refresh_pixmap_color()
         self._refresh_palette(animated=False)
         self.update()
+
+    def _set_effective_theme(self, theme: str) -> None:
+        """同步行及内置标签所用的主题。
+
+        Args:
+            theme: 列表项的有效主题名。
+        """
+        if self._theme == theme:
+            return
+        self._theme = theme
+        for label in (self._title_widget, self._desc_label, self._shortcut_label):
+            if label is not None:
+                label.set_theme(theme)
+
+    def _apply_standalone_theme(self, theme: str) -> None:
+        """更新独立行主题并结束旧颜色过渡。
+
+        Args:
+            theme: 更新后的全局主题名。
+        """
+        if self._has_listbox_style or self._theme == theme:
+            return
+        self._set_effective_theme(theme)
+        self._apply_size()
+        self._refresh_palette(animated=False)
+
+    def showEvent(self, event) -> None:
+        """首次独立显示时启用全局主题跟随。
+
+        Args:
+            event: Qt 显示事件。
+        """
+        super().showEvent(event)
+        self._apply_title_stylesheet()
+        if self._has_listbox_style or self._tracks_standalone_theme:
+            return
+        provider = ThemeProvider.instance()
+        provider.theme_changed.connect(self._apply_standalone_theme)
+        self._tracks_standalone_theme = True
+        self._set_effective_theme(provider.current_theme)
+        self._apply_size()
+        self._refresh_palette(animated=False)
 
     # ------------------------------------------------------------
     # 尺寸与字体
@@ -522,6 +574,12 @@ class ListboxItem(QAbstractButton):
     def _apply_size(self):
         """按当前 size 配置套用 layout margin / 字号 / 字重 / 快捷键样式并刷新几何。"""
         cfg = self._size_cfg()
+        if self._h is None:
+            self._apply_font()
+            self._refresh_check_slot()
+            self._inline_paint_text = None
+            self.updateGeometry()
+            return
 
         # 设置 layout margins
         self._h.setContentsMargins(
@@ -536,29 +594,25 @@ class ListboxItem(QAbstractButton):
         self._title_label.set_size(cfg["title_font_size"])
         self._title_label.set_weight("normal")
 
-        self._desc_label.set_size(cfg["desc_font_size"])
-        self._desc_label.set_color(StatePalette.text_description(self._theme).name())
+        if self._desc_label is not None:
+            self._desc_label.set_size(cfg["desc_font_size"])
+            self._desc_label.set_color(StatePalette.text_description(self._theme).name())
 
-        # shortcut：Text 负责字号/颜色；border/padding 仍走 QSS
-        # （Text.set_color 会重写整个 stylesheet，所以 border 要走 contentsMargins+另外 paint，
-        # 但这里为了保持 1px 边框观感不变，后续用 setProperty 传递 ——
-        # 最简单的做法是在 set_color 之后追加 styleSheet。）
-        self._shortcut_label.set_size(cfg["shortcut_font_size"])
-        self._shortcut_label.set_color(StatePalette.text_description(self._theme).name())
-        # set_color 以后 Text 的 styleSheet 存下了 color/background/selection-*，
-        # 另外追加一个外部 QSS（同个 QLabel 只能 setStyleSheet 一次，
-        # 所以干脆在这里完整重写 —— Text 下一次 _apply_color 会覆写，
-        # 为了避免折腰这里不走 set_color 而是直接 setStyleSheet 手制全套）
-        self._shortcut_label.setStyleSheet(
-            f"color: {StatePalette.text_description(self._theme).name()};"
-            f" border: 1px solid {StatePalette.shortcut_border(self._theme).name()};"
-            f" border-radius: {RADIUS['sm']};"
-            f" padding: 0 4px;"
-            f" background: transparent;"
-        )
+        # shortcut：Text 负责字号/颜色；border/padding 走完整 QSS 重写（Text 下一次
+        # _apply_color 会覆写，所以这里不走 set_color 而是手写全套）。
+        if self._shortcut_label is not None:
+            self._shortcut_label.set_size(cfg["shortcut_font_size"])
+            self._shortcut_label.set_color(StatePalette.text_description(self._theme).name())
+            self._shortcut_label.setStyleSheet(
+                f"color: {StatePalette.text_description(self._theme).name()};"
+                f" border: 1px solid {StatePalette.shortcut_border(self._theme).name()};"
+                f" border-radius: {RADIUS['sm']};"
+                f" padding: 0 4px;"
+                f" background: transparent;"
+            )
 
-        self._update_layout_spacing()
         self._refresh_check_slot()
+        self._update_layout_spacing()
         self.updateGeometry()
 
     def _refresh_check_slot(self):
@@ -571,46 +625,69 @@ class ListboxItem(QAbstractButton):
             and self._end_widget is None
             and self._end_src is None
         )
+        if self._h is None:
+            self._inline_check_width = box + cfg["item_gap"] if will_show_check else 0
+            self._inline_paint_text = None
+            return
         if will_show_check:
-            self._check_slot.setFixedSize(box, box)
-            self._check_slot.show()
-        else:
-            self._check_slot.hide()
+            width = box + self._h.spacing()
+            if self._check_slot is None:
+                self._check_slot = QSpacerItem(
+                    width, box, QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Minimum
+                )
+                self._h.addSpacerItem(self._check_slot)
+            elif self._check_slot.sizeHint().width() != width:
+                self._check_slot.changeSize(
+                    width, box, QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Minimum
+                )
+                self._h.invalidate()
+        elif self._check_slot is not None:
+            self._h.removeItem(self._check_slot)
+            self._check_slot = None
 
     def _update_layout_spacing(self):
         """根据 description / shortcut 是否存在刷新可见性与几何尺寸。"""
         # 没有 description 时把 wrap 缩成单行高度
-        self._desc_label.setVisible(bool(self._description))
-        self._shortcut_label.setVisible(bool(self._shortcut))
+        if self._desc_label is not None:
+            self._desc_label.setVisible(bool(self._description))
+        self._refresh_shortcut_visibility()
         # 强制刷新尺寸
         self.updateGeometry()
 
-    def sizeHint(self) -> QSize:
-        """返回推荐尺寸（高度含 title/description 与 divider，宽度估算）。
+    def resizeEvent(self, event):
+        """调整尺寸后重新判断快捷键是否放得下。
 
-        Returns:
-            QSize: 推荐宽高。
+        Args:
+            event: Qt 尺寸调整事件。
         """
-        cfg = self._size_cfg()
-        # 基础高度 = title font + 上下 padding；有 description 时再加 desc 行
-        title_h = QFontMetrics(self._title_label.font()).height()
-        h = title_h + cfg["item_padding_y"] * 2
-        if self._description:
-            desc_h = QFontMetrics(self._desc_label.font()).height()
-            h += desc_h
-        # 估算宽度（不强求精确，layout 会自己拉伸）
-        w = self._title_label.sizeHint().width() + cfg["item_padding_x"] * 2 + 32
-        if self._show_divider:
-            h += cfg["divider_margin_bot"] + cfg["divider_height"]
-        return QSize(max(w, 80), h)
+        super().resizeEvent(event)
+        self._inline_paint_text = None
+        self._refresh_shortcut_visibility()
 
-    def minimumSizeHint(self) -> QSize:
-        """返回最小尺寸（等同 sizeHint）。
+    def changeEvent(self, event):
+        """在布局方向、边距或样式变化后刷新标题。
 
-        Returns:
-            QSize: 最小宽高。
+        Args:
+            event: Qt 状态变更事件。
         """
-        return self.sizeHint()
+        self._inline_paint_text = None
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.StyleChange:
+            self._apply_title_stylesheet()
+
+    def _apply_title_stylesheet(self) -> None:
+        """让调用方的样式表按原有标签规则生效。"""
+        if getattr(self, "_title_font", None) is None:
+            return
+        if _without_scrollbar_stylesheet(QApplication.instance().styleSheet()).strip():
+            self._ensure_content_layout()
+            return
+        widget = self
+        while widget is not None:
+            if widget.styleSheet():
+                self._ensure_content_layout()
+                return
+            widget = widget.parentWidget()
 
     # ------------------------------------------------------------
     # icon pixmap 着色
@@ -628,8 +705,9 @@ class ListboxItem(QAbstractButton):
         size = cfg["title_font_size"] + 2
         c = self._cur_text if self._cur_text.isValid() else StatePalette.text_default(self._theme)
         pix = load_svg_icon(self._start_src, size=size, color=c)
-        self._start_label.setPixmap(pix)
-        self._start_label.setFixedSize(size, size)
+        label = self._ensure_start_label()
+        label.setPixmap(pix)
+        label.setFixedSize(size, size)
 
     def _refresh_end_pixmap(self):
         """按当前文字色重绘 end_content 的 SVG 图标。"""
@@ -639,8 +717,9 @@ class ListboxItem(QAbstractButton):
         size = cfg["title_font_size"] + 2
         c = self._cur_text if self._cur_text.isValid() else StatePalette.text_default(self._theme)
         pix = load_svg_icon(self._end_src, size=size, color=c)
-        self._end_label.setPixmap(pix)
-        self._end_label.setFixedSize(size, size)
+        label = self._ensure_end_label()
+        label.setPixmap(pix)
+        label.setFixedSize(size, size)
 
     # ------------------------------------------------------------
     # 状态变化
@@ -693,12 +772,39 @@ class ListboxItem(QAbstractButton):
         if not self._selectable:
             return
         self._is_selected = checked
-        if self._disable_animation:
-            self._check_anim.set_immediate(checked)
-        else:
-            self._check_anim.play(checked)
+        self._update_check(checked)
         self._refresh_palette(animated=not self._disable_animation)
         self.selected_changed.emit(checked)
+
+    def _update_check(self, checked: bool) -> None:
+        """按选中状态创建或更新对勾动画。
+
+        Args:
+            checked: 列表项当前是否选中。
+        """
+        if self._disable_animation:
+            self._finish_check()
+            return
+        if self._check_anim is None:
+            self._check_anim = CheckDrawAnimation(
+                self,
+                on_step=lambda _progress: self.update(),
+                duration_in=400,
+                duration_out=120,
+                delay_in=80,
+                draw_out=True,
+                easing_out=QEasingCurve.Type.OutCubic,
+            )
+            if not checked:
+                # 从无动画的选中态切换回来时，仍从完整对勾开始擦除。
+                self._check_anim.set_immediate(True)
+        self._check_anim.play(checked)
+
+    def _finish_check(self) -> None:
+        """结束当前过渡，按已选状态绘制对勾。"""
+        if self._check_anim is not None:
+            self._check_anim.set_immediate(self._is_selected)
+        self.update()
 
     def mouseReleaseEvent(self, e):
         """鼠标释放：处理守卫拦截与 activated 发射。
@@ -759,157 +865,26 @@ class ListboxItem(QAbstractButton):
         return None
 
     # ------------------------------------------------------------
-    # palette 计算（动画）
-    # ------------------------------------------------------------
-    def _is_active(self) -> bool:
-        """是否处于"高亮"态（hover/focus(if highlight_on_focus)/selected）。"""
-        if self._is_disabled:
-            return False
-        if self._is_hover:
-            return True
-        # 键盘导航来源的 focus 永远算 active(零配置体验)
-        if self._is_keyboard_focused:
-            return True
-        if self._highlight_on_focus and self._is_focused:
-            return True
-        if self._is_selected and self._selectable:
-            return True
-        return False
-
-    def _refresh_palette(self, *, animated: bool):
-        """根据当前状态计算目标 bg/border/text/indicator 并启动过渡动画。
-
-        Args:
-            animated: 是否以动画过渡；False 时立即设置终值。
-
-        Note:
-            透明端颜色经 aligned_color_pair 对齐色相，避免插值经过黑色产生灰边。
-        """
-        active = self._is_active()
-        # 目标色
-        if active:
-            target_bg = StatePalette.bg(self._variant, self._color, self._theme, "hover")
-            target_border = StatePalette.border(self._variant, self._color, self._theme, "hover")
-            target_text = StatePalette.text(self._variant, self._color, self._theme, "hover")
-        elif self._is_disabled and self._is_hover:
-            # disabled 但鼠标在上面:给一个"减弱版"hover 背景作为视觉反馈
-            # ——告诉用户"我知道你 hover 我,但我点不动",观感比完全无反应好。
-            # 字色保持 disabled 默认(不染深),对勾不显示(由 _is_active=False 决定)。
-            # alpha 系数 0.75:既明显感知到 hover,又区别于正常 hover 的"可点击"暗示。
-            base = StatePalette.bg(self._variant, self._color, self._theme, "hover")
-            target_bg = QColor(base)
-            target_bg.setAlpha(int(base.alpha() * 0.75))
-            target_border = QColor(0, 0, 0, 0)
-            target_text = StatePalette.text_default(self._theme)
-        else:
-            # 未激活：bg/border 透明（保留色相，避免插值经过黑色 → 见 _aligned_pair）
-            target_bg = QColor(0, 0, 0, 0)
-            target_border = QColor(0, 0, 0, 0)
-            target_text = StatePalette.text_default(self._theme)
-
-        # 选中勾的"可见开关"alpha：只受 hide_selected_icon 影响。
-        # 选中态本身的视觉过渡由 _check_anim.progress 负责（描出 / 反向擦除），
-        # 不让 alpha 同步淡出 —— 否则会和 progress 1→0 重叠成"双重消失"。
-        target_indicator = 0.0 if self._hide_selected_icon else 1.0
-
-        # 关键：透明色没有"色相"，直接 lerp(QColor(0,0,0,0) → 实色) 在 alpha 升起的同时 RGB
-        # 也从黑色拉过去，前半段会出现一抹深灰（用户截图里就是这个效果）。
-        # 解决：用 aligned_color_pair 把"透明端"的 RGB 对齐到"非透明端"的 RGB，alpha 保持 0；
-        # 这样插值就是纯粹的 alpha 起伏，色相全程稳定。
-        bg_start, bg_end = aligned_color_pair(self._cur_bg, target_bg)
-        bd_start, bd_end = aligned_color_pair(self._cur_border, target_border)
-
-        # 文字色：RGB 一定有效，直接 tween；但若起点是默认色、终点是 hover 色（或反过来），
-        # 中间也是同色域（灰 → 彩），不会经过黑/白，体感 OK，无需对齐。
-        tween_value(
-            self,
-            "_bg_anim_runner",
-            bg_start,
-            bg_end,
-            self._on_bg_step,
-            duration=self.HOVER_ANIM_DURATION,
-            animated=animated,
-        )
-        tween_value(
-            self,
-            "_border_anim_runner",
-            bd_start,
-            bd_end,
-            self._on_border_step,
-            duration=self.HOVER_ANIM_DURATION,
-            animated=animated,
-        )
-        tween_value(
-            self,
-            "_text_anim_runner",
-            QColor(self._cur_text),
-            QColor(target_text),
-            self._on_text_step,
-            duration=self.HOVER_ANIM_DURATION,
-            animated=animated,
-        )
-        tween_value(
-            self,
-            "_indicator_anim_runner",
-            float(self._cur_indicator_alpha),
-            float(target_indicator),
-            self._on_indicator_step,
-            duration=self.SELECT_ANIM_DURATION,
-            animated=animated,
-        )
-
-    def _on_bg_step(self, c):
-        """动画步：更新当前背景色并重绘。
-
-        Args:
-            c: 当前帧的 QColor。
-        """
-        self._cur_bg = QColor(c)
-        self.update()
-
-    def _on_border_step(self, c):
-        """动画步：更新当前边框色并重绘。
-
-        Args:
-            c: 当前帧的 QColor。
-        """
-        self._cur_border = QColor(c)
-        self.update()
-
-    def _on_text_step(self, c):
-        """动画步：更新当前文字色并刷新图标着色与重绘。
-
-        Args:
-            c: 当前帧的 QColor。
-        """
-        color = QColor(c)
-        changed = color != self._cur_text
-        self._cur_text = color
-        self._apply_text_color()
-        self._refresh_pixmap_color()
-        self.update()
-        if changed:
-            self.foreground_changed.emit(color)
-
-    def _on_indicator_step(self, v):
-        """动画步：更新选中勾透明度并重绘。
-
-        Args:
-            v: 当前帧的 indicator alpha（0~1）。
-        """
-        self._cur_indicator_alpha = float(v)
-        self.update()
-
-    def _apply_text_color(self):
-        """把当前过渡文字色应用到标题标签（description 固定 default-500）。"""
-        # title 用当前过渡色，description 总是 default-500（HeroUI menu 行为）
-        self._title_label.set_color(self._cur_text.name())
-
-    # ------------------------------------------------------------
     # 绘制
     # ------------------------------------------------------------
     def paintEvent(self, e):
         """重绘：绘制背景 / 边框 / 选中对勾 / 分隔线（禁用态降低不透明度）。"""
+        check_progress = 0.0
+        if self._cur_indicator_alpha > 0.001 and (
+            self._check_slot is not None or self._inline_check_width
+        ):
+            check_progress = (
+                float(self._is_selected) if self._check_anim is None else self._check_anim.progress
+            )
+        draw_check = check_progress > 0.001
+        if not (
+            self._cur_bg.alpha() or self._cur_border.alpha() or self._show_divider or draw_check
+        ):
+            if self._h is None and self._title:
+                painter = QPainter(self)
+                self._paint_inline_title(painter)
+                painter.end()
+            return
         if self._is_disabled:
             opacity = 0.5
         else:
@@ -952,8 +927,8 @@ class ListboxItem(QAbstractButton):
             )
 
         # 选中指示标记 (selectedIcon)：右侧画一个小勾
-        if self._cur_indicator_alpha > 0.001 and not self._hide_selected_icon:
-            self._paint_check(p, body_rect, cfg)
+        if draw_check:
+            self._paint_check(p, cfg, check_progress)
 
         # 分隔线
         if self._show_divider:
@@ -966,21 +941,36 @@ class ListboxItem(QAbstractButton):
             p.setOpacity(opacity)
             p.drawLine(body_rect.left(), divider_y, body_rect.right(), divider_y)
 
+        if self._h is None:
+            p.setOpacity(1.0)
+            p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+            self._paint_inline_title(p, clip=True)
         p.end()
 
-    def _paint_check(self, p: QPainter, rect: QRect, cfg: dict):
-        """画选中对勾，位置对齐 _check_slot，复用 paint_animated_check。"""
-        if self._end_widget is not None or self._end_src is not None:
-            return
-        if not self._check_slot.isVisible():
-            return
+    def _paint_check(self, p: QPainter, cfg: dict, progress: float):
+        """在对勾槽内绘制选中标记。
 
-        slot = self._check_slot.geometry()
+        Args:
+            p: 列表项当前的绘制器。
+            cfg: 列表项尺寸配置。
+            progress: 对勾路径的绘制进度，范围为 0 到 1。
+        """
+        if self._h is None:
+            space = self._inline_content_rect(cfg)
+            if self.layoutDirection() == Qt.LayoutDirection.LeftToRight:
+                space.setLeft(space.right() - self._inline_check_width + 1)
+        else:
+            space = self._check_slot.geometry()
+        side = int(cfg["selected_icon_size"] * 1.6)
+        x = space.x()
+        if self.layoutDirection() == Qt.LayoutDirection.LeftToRight:
+            x += cfg["item_gap"]
+        slot = QRect(x, space.y() + (space.height() - side) // 2, side, side)
         c = QColor(StatePalette.selected_indicator(self._variant, self._color, self._theme))
         paint_animated_check(
             p,
             slot,
             c,
-            progress=self._check_anim.progress,
+            progress=progress,
             opacity=self._cur_indicator_alpha,
         )

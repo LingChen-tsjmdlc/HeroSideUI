@@ -154,6 +154,25 @@ class CalendarDate:
             cal.add(icu.Calendar.DATE, days)
         return CalendarDate._from_icu(cal, self.identifier)
 
+    def consecutive_days(self, offset: int, count: int) -> list[CalendarDate]:
+        """用一个 ICU 游标读取连续日期。
+
+        Args:
+            offset: 首日相对当前日期的偏移。
+            count: 要读取的日期数。
+
+        Returns:
+            按时间排序的日期，使用当前历法。
+        """
+        cal = self._to_icu()
+        if offset:
+            cal.add(icu.Calendar.DATE, offset)
+        days = []
+        for _ in range(count):
+            days.append(CalendarDate._from_icu(cal, self.identifier))
+            cal.add(icu.Calendar.DATE, 1)
+        return days
+
     def with_fields(
         self, *, year: int | None = None, month: int | None = None, day: int | None = None
     ) -> CalendarDate:

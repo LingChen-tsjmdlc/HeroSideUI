@@ -9,6 +9,8 @@ from PySide6.QtCore import QEvent, Qt, Signal
 from PySide6.QtWidgets import QSizePolicy, QVBoxLayout, QWidget
 
 from ..._shared.selection import available_height_below, fit_popup_height
+from ..._shared.selection.lazy_popup import LazyPopupMixin, build_listbox_item
+from ..._shared.selection.trigger_paint import ScrollTriggerPaintMixin
 from ...core import ThemeProvider
 from ...themes import HEROUI_COLORS, RADIUS, SELECT_SIZES
 from ..input import Input
@@ -20,8 +22,12 @@ from ._end_content import _EndContentWidget
 from ._styling import _SelectStylingMixin
 
 
-class Select(_SelectStylingMixin, _SelectCallbacksMixin, QWidget):
+class Select(
+    ScrollTriggerPaintMixin, LazyPopupMixin, _SelectStylingMixin, _SelectCallbacksMixin, QWidget
+):
     """HeroUI 风格 Select（点击展开下拉，不能输入）。"""
+
+    _item_cls = ListboxItem
 
     # selection_changed 在 single 时发 Optional[str]，multiple 时发 set[str]。
     selection_changed = Signal(object)
@@ -140,6 +146,7 @@ class Select(_SelectStylingMixin, _SelectCallbacksMixin, QWidget):
 
         # ---------- props ----------
         self._items_data: list[dict] = []
+        self._item_specs: list = []
         self._selection_mode = selection_mode
         self._disallow_empty_selection = bool(disallow_empty_selection)
         self._is_clearable = bool(is_clearable)
@@ -184,6 +191,12 @@ class Select(_SelectStylingMixin, _SelectCallbacksMixin, QWidget):
         self._outer.setContentsMargins(0, 0, 0, 0)
         self._outer.setSpacing(0)
 
+        # ---------- end content ----------
+        self._end = _EndContentWidget(self._on_clear_clicked)
+        self._refresh_end_icons()
+        self._end.selector_btn.clicked.connect(self._on_selector_clicked)
+        self._refresh_end_btn_sizes()
+
         # ---------- Trigger（复用 Input 视觉） ----------
         self._input = Input(
             label=label,
@@ -196,6 +209,7 @@ class Select(_SelectStylingMixin, _SelectCallbacksMixin, QWidget):
             label_placement=label_placement,
             value="",
             start_content=start_content,
+            end_content=self._end,
             is_clearable=False,
             is_disabled=is_disabled,
             is_invalid=is_invalid,
@@ -203,78 +217,17 @@ class Select(_SelectStylingMixin, _SelectCallbacksMixin, QWidget):
             is_readonly=True,  # 永远 readonly：Select 不允许输入
             theme=theme,
         )
-        # 让 line_edit 视觉表现为可点击按钮：手型 + 不显示文本光标
-        self._input.line_edit.setReadOnly(True)
+        # 让只读 line_edit 视觉表现为可点击按钮。
         self._input.line_edit.setCursor(Qt.PointingHandCursor)
         # contextMenu 也禁掉（粘贴/复制无意义）
         self._input.line_edit.setContextMenuPolicy(Qt.NoContextMenu)
         self._outer.addWidget(self._input)
 
-        # ---------- end content ----------
-        self._end = _EndContentWidget()
-        self._refresh_end_icons()
-        self._end.clear_btn.clicked.connect(self._on_clear_clicked)
-        self._end.selector_btn.clicked.connect(self._on_selector_clicked)
-        self._input.set_end_content(self._end)
-        self._refresh_end_btn_sizes()
-
-        # ---------- Popover + ScrollShadow + Listbox ----------
-        self._popover = Popover(
-            color="default",
-            placement="bottom-start",
-            shadow="md",
-            radius="md",
-            backdrop="transparent",
-            trigger_scale_on_open=False,
-            allow_flip=True,  # 优先向下；窗口内下方放不下最小列表时才翻到上方
-            disable_animation=disable_animation,
-            theme=theme,
-        )
-        # Select 与 Autocomplete 同属高频下拉,用更短的开关动画。
-        self._popover.set_fade_durations(140, 100)
-        self._popover.attach(self._input, event="manual")
-
-        pop_content = PopoverContent()
-        pop_content.layout().setContentsMargins(0, 0, 0, 0)
-        pop_content.layout().setSpacing(0)
-        self._scroll = ScrollShadow(
-            orientation="vertical",
-            size=48,
-            hide_scrollbar=True,
-            theme=theme,
-        )
-        cfg_sel = SELECT_SIZES.get(size, SELECT_SIZES["md"])
-        self._scroll.setMaximumHeight(cfg_sel["popover_max_height"])
-        self._scroll.setMinimumWidth(self._input.sizeHint().width())
-        pop_content.layout().addWidget(self._scroll)
-
-        self._listbox = Listbox(
-            variant=self._listbox_variant,
-            color=self._listbox_color,
-            size=size,
-            selection_mode=selection_mode,
-            disallow_empty_selection=disallow_empty_selection,
-            disable_animation=disable_animation,
-            theme=theme,
-            empty_content=empty_content,
-            hide_selected_icon=False,
-        )
-        self._scroll.add_widget(self._listbox)
-        self._listbox.action.connect(self._on_listbox_action)
-        self._refresh_popover_height()
-
-        self._popover.set_content(pop_content)
-        self._popover.opened.connect(lambda: self._on_popover_open_changed(True))
-        self._popover.closed.connect(lambda: self._on_popover_open_changed(False))
-
-        # ---------- Items ----------
+        # ---------- Items（只存数据；弹层首次访问时才物化） ----------
         if items:
-            self.set_items(items)
+            self._set_item_specs(items)
 
         # ---------- 同步初始选中到 trigger 文本 ----------
-        if self._selected_keys:
-            self._listbox.set_selected_keys(self._selected_keys)
-            self._seed_selected_visual()
         self._sync_trigger_text()
 
         # ---------- 事件过滤 ----------
@@ -291,6 +244,68 @@ class Select(_SelectStylingMixin, _SelectCallbacksMixin, QWidget):
             ThemeProvider.instance().register(self)
 
         self._refresh_clear_visibility()
+
+    # ============================================================
+    # 弹层按需物化
+    # ============================================================
+    def _build_popup_parts(self) -> tuple:
+        """按当前状态创建弹层、滚动区和列表。
+
+        Returns:
+            (popover, scroll, listbox)。
+        """
+        theme = self._theme_mode
+        popover = Popover(
+            color="default",
+            placement="bottom-start",
+            shadow="md",
+            radius="md",
+            backdrop="transparent",
+            trigger_scale_on_open=False,
+            allow_flip=True,  # 优先向下；窗口内下方放不下最小列表时才翻到上方
+            disable_animation=self._disable_animation,
+            theme=theme,
+        )
+        # Select 与 Autocomplete 同属高频下拉,用更短的开关动画。
+        popover.set_fade_durations(140, 100)
+        popover.attach(self._input, event="manual")
+
+        pop_content = PopoverContent()
+        pop_content.layout().setContentsMargins(0, 0, 0, 0)
+        pop_content.layout().setSpacing(0)
+        scroll = ScrollShadow(orientation="vertical", size=48, hide_scrollbar=True, theme=theme)
+        cfg_sel = SELECT_SIZES.get(self._size, SELECT_SIZES["md"])
+        scroll.setMaximumHeight(cfg_sel["popover_max_height"])
+        scroll.setMinimumWidth(self._input.sizeHint().width())
+        pop_content.layout().addWidget(scroll)
+
+        listbox = Listbox(
+            variant=self._listbox_variant,
+            color=self._listbox_color,
+            size=self._size,
+            selection_mode=self._selection_mode,
+            disallow_empty_selection=self._disallow_empty_selection,
+            disable_animation=self._disable_animation,
+            theme=theme,
+            empty_content=self._empty_content,
+            hide_selected_icon=False,
+        )
+        scroll.add_widget(listbox)
+        listbox.action.connect(self._on_listbox_action)
+        popover.set_content(pop_content)
+        popover.opened.connect(lambda: self._on_popover_open_changed(True))
+        popover.closed.connect(lambda: self._on_popover_open_changed(False))
+        return popover, scroll, listbox
+
+    def _populate_popup(self) -> None:
+        """把条目、禁用与选中状态同步进已创建的列表。"""
+        listbox = self._popup_parts[2]
+        listbox.replace_items(build_listbox_item(spec, ListboxItem) for spec in self._item_specs)
+        self._apply_disabled_state()
+        if self._selected_keys:
+            listbox.set_selected_keys(self._selected_keys)
+            self._seed_selected_visual()
+        self._refresh_popover_height(prefer_below=self._is_open)
 
     # ============================================================
     # 主题
@@ -337,69 +352,31 @@ class Select(_SelectStylingMixin, _SelectCallbacksMixin, QWidget):
         else:
             return
         self._input.set_theme(theme)
-        self._listbox.set_theme(theme)
-        if hasattr(self._popover, "set_theme"):
-            self._popover.set_theme(theme)
-        if hasattr(self._scroll, "set_theme"):
-            self._scroll.set_theme(theme)
+        if self._popup_built:
+            popover, scroll, listbox = self._popup_parts
+            listbox.set_theme(theme)
+            if hasattr(popover, "set_theme"):
+                popover.set_theme(theme)
+            if hasattr(scroll, "set_theme"):
+                scroll.set_theme(theme)
         self._refresh_end_icons()
 
     # ============================================================
     # Items 装配
     # ============================================================
     def set_items(self, items: Iterable[dict | tuple | ListboxItem]):
-        """重建 items 列表并恢复选中态、trigger 文本与 popover 高度。
+        """重设条目并同步选中值、触发器和弹层高度。
 
         Args:
             items: 新的条目序列，元素可为 dict、tuple 或 ListboxItem。
+
+        Note:
+            弹层未物化时只更新数据模型；已物化则同步重建列表。
         """
-        self._listbox.clear()
-        self._items_data.clear()
-        for raw in items:
-            it = self._make_item(raw)
-            self._items_data.append({"key": it.key(), "label": it.title()})
-            self._listbox.add_item(it)
-        self._apply_disabled_state()
-        if self._selected_keys:
-            self._listbox.set_selected_keys(self._selected_keys)
-            self._seed_selected_visual()
+        self._set_item_specs(items)
+        if self._popup_built:
+            self._populate_popup()
         self._sync_trigger_text()
-        self._refresh_popover_height(prefer_below=self._is_open)
-
-    def _make_item(self, raw) -> ListboxItem:
-        """把 dict / tuple / ListboxItem 归一化为一个 ListboxItem。
-
-        Args:
-            raw: 原始条目，支持 dict、二元组或已有 ListboxItem。
-
-        Returns:
-            归一化后的 ListboxItem；无法识别时以字符串形式作为 key 与 label。
-        """
-        if isinstance(raw, ListboxItem):
-            return raw
-        if isinstance(raw, dict):
-            return ListboxItem(
-                raw.get("label", ""),
-                key=raw.get("key"),
-                description=raw.get("description", ""),
-                start_content=raw.get("start_content"),
-                end_content=raw.get("end_content"),
-                shortcut=raw.get("shortcut", ""),
-                is_disabled=raw.get("is_disabled", False),
-                show_divider=raw.get("show_divider", False),
-            )
-        if isinstance(raw, tuple) and len(raw) >= 2:
-            key, label = raw[0], raw[1]
-            return ListboxItem(label, key=key)
-        return ListboxItem(str(raw), key=str(raw))
-
-    def items(self) -> list[ListboxItem]:
-        """返回 listbox 当前的条目列表。"""
-        return self._listbox.items()
-
-    def item_by_key(self, key: str) -> ListboxItem | None:
-        """按 key 查找并返回对应条目，不存在时返回 None。"""
-        return self._listbox.item_by_key(key)
 
     # ============================================================
     # 公共 getter / setter
@@ -433,7 +410,8 @@ class Select(_SelectStylingMixin, _SelectCallbacksMixin, QWidget):
         if new_keys == self._selected_keys:
             return
         self._selected_keys = new_keys
-        self._listbox.set_selected_keys(new_keys)
+        if self._popup_built:
+            self._listbox.set_selected_keys(new_keys)
         self._sync_trigger_text()
         self._refresh_clear_visibility()
         self.selection_changed.emit(self._emit_selection_payload())
@@ -468,6 +446,8 @@ class Select(_SelectStylingMixin, _SelectCallbacksMixin, QWidget):
         Args:
             prefer_below: 是否把触发控件下方的剩余空间计入上限。
         """
+        if not self._popup_built and not prefer_below:
+            return  # 闭合态无弹层可调；要求按下方空间对齐时视为访问弹层
         available = self._available_scroll_height_below() if prefer_below else None
         fit_popup_height(self._scroll, self._listbox, self._popover_max_height(), available)
 
@@ -507,11 +487,7 @@ class Select(_SelectStylingMixin, _SelectCallbacksMixin, QWidget):
     # ============================================================
     def _selected_labels(self) -> list[str]:
         """按 items 出现顺序返回当前选中项的 label，缺失项跳过。"""
-        labels = []
-        for it in self._listbox.items():
-            if it.key() in self._selected_keys:
-                labels.append(it.title())
-        return labels
+        return [d["label"] for d in self._items_data if d["key"] in self._selected_keys]
 
     def _sync_trigger_text(self):
         """按选中项 label 刷新 trigger 文本并兜底复位浮动 label 状态。
@@ -577,7 +553,7 @@ class Select(_SelectStylingMixin, _SelectCallbacksMixin, QWidget):
             return
         self._color = color
         self._input.set_color(color)
-        if self._listbox_color == self._color:
+        if self._listbox_color == self._color and self._popup_built:
             self._listbox.set_color(color)
         self._refresh_end_icons()
 
@@ -587,7 +563,8 @@ class Select(_SelectStylingMixin, _SelectCallbacksMixin, QWidget):
             return
         self._size = size
         self._input.set_size(size)
-        self._listbox.set_size(size)
+        if self._popup_built:
+            self._listbox.set_size(size)
         self._refresh_popover_height(prefer_below=self._is_open)
         self._refresh_end_btn_sizes()
         self._refresh_end_icons()
@@ -631,7 +608,8 @@ class Select(_SelectStylingMixin, _SelectCallbacksMixin, QWidget):
     def set_disallow_empty_selection(self, v: bool):
         """设置必选语义并透传给 listbox、刷新 clear 可见性。"""
         self._disallow_empty_selection = bool(v)
-        self._listbox.set_disallow_empty_selection(self._disallow_empty_selection)
+        if self._popup_built:
+            self._listbox.set_disallow_empty_selection(self._disallow_empty_selection)
         self._refresh_clear_visibility()
 
     def set_disabled_keys(self, keys: Iterable[str]):
@@ -645,8 +623,10 @@ class Select(_SelectStylingMixin, _SelectCallbacksMixin, QWidget):
         Note:
             readonly=True 时把所有条目并入禁用集合，实现整表禁选。
         """
+        if not self._popup_built:
+            return
         if self._user_is_readonly:
-            all_keys = {it.key() for it in self._listbox.items()}
+            all_keys = {d["key"] for d in self._items_data}
             effective = self._disabled_keys | all_keys
         else:
             effective = set(self._disabled_keys)
@@ -663,16 +643,16 @@ class Select(_SelectStylingMixin, _SelectCallbacksMixin, QWidget):
         # 启动的描勾动画，在首次打开 popover 前若没及时跑到 progress=1 / alpha=1，
         # 用户会看到"trigger 已显示选中文本，但下拉里没√"。这里把已选 item 直接
         # 推到稳定终态，跳过动画。
-        for it in self._listbox.items():
+        for it in self._popup_parts[2].items():
             if it.key() in self._selected_keys:
-                it._check_anim.set_immediate(True)
                 it._cur_indicator_alpha = 1.0
-                it.update()
+                it._finish_check()
 
     def set_empty_content(self, text: str | None):
         """记录空态文案并透传给 listbox。"""
         self._empty_content = text
-        self._listbox.set_empty_content(text)
+        if self._popup_built:
+            self._listbox.set_empty_content(text)
 
     # ------------------------------------------------------------
     # 宽度：外壳设宽直接生效（内部 Input 不再守下限，不需要转发）
@@ -707,12 +687,14 @@ class Select(_SelectStylingMixin, _SelectCallbacksMixin, QWidget):
         if mode not in self.VALID_SELECTION_MODES or mode == self._selection_mode:
             return
         self._selection_mode = mode
-        self._listbox.set_selection_mode(mode)
+        if self._popup_built:
+            self._listbox.set_selection_mode(mode)
         # 切到 single 时收敛多选
         if mode == "single" and len(self._selected_keys) > 1:
             keep = next(iter(self._selected_keys))
             self._selected_keys = {keep}
-            self._listbox.set_selected_keys(self._selected_keys)
+            if self._popup_built:
+                self._listbox.set_selected_keys(self._selected_keys)
         self._sync_trigger_text()
 
     # ============================================================
@@ -731,8 +713,9 @@ class Select(_SelectStylingMixin, _SelectCallbacksMixin, QWidget):
         """
         # ---- 鼠标点击：trigger 内任意位置（line_edit / wrapper / 浮动 label）
         # 都能 toggle popover ----
-        if obj in self._input.click_targets():
-            if event.type() == QEvent.MouseButtonRelease:
+        kind = event.type()
+        if kind == QEvent.MouseButtonRelease:
+            if obj in self._input.click_targets():
                 if not self._is_disabled and event.button() == Qt.LeftButton:
                     if self._just_committed:
                         # 守卫期：刚 commit 关闭 popover 后的同一帧点击吞掉
@@ -740,8 +723,12 @@ class Select(_SelectStylingMixin, _SelectCallbacksMixin, QWidget):
                     self.toggle()
                     return True
 
+        if kind == QEvent.Paint and obj is self._input.line_edit and obj.text():
+            obj._paint_elided_text()
+            return True
+
         # ---- 键盘事件：只在 line_edit 持有焦点时处理 ----
-        if obj is self._input.line_edit and event.type() == QEvent.KeyPress:
+        if kind == QEvent.KeyPress and obj is self._input.line_edit:
             key = event.key()
             if key in (Qt.Key_Down, Qt.Key_Up):
                 if not self._is_open:

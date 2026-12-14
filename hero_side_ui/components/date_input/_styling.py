@@ -1,12 +1,15 @@
 """DateInput 样式 mixin：外框复用 Input 决策，额外负责段四态配色。"""
 
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QGraphicsOpacityEffect, QSizePolicy
 
 from ..._shared.fields import InputStylingMixin, release_width_floor
 from ..._shared.fields.fg_override import input_fg_overrides
+from ...core import make_text_qfont
 from ...themes import DATE_INPUT_SIZES, HEROUI_COLORS, RADIUS
 from ...themes.width import SUGGESTED_WIDTH
+from ..text import Text
 
 
 class _DateInputStylingMixin(InputStylingMixin):
@@ -32,6 +35,7 @@ class _DateInputStylingMixin(InputStylingMixin):
             否则 wrapper 默认 Expanding 会撑满 root；用户锁过宽度时
             不再写 minWidth，并解除 wrapper 布局的 sizeConstraint。
         """
+        self._ensure_static_labels()
         is_dark = self._theme == "dark"
         size_config = self._size_config()
         colors = HEROUI_COLORS.get(self._color, HEROUI_COLORS["default"])
@@ -76,11 +80,11 @@ class _DateInputStylingMixin(InputStylingMixin):
         # ---- inside 模式下段行下移，给浮起的 label 让位 ----
         if is_inside:
             top_space = size_config["inside_input_top_space"]
-            self._inner_layout.setContentsMargins(0, top_space, 0, 0)
+            self._segment_layout.setContentsMargins(0, top_space, 0, 0)
             self._start_slot_layout.setContentsMargins(0, top_space, 0, 0)
             self._end_slot_layout.setContentsMargins(0, top_space, 0, 0)
         else:
-            self._inner_layout.setContentsMargins(0, 0, 0, 0)
+            self._segment_layout.setContentsMargins(0, 0, 0, 0)
             self._start_slot_layout.setContentsMargins(0, 0, 0, 0)
             self._end_slot_layout.setContentsMargins(0, 0, 0, 0)
 
@@ -114,11 +118,10 @@ class _DateInputStylingMixin(InputStylingMixin):
             req_mark = f" <span style='color:{HEROUI_COLORS['danger'][500]};'>*</span>"
         display_label = self._label_text + req_mark if self._label_text else ""
         for lbl in (self._outside_label, self._outside_left_label):
-            lbl.setText(display_label)
-            lbl.set_size(size_config["outside_label_font_size"])
-            lbl.set_color(self._label_color_floated.name())
-        self._inside_label.set_size(size_config["label_font_size"])
-
+            if lbl is not None:
+                lbl.setText(display_label)
+                lbl.set_size(size_config["outside_label_font_size"])
+                lbl.set_color(self._label_color_floated.name())
         # ---- start / end content ----
         self._render_adornment_icons(is_dark, colors, dc, size_config)
 
@@ -253,6 +256,7 @@ class _DateInputStylingMixin(InputStylingMixin):
             foreground-500 弱化色，不随填写状态变亮。
         """
         font_size = size_config["input_font_size"]
+        font = make_text_qfont(font_size)
         filled_color, placeholder_color = self._resolve_segment_text_colors(is_dark, colors, dc)
         fg_ov = self._fg_overrides(is_dark)
         if fg_ov["text"]:
@@ -265,7 +269,8 @@ class _DateInputStylingMixin(InputStylingMixin):
         padding_x = size_config["segment_padding_x"]
 
         for seg in self._segment_widgets:
-            seg.set_size(font_size)
+            if seg.font() != font:
+                seg.setFont(font)
             focused = seg.hasFocus()
             if seg.seg_type == "timeZone":
                 # 时区是只读元信息，恒定用弱化色，不参与聚焦态
@@ -285,7 +290,8 @@ class _DateInputStylingMixin(InputStylingMixin):
             )
 
         for lit in self._literal_widgets:
-            lit.set_size(font_size)
+            if lit.font() != font:
+                lit.setFont(font)
             # 分隔符在 HeroUI 里也走 segment slot，但没有 data-editable，
             # 因此恒定取 text-foreground-500（弱化色），不随填写状态变亮。
             lit.apply_visual(text_color=placeholder_color)
@@ -376,19 +382,29 @@ class _DateInputStylingMixin(InputStylingMixin):
         """
         helper_font = size_config["helper_font_size"]
         if self._is_invalid and self._error_message:
-            self._helper_label.setText(self._error_message)
-            self._helper_label.set_size(helper_font)
-            self._helper_label.set_color(HEROUI_COLORS["danger"][500])
-            self._helper_label.show()
+            text = self._error_message
+            color = HEROUI_COLORS["danger"][500]
         elif self._description:
-            self._helper_label.setText(self._description)
-            self._helper_label.set_size(helper_font)
-            self._helper_label.set_color(
-                self._fg_overrides(is_dark)["description"] or (dc[400] if is_dark else dc[500])
-            )
-            self._helper_label.show()
+            text = self._description
+            color = self._fg_overrides(is_dark)["description"] or (dc[400] if is_dark else dc[500])
         else:
-            self._helper_label.hide()
+            if self._helper_label is not None:
+                self._helper_label.hide()
+            return
+
+        label = self._helper_label
+        if label is None:
+            label = Text(
+                text, size=helper_font, color=color, selectable=False, word_wrap=True, parent=self
+            )
+            label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            self._root.addWidget(label)
+            self._helper_label = label
+        else:
+            label.setText(text)
+            label.set_size(helper_font)
+            label.set_color(color)
+        label.show()
 
     # ------------------------------------------------------------
     # 尺寸

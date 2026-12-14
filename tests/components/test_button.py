@@ -210,6 +210,23 @@ class TestButtonIconOnly:
         # 正方形：宽 == 高
         assert btn.size().width() == btn.size().height()
 
+    def test_initial_icon_only_side_survives_theme_change(self, qtbot):
+        """首次应用样式就使用指定边长，切换主题后仍保留显式图标尺寸。"""
+        btn = Button(
+            icon_only=True,
+            icon_only_side=30,
+            icon="heroicons--chevron-left",
+            icon_size=16,
+            theme="dark",
+        )
+        qtbot.addWidget(btn)
+        assert btn.size() == QSize(30, 30)
+        assert btn.iconSize() == QSize(16, 16)
+
+        btn.set_theme("light")
+        assert btn.size() == QSize(30, 30)
+        assert btn.iconSize() == QSize(16, 16)
+
     def test_icon_only_sm_size(self, qtbot):
         btn = Button(icon_only=True, size="sm")
         qtbot.addWidget(btn)

@@ -6,7 +6,6 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QEvent, Qt, Signal
-from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -16,9 +15,8 @@ from PySide6.QtWidgets import (
 
 from ..._shared.dates import VALID_GRANULARITIES, DateFieldState, DateTimeValue
 from ..._shared.fields import InputLayoutMixin, InputWrapper, SuggestedWidthMixin
-from ...animation import LabelFloatAnimation, UnderlineBar
+from ...animation import UnderlineBar
 from ...core import FontProvider, ThemeProvider
-from ...themes.colors import HEROUI_COLORS
 from ..text import Text
 from ._segment import _DateSegment, _SegmentLiteral
 from ._styling import _DateInputStylingMixin
@@ -160,20 +158,24 @@ class DateInput(SuggestedWidthMixin, _DateInputStylingMixin, InputLayoutMixin, Q
             include_date=self._include_date,
         )
         # 越界的初始值本身就该显示为 invalid，不能只看外部传参
-        self._is_invalid = is_invalid or self._state.is_invalid()
+        self._user_invalid = bool(is_invalid)
+        self._is_invalid = self._user_invalid or self._state.is_invalid()
 
         self._segment_widgets: list[_DateSegment] = []
         self._literal_widgets: list[_SegmentLiteral] = []
 
+        self._prepare_segments()
         self._setup_ui()
         self._rebuild_segments()
         self._bind_events()
         self._apply_styles()
-        self._update_label_animation(animate=False)
 
         if self._theme_mode == "auto":
             ThemeProvider.instance().register(self)
         FontProvider.instance().register(self)
+
+    def _prepare_segments(self) -> None:
+        """在构建控件前准备段状态，范围字段可在此初始化结束端。"""
 
     def _apply_font(self):
         """段文字宽度随字体变化，全局字体变化后重跑样式以重算最小宽度。"""
@@ -183,38 +185,21 @@ class DateInput(SuggestedWidthMixin, _DateInputStylingMixin, InputLayoutMixin, Q
     # UI 结构
     # ============================================================
     def _setup_ui(self):
-        """构建外框、段容器、浮动 label、helper 与 label 动画。
-
-        Note:
-            动画 parent=self，让动画随组件一起销毁，否则组件析构后
-            回调访问 self._wrapper 会撞上已删除的 C++ 对象。
-        """
+        """构建外框、段容器和标签。"""
         self.setObjectName(self._object_name)
 
         self._root = QVBoxLayout(self)
         self._root.setContentsMargins(0, 0, 0, 0)
         self._root.setSpacing(4)
 
-        # outside / outside-top 的静态 label
-        self._outside_label = Text(self._label_text, weight="medium", selectable=False)
-        self._outside_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        self._outside_label.setTextFormat(Qt.TextFormat.RichText)
-        self._root.addWidget(self._outside_label, 0, Qt.AlignmentFlag.AlignLeft)
+        self._outside_label = None
+        self._outside_left_label = None
 
         # outside-left 的横向行
         self._outside_left_row = QWidget(self)
         _row = QHBoxLayout(self._outside_left_row)
         _row.setContentsMargins(0, 0, 0, 0)
         _row.setSpacing(8)
-
-        self._outside_left_label = Text(self._label_text, weight="medium", selectable=False)
-        self._outside_left_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        self._outside_left_label.setTextFormat(Qt.TextFormat.RichText)
-        _row.addWidget(
-            self._outside_left_label,
-            0,
-            Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
-        )
 
         # 背景画布（与 Input 同一个 wrapper 实现）
         self._wrapper = InputWrapper(self._outside_left_row)
@@ -230,21 +215,14 @@ class DateInput(SuggestedWidthMixin, _DateInputStylingMixin, InputLayoutMixin, Q
         wrap_layout.addWidget(self._start_slot, 0, Qt.AlignmentFlag.AlignVCenter)
 
         # 段容器
-        self._inner = QWidget(self._wrapper)
-        self._inner_layout = QVBoxLayout(self._inner)
-        self._inner_layout.setContentsMargins(0, 0, 0, 0)
-        self._inner_layout.setSpacing(0)
-
-        self._segment_row = QWidget(self._inner)
+        self._segment_row = QWidget(self._wrapper)
         self._segment_layout = QHBoxLayout(self._segment_row)
         self._segment_layout.setContentsMargins(0, 0, 0, 0)
         self._segment_layout.setSpacing(0)
         self._segment_layout.setAlignment(
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
         )
-        self._inner_layout.addWidget(self._segment_row)
-
-        wrap_layout.addWidget(self._inner, 1)
+        wrap_layout.addWidget(self._segment_row, 1)
 
         self._end_slot = QWidget(self._wrapper)
         self._end_slot_layout = QHBoxLayout(self._end_slot)
@@ -260,27 +238,33 @@ class DateInput(SuggestedWidthMixin, _DateInputStylingMixin, InputLayoutMixin, Q
         self._root.addWidget(self._outside_left_row)
 
         # 浮动 label（inside / outside 两种 placement 共用）
-        self._inside_label = Text(self._label_text, parent=self, selectable=False)
+        self._inside_label = Text(parent=self, selectable=False, theme=self._theme)
         self._inside_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self._inside_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
         self._inside_label.raise_()
 
         # helper 区
-        self._helper_label = Text("", weight="normal", selectable=False)
-        self._helper_label.setWordWrap(True)
-        self._helper_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        self._helper_label.hide()
-        self._root.addWidget(self._helper_label)
+        self._helper_label: Text | None = None
 
-        # parent=self 让动画随组件一起销毁；否则组件已析构、动画仍在跑，
-        # 回调里访问 self._wrapper 会撞上已删除的 C++ 对象。
-        self._label_anim = LabelFloatAnimation(
-            on_progress=self._on_label_progress, duration=200, parent=self
-        )
-        self._label_color_resting = QColor(HEROUI_COLORS["default"][400])
-        self._label_color_floated = QColor(HEROUI_COLORS["default"][500])
-
-        self._relayout_for_label_placement()
+    def _ensure_static_labels(self) -> None:
+        """首次使用对应标签位置时创建静态标题。"""
+        if not self._has_label():
+            return
+        placement = self._label_placement
+        if placement == "outside-top" and self._outside_label is None:
+            label = Text(weight="medium", selectable=False)
+            label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            label.setTextFormat(Qt.TextFormat.RichText)
+            self._root.insertWidget(0, label, 0, Qt.AlignmentFlag.AlignLeft)
+            self._outside_label = label
+        if placement == "outside-left" and self._outside_left_label is None:
+            label = Text(weight="medium", selectable=False)
+            label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            label.setTextFormat(Qt.TextFormat.RichText)
+            self._outside_left_row.layout().insertWidget(
+                0, label, 0, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft
+            )
+            self._outside_left_label = label
 
     # ============================================================
     # 段的构建与刷新
@@ -300,7 +284,6 @@ class DateInput(SuggestedWidthMixin, _DateInputStylingMixin, InputLayoutMixin, Q
 
         self._add_segments(self._state, self._on_segment_edit, self._on_segment_focus_change)
 
-        self._refresh_segment_text()
         self._segment_row.setUpdatesEnabled(True)
 
     def _add_literal(self, text: str):
@@ -333,6 +316,8 @@ class DateInput(SuggestedWidthMixin, _DateInputStylingMixin, InputLayoutMixin, Q
             seg = _DateSegment(
                 spec.type,
                 min_digits=spec.min_digits,
+                text=state.segment_text(spec.type, spec.min_digits),
+                editable=spec.is_editable and not self._is_disabled,
                 on_edit=on_edit,
                 on_focus_move=self._on_segment_focus_move,
                 on_focus_change=on_focus_change,
@@ -340,17 +325,16 @@ class DateInput(SuggestedWidthMixin, _DateInputStylingMixin, InputLayoutMixin, Q
             )
             if field is not None:
                 seg.field = field
-            seg.set_editable(spec.is_editable and not self._is_disabled)
             seg.set_readonly(self._is_readonly)
             self._segment_layout.addWidget(seg)
             self._segment_widgets.append(seg)
 
     def _refresh_segment_text(self):
-        """把状态机里的段值写回各段控件并调整段行尺寸。"""
+        """把变动段值写回控件，由布局管理自然尺寸。"""
         for seg in self._segment_widgets:
-            seg.setText(self._state.segment_text(seg.seg_type, seg.min_digits))
-        # 段宽随文本变化，重新摆放浮动 label 与最小宽度
-        self._segment_row.adjustSize()
+            text = self._state.segment_text(seg.seg_type, seg.min_digits)
+            if seg.text() != text:
+                seg.setText(text)
 
     # ============================================================
     # 事件
@@ -447,7 +431,6 @@ class DateInput(SuggestedWidthMixin, _DateInputStylingMixin, InputLayoutMixin, Q
         self._is_focused = any_focused
 
         if any_focused != was_focused:
-            self._update_label_animation()
             if self._variant == "underlined":
                 if any_focused:
                     self._underline.expand()
@@ -487,7 +470,6 @@ class DateInput(SuggestedWidthMixin, _DateInputStylingMixin, InputLayoutMixin, Q
         self._refresh_segment_text()
         self._sync_invalid_from_state()
         self._apply_styles()
-        self._update_label_animation()
 
         after = self._state.value()
         if after != before:
@@ -539,7 +521,6 @@ class DateInput(SuggestedWidthMixin, _DateInputStylingMixin, InputLayoutMixin, Q
         self._refresh_segment_text()
         self._sync_invalid_from_state()
         self._apply_styles()
-        self._update_label_animation()
         self.value_changed.emit(self._state.value())
 
     def clear(self):
@@ -547,7 +528,6 @@ class DateInput(SuggestedWidthMixin, _DateInputStylingMixin, InputLayoutMixin, Q
         self._state.clear()
         self._refresh_segment_text()
         self._apply_styles()
-        self._update_label_animation()
         self.value_changed.emit(None)
 
     def set_granularity(self, granularity: str):
@@ -654,7 +634,6 @@ class DateInput(SuggestedWidthMixin, _DateInputStylingMixin, InputLayoutMixin, Q
         """
         self._label_text = label
         self._apply_styles()
-        self._update_label_animation()
 
     def set_color(self, color: str):
         """切换语义色并刷新样式。
@@ -701,7 +680,6 @@ class DateInput(SuggestedWidthMixin, _DateInputStylingMixin, InputLayoutMixin, Q
         self._label_placement = placement
         self._relayout_for_label_placement()
         self._apply_styles()
-        self._update_label_animation()
 
     def is_disabled(self) -> bool:
         """返回是否禁用。
@@ -874,28 +852,10 @@ class DateInput(SuggestedWidthMixin, _DateInputStylingMixin, InputLayoutMixin, Q
         """
         return self._state.has_any_input()
 
-    def _filled_within(self) -> bool:
-        """label 是否浮起。
-
-        Returns:
-            恒 True——段永远渲染占位符，内容区从不为空。
-        """
-        return True
-
-    def _update_label_animation(self, animate: bool = True):
-        """按 placement 与 label 状态驱动浮动动画。
-
-        Args:
-            animate: 是否播放过渡；构造期传 False 直达终态。
-
-        Note:
-            仅 inside / outside 两种 placement 参与动画，且需有 label。
-        """
-        if self._label_placement not in ("inside", "outside"):
-            return
-        if not self._has_label():
-            return
-        self._label_anim.set_state(self._filled_within(), animate=animate)
+    def _reposition_inside_label(self) -> None:
+        """日期段一直显示占位符，直接使用浮起标签的位置。"""
+        if self._has_label() and self._label_placement in ("inside", "outside"):
+            self._apply_label_progress(1.0)
 
 
 __all__ = ["DateInput"]

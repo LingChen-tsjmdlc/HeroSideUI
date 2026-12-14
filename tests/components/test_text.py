@@ -27,7 +27,7 @@ from hero_side_ui import (
     ThemeProvider,
     Title,
 )
-from hero_side_ui.themes import theme_values
+from hero_side_ui.themes import HEROUI_COLORS, theme_values
 
 
 @pytest.fixture(autouse=True)
@@ -97,6 +97,28 @@ class TestTextBasics:
         t = Text("Hi", theme="dark")
         qtbot.addWidget(t)
         assert _stylesheet_color(t) == "#ecedee"
+
+    def test_default_style_cache_follows_configured_tokens(self, qtbot, monkeypatch):
+        """验证字体及正文和选区配色缓存跟随配置更新。"""
+        original = Text("Original", theme="dark")
+        qtbot.addWidget(original)
+        monkeypatch.setitem(theme_values._state["font_size"], "md", 20)
+        monkeypatch.setitem(theme_values._state["surfaces"]["foreground"], "dark", "#123456")
+        monkeypatch.setitem(HEROUI_COLORS["primary"], 500, "#AB1234")
+
+        updated = Text("Updated", theme="dark")
+        qtbot.addWidget(updated)
+        assert updated.font().pixelSize() == 20
+        assert _stylesheet_color(updated) == "#123456"
+        palette = updated.palette()
+        assert palette.color(QPalette.ColorRole.HighlightedText) == QColor("#123456")
+        assert palette.color(QPalette.ColorRole.Highlight).name() == "#ab1234"
+
+        original.set_size("md")
+        original.set_theme("dark")
+        assert original.font().pixelSize() == 20
+        assert _stylesheet_color(original) == "#123456"
+        assert original.palette().color(QPalette.ColorRole.Highlight).name() == "#ab1234"
 
 
 # ============================================================

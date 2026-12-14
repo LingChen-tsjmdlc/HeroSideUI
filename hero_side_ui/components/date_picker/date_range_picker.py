@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QHBoxLayout, QSizePolicy, QWidget
 from ..button import Button
 from ..calendar import CalendarDate, RangeCalendar
 from ..date_input import DateTimeValue
+from ._lazy_panel import LazyCalendarPanelMixin
 from ._range_field import RangeValue, _RangeDateField
 
 _CALENDAR_ICON = "solar--calendar-bold"
@@ -20,7 +21,7 @@ _SELECTOR_BTN_SIZE = {"sm": 20, "md": 24, "lg": 28}
 _TIME_GRANULARITIES = ("hour", "minute", "second")
 
 
-class DateRangePicker(QWidget):
+class DateRangePicker(LazyCalendarPanelMixin, QWidget):
     """日期范围选择器：单输入框双段组 + 范围日历弹窗。
 
     Args:
@@ -129,6 +130,21 @@ class DateRangePicker(QWidget):
         self._has_time = granularity in _TIME_GRANULARITIES
         self._syncing = False
 
+        self._selector_btn = Button(
+            icon_only=True,
+            icon=_CALENDAR_ICON,
+            icon_size=_SELECTOR_ICON_SIZE.get(size, 18),
+            icon_only_side=_SELECTOR_BTN_SIZE.get(size, 28),
+            radius="full",
+            size="md",
+            variant="light",
+            color="default",
+            is_disabled=is_disabled,
+            theme=theme,
+        )
+        self._selector_btn.clicked.connect(self._on_selector_click)
+        selector_at_start = selector_button_placement == "start"
+
         self._field = _RangeDateField(
             label=label,
             value=start_value,
@@ -155,16 +171,15 @@ class DateRangePicker(QWidget):
             full_width=full_width,
             description=description,
             error_message=error_message,
+            start_content=self._selector_btn if selector_at_start else None,
+            end_content=None if selector_at_start else self._selector_btn,
             theme=theme,
             parent=self,
         )
 
-        init_range = None
-        if start_value is not None and end_value is not None:
-            init_range = (start_value.date, end_value.date)
-
-        self._calendar = RangeCalendar(
-            value=init_range,
+        # 日历与弹层按需物化：闭合态只保留输入框与触发按钮
+        self._make_calendar = lambda: RangeCalendar(
+            value=self._current_date_range(),
             min_value=min_value.date if min_value is not None else None,
             max_value=max_value.date if max_value is not None else None,
             color="primary" if color == "default" else color,
@@ -182,39 +197,13 @@ class DateRangePicker(QWidget):
             surface="popover",
             theme=theme,
         )
-
-        from ..popover import Popover
-
-        self._popover = Popover(
-            placement=popover_placement,
-            disable_animation=disable_animation,
-            close_on_scroll=False,
-            trigger_scale_on_open=False,
-            theme=theme,
-            parent=self,
-        )
-        self._popover.set_content(self._calendar)
-
-        self._selector_btn = Button(
-            icon_only=True,
-            icon=_CALENDAR_ICON,
-            icon_size=_SELECTOR_ICON_SIZE.get(size, 18),
-            radius="full",
-            size="md",
-            variant="light",
-            color="default",
-            is_disabled=is_disabled,
-            theme=theme,
-            parent=self,
-        )
-        self._selector_btn.set_icon_only_side(_SELECTOR_BTN_SIZE.get(size, 28))  # 持久边长
-        self._popover.attach(self._selector_btn, event="manual")
-        self._selector_btn.clicked.connect(self._on_selector_click)
-
-        if selector_button_placement == "start":
-            self._field.set_start_content(self._selector_btn)
-        else:
-            self._field.set_end_content(self._selector_btn)
+        self._popover_kwargs = {
+            "placement": popover_placement,
+            "disable_animation": disable_animation,
+            "close_on_scroll": False,
+            "trigger_scale_on_open": False,
+            "theme": theme,
+        }
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -224,7 +213,6 @@ class DateRangePicker(QWidget):
         horizontal = QSizePolicy.Policy.Expanding if full_width else QSizePolicy.Policy.Preferred
         self.setSizePolicy(horizontal, QSizePolicy.Policy.Fixed)
 
-        self._calendar.change.connect(self._on_calendar_change)
         self._field.range_changed.connect(self._on_field_change)
 
     # ----------------------------------------------------------------
@@ -235,10 +223,27 @@ class DateRangePicker(QWidget):
         """点击日历按钮：切换弹层开合；禁用时忽略。"""
         if self._field.is_disabled():
             return
-        if self._popover.is_open():
+        if self._panel_built and self._popover.is_open():
             self._popover.close()
         else:
             self._popover.open(near=self)
+
+    def _current_date_range(self):
+        """返回输入框两端齐全时的日期范围。
+
+        Returns:
+            (start, end) 日期元组；任一端缺失为 None。
+        """
+        start, end = self._field.range_value()
+        if start is not None and end is not None:
+            return (start.date, end.date)
+        return None
+
+    def _sync_calendar_from_input(self) -> None:
+        """面板物化后把输入框当前范围同步进日历。"""
+        rng = self._current_date_range()
+        if rng is not None:
+            self._calendar.set_value(rng)
 
     def _on_calendar_change(self, rng: tuple[CalendarDate, CalendarDate] | None):
         """日历选定范围 → 写回两组段。
@@ -279,7 +284,7 @@ class DateRangePicker(QWidget):
 
         self.value_changed.emit(self._field.range_value())
 
-        if end_cal is not None and not self._has_time:
+        if end_cal is not None and not self._has_time and self._panel_built:
             self._popover.close()
 
     def _on_field_change(self, value: RangeValue):
@@ -296,7 +301,7 @@ class DateRangePicker(QWidget):
         start, end = value
         self._syncing = True
         try:
-            if start is not None and end is not None:
+            if start is not None and end is not None and self._panel_built:
                 self._calendar.set_value((start.date, end.date))
         finally:
             self._syncing = False
@@ -327,7 +332,7 @@ class DateRangePicker(QWidget):
         self._syncing = True
         try:
             self._field.set_range_value((start, end))
-            if start is not None and end is not None:
+            if start is not None and end is not None and self._panel_built:
                 self._calendar.set_value((start.date, end.date))
         finally:
             self._syncing = False
@@ -353,7 +358,7 @@ class DateRangePicker(QWidget):
         """
         self._field.set_is_disabled(disabled)
         self._selector_btn.setEnabled(not disabled)
-        if disabled:
+        if disabled and self._panel_built:
             self._popover.close()
 
     def is_disabled(self) -> bool:
@@ -371,7 +376,8 @@ class DateRangePicker(QWidget):
 
     def close_calendar(self):
         """关闭日历弹层。"""
-        self._popover.close()
+        if self._panel_built:
+            self._popover.close()
 
     def is_calendar_open(self) -> bool:
         """日历弹层是否展开。
@@ -379,7 +385,7 @@ class DateRangePicker(QWidget):
         Returns:
             True 表示弹层当前可见。
         """
-        return self._popover.is_open()
+        return self._panel_built and self._popover.is_open()
 
     @property
     def date_field(self) -> _RangeDateField:

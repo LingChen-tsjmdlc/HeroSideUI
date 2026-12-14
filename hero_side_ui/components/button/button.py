@@ -51,6 +51,8 @@ class Button(ButtonConfigMixin, ButtonVisualMixin, QPushButton):
         theme: str | _Unset = UNSET,
         disable_ripple: bool | _Unset = UNSET,
         disable_animation: bool | _Unset = UNSET,
+        *,
+        icon_only_side: int | None = None,
     ):
         """创建按钮并装配样式、几何、水波纹与按压缩放。
 
@@ -70,6 +72,7 @@ class Button(ButtonConfigMixin, ButtonVisualMixin, QPushButton):
             theme: 主题名；auto 时跟随 ThemeProvider。
             disable_ripple: 是否关闭水波纹。
             disable_animation: 是否关闭按压与水波纹动画。
+            icon_only_side: 纯图标模式的固定边长，None 时按尺寸计算。
 
         Note:
             省略的外观参数继承按钮组默认值，独立按钮保留原有默认行为。
@@ -97,7 +100,7 @@ class Button(ButtonConfigMixin, ButtonVisualMixin, QPushButton):
         self._icon_src = icon
         self._icon_size_override = icon_size
         self._icon_color_override = icon_color  # 用户显式指定则覆盖自动配色
-        self._icon_only_side_override: int | None = None  # 外部锁 icon_only 边长(px)
+        self._icon_only_side_override = icon_only_side
         self._is_hovered = False
         self._theme = self._resolve_theme(self._theme_mode)
 

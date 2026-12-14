@@ -1,0 +1,128 @@
+{
+  "qt_platform": "windows",
+  "theme": "dark",
+  "widget_count": 1000,
+  "build_source": "benchmarks.preview._PreviewWindow.fixture_build_ms",
+  "samples": [
+    {
+      "phase": "before",
+      "round": 1,
+      "case": "Calendar",
+      "count": 1000,
+      "fixture_build_ms": 10759.0,
+      "construction_ms": 14366.4,
+      "show_to_paint_event_ms": 4677.1,
+      "show_processed_ms": 5835.5
+    },
+    {
+      "phase": "before",
+      "round": 1,
+      "case": "RangeCalendar",
+      "count": 1000,
+      "fixture_build_ms": 11198.0,
+      "construction_ms": 14871.1,
+      "show_to_paint_event_ms": 5047.0,
+      "show_processed_ms": 6217.8
+    },
+    {
+      "phase": "before",
+      "round": 1,
+      "case": "DateRangePicker",
+      "count": 1000,
+      "fixture_build_ms": 4366.9,
+      "construction_ms": 7038.8,
+      "show_to_paint_event_ms": 1516.3,
+      "show_processed_ms": 2248.1
+    },
+    {
+      "phase": "before",
+      "round": 2,
+      "case": "Calendar",
+      "count": 1000,
+      "fixture_build_ms": 9847.5,
+      "construction_ms": 13279.0,
+      "show_to_paint_event_ms": 3663.8,
+      "show_processed_ms": 4842.8
+    },
+    {
+      "phase": "before",
+      "round": 2,
+      "case": "RangeCalendar",
+      "count": 1000,
+      "fixture_build_ms": 9651.4,
+      "construction_ms": 12942.3,
+      "show_to_paint_event_ms": 4137.2,
+      "show_processed_ms": 5316.5
+    },
+    {
+      "phase": "before",
+      "round": 2,
+      "case": "DateRangePicker",
+      "count": 1000,
+      "fixture_build_ms": 4563.6,
+      "construction_ms": 7359.5,
+      "show_to_paint_event_ms": 1347.1,
+      "show_processed_ms": 2114.9
+    },
+    {
+      "phase": "after",
+      "round": 1,
+      "case": "Calendar",
+      "count": 1000,
+      "fixture_build_ms": 7302.4,
+      "construction_ms": 10030.7,
+      "show_to_paint_event_ms": 3465.4,
+      "show_processed_ms": 4771.7
+    },
+    {
+      "phase": "after",
+      "round": 1,
+      "case": "RangeCalendar",
+      "count": 1000,
+      "fixture_build_ms": 6683.6,
+      "construction_ms": 9384.4,
+      "show_to_paint_event_ms": 2755.5,
+      "show_processed_ms": 4222.2
+    },
+    {
+      "phase": "after",
+      "round": 1,
+      "case": "DateRangePicker",
+      "count": 1000,
+      "fixture_build_ms": 3397.4,
+      "construction_ms": 5366.3,
+      "show_to_paint_event_ms": 1384.6,
+      "show_processed_ms": 2028.9
+    },
+    {
+      "phase": "after",
+      "round": 2,
+      "case": "Calendar",
+      "count": 1000,
+      "fixture_build_ms": 6699.7,
+      "construction_ms": 9535.6,
+      "show_to_paint_event_ms": 3054.9,
+      "show_processed_ms": 4158.5
+    },
+    {
+      "phase": "after",
+      "round": 2,
+      "case": "RangeCalendar",
+      "count": 1000,
+      "fixture_build_ms": 6849.6,
+      "construction_ms": 9550.1,
+      "show_to_paint_event_ms": 3513.0,
+      "show_processed_ms": 5225.5
+    },
+    {
+      "phase": "after",
+      "round": 2,
+      "case": "DateRangePicker",
+      "count": 1000,
+      "fixture_build_ms": 3471.7,
+      "construction_ms": 5692.0,
+      "show_to_paint_event_ms": 1095.4,
+      "show_processed_ms": 1741.5
+    }
+  ]
+}

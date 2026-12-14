@@ -117,6 +117,22 @@ def test_get_weeks_fills_adjacent_months():
     assert any(d.month == 6 for d in weeks[0])
 
 
+@pytest.mark.parametrize(
+    "first",
+    [
+        CalendarDate(2026, 1, 1),
+        CalendarDate(1582, 10, 1),
+        CalendarDate(1448, 1, 1, "islamic-civil"),
+    ],
+)
+def test_week_batch_matches_single_day_arithmetic(first):
+    """验证连续日期保留跨月、历法换月和历史日号跳跃语义。"""
+    week_start = MON
+    leading = (first.weekday - week_start) % 7
+    dates = [day for week in get_weeks(first, week_start) for day in week]
+    assert dates == [first.add(days=i - leading) for i in range(len(dates))]
+
+
 def test_cell_state_empty():
     st = CalendarState()
     today = CalendarDate.today()

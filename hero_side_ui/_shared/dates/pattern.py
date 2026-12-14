@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 
 import icu
 
@@ -85,6 +86,7 @@ class SegmentSpec:
         return self.type == "literal"
 
 
+@lru_cache(maxsize=128)
 def build_pattern(
     *,
     locale: str = "en_US",

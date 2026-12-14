@@ -90,6 +90,27 @@ def test_date_segment_keeps_its_token_size_after_a_font_change(qtbot):
     assert seg.font().pixelSize() == size
 
 
+def test_date_segment_keeps_its_font_on_focus(qtbot):
+    """重设日期段的焦点样式时保留库字体及字号。"""
+    from PySide6.QtCore import Qt
+
+    w = DateInput(label="x")
+    qtbot.addWidget(w)
+    seg = w._segment_widgets[0]
+    font = seg.font()
+
+    w.show()
+    qtbot.waitExposed(w)
+    w.activateWindow()
+    seg.setFocus(Qt.FocusReason.TabFocusReason)
+    qtbot.waitUntil(seg.hasFocus)
+
+    assert seg.font() == font
+    FontProvider.instance().set_family(CHANGED)
+    assert seg.font().family() == CHANGED
+    assert seg.font().pixelSize() == font.pixelSize()
+
+
 def test_input_floating_label_keeps_its_size_after_a_font_change(qtbot):
     w = Input(label="x")
     qtbot.addWidget(w)

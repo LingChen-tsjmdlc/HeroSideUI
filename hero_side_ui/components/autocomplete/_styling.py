@@ -25,7 +25,7 @@ class _AutocompleteStylingMixin:
         # clear_btn 是 Button 组件:用 set_icon_only_side(持久化 override),
         # 不能直接 setFixedSize —— Button._apply_styles 在主题切换时会被 ThemeProvider
         # 触发,把 setFixedSize 重新设回 BUTTON_SIZES 算的 30/... px。
-        self._end.clear_btn.set_icon_only_side(size)
+        self._end.set_clear_side(size)
         self._end.selector_btn.setFixedSize(size, size)
         self._end._h.setSpacing(cfg["end_gap"])
 
@@ -42,8 +42,7 @@ class _AutocompleteStylingMixin:
         # Clear 按钮:用 Button 组件的高层 API —— 只传 icon name + size,
         # 颜色完全交给 Button 内部(light variant + default color 会渲染成柔和灰,
         # hover 时也会自动出 light hover bg)。铁律 3「高层意图 API」落地。
-        self._end.clear_btn.set_icon(self._clear_icon)
-        self._end.clear_btn.set_icon_size(cfg["clear_icon_size"])
+        self._end.set_clear_style(self._clear_icon, cfg["clear_icon_size"])
 
         # Selector chevron 颜色策略(对齐用户要求点 4):
         # - color == "default" → 用 default-500(灰)
@@ -82,7 +81,7 @@ class _AutocompleteStylingMixin:
             and not self._input.is_readonly()
             and (self._is_hovered or is_focused)
         )
-        self._end.clear_btn.setVisible(show)
+        self._end.set_clear_visible(show)
 
     # ============================================================
     # Hover 跟踪 —— 决定 clear 按钮显隐

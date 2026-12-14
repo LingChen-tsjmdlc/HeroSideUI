@@ -329,7 +329,7 @@ class MenuBar(QWidget):
             self.isEnabled()
             and self._groups[key].enabled
             and not menu.is_disabled()
-            and bool(menu.items())
+            and menu.has_items()
         )
 
     def _group_changed(self, key):

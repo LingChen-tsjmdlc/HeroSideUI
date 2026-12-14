@@ -5,8 +5,8 @@ from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 from ...core import StatePalette
 from ...themes import LISTBOX_SIZES
-from ...utils import load_svg_icon
-from ..text import Text
+from ...utils import load_svg_icon, safe_delete
+from ..text._elided import _ElidedText
 
 
 class _EmptyContentMixin:
@@ -24,13 +24,13 @@ class _EmptyContentMixin:
 
     def _rebuild_empty_widget(self):
         """销毁并重建空态 widget，恢复可见性并放回到原位置。"""
-        idx = self._list_v.indexOf(self._empty_widget)
+        old = self._empty_widget
+        idx = self._list_v.indexOf(old) if old is not None else -1
         # 用 isHidden() 而非 isVisible()：popover 关闭时 isVisible 会被父级压成 False
-        was_visible = not self._empty_widget.isHidden()
-        self._list_v.removeWidget(self._empty_widget)
-        from ...utils import safe_delete
-
-        safe_delete(self._empty_widget)
+        was_visible = old is not None and not old.isHidden()
+        if old is not None:
+            self._list_v.removeWidget(old)
+            safe_delete(old)
         self._empty_widget = self._build_empty_widget()
         cfg = LISTBOX_SIZES.get(self._size, LISTBOX_SIZES["md"])
         if self._empty_content_text:
@@ -48,7 +48,7 @@ class _EmptyContentMixin:
             self._list_v.addWidget(self._empty_widget)
         else:
             self._list_v.insertWidget(idx, self._empty_widget)
-        self._empty_label = self._empty_widget.findChild(QLabel, "heroEmptyText") or Text("")
+        self._empty_label = self._empty_widget.findChild(QLabel, "heroEmptyText")
         self._empty_widget.setVisible(was_visible)
 
     def set_empty_visible(self, visible: bool):
@@ -84,7 +84,7 @@ class _EmptyContentMixin:
                 cfg["item_padding_y"],
             )
             v.setSpacing(0)
-            text_label = Text(
+            text_label = _ElidedText(
                 self._empty_content_text,
                 parent=w,
                 color=StatePalette.text_description(self._theme).name(),
@@ -119,7 +119,7 @@ class _EmptyContentMixin:
         icon_label.setFixedSize(icon_size, icon_size)
         v.addWidget(icon_label, 0, Qt.AlignCenter)
 
-        en_label = Text(
+        en_label = _ElidedText(
             "Nothing to show",
             parent=w,
             size=cfg["title_font_size"],
@@ -129,9 +129,9 @@ class _EmptyContentMixin:
         en_label.setObjectName("heroEmptyText")
         en_label.setAttribute(Qt.WA_TranslucentBackground, True)
         en_label.setAlignment(Qt.AlignCenter)
-        v.addWidget(en_label, 0, Qt.AlignCenter)
+        v.addWidget(en_label)
 
-        cn_label = Text(
+        cn_label = _ElidedText(
             "暂无内容",
             parent=w,
             size=cfg["desc_font_size"],
@@ -141,6 +141,6 @@ class _EmptyContentMixin:
         cn_label.setObjectName("heroEmptyTextCn")
         cn_label.setAttribute(Qt.WA_TranslucentBackground, True)
         cn_label.setAlignment(Qt.AlignCenter)
-        v.addWidget(cn_label, 0, Qt.AlignCenter)
+        v.addWidget(cn_label)
 
         return w

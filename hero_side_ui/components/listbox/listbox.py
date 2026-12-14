@@ -17,7 +17,6 @@ from PySide6.QtWidgets import (
 from ...core import ThemeProvider
 from ...themes import LISTBOX_SIZES, RADIUS
 from ...utils import safe_delete
-from ..text import Text
 from ._empty import _EmptyContentMixin
 from ._keyboard import _KeyboardNavMixin
 from ._selection import _SelectionMixin
@@ -136,9 +135,7 @@ class Listbox(_KeyboardNavMixin, _SelectionMixin, _EmptyContentMixin, QWidget):
 
         # emptyContent：None/"" 走默认 icon + 中英双语；非空 str 单行文字
         self._empty_content_text = empty_content
-        self._empty_widget: QWidget = QWidget()  # 占位，立刻被 _rebuild_empty_widget 替换
-        self._list_v.addWidget(self._empty_widget)
-        self._empty_label: Text = Text("")
+        self._empty_widget: QWidget | None = None
         self._rebuild_empty_widget()
         self._empty_widget.hide()
         # 末尾 stretch：让 items 在父容器给的高度大于实际总高时顶部对齐
@@ -272,7 +269,18 @@ class Listbox(_KeyboardNavMixin, _SelectionMixin, _EmptyContentMixin, QWidget):
                 shortcut=shortcut,
                 is_disabled=is_disabled,
                 show_divider=show_divider,
+                _inline_title=True,
             )
+        self._append_item(it)
+        self._refresh_empty()
+        return it
+
+    def _append_item(self, it: ListboxItem) -> None:
+        """挂接并设置列表项样式，由调用方刷新空态。
+
+        Args:
+            it: 要加入的列表项。
+        """
         self._attach_item(it)
         # 插到 _empty_widget 之前；_empty_label 是 _empty_widget 内部子项 indexOf 永远 -1
         idx = self._list_v.indexOf(self._empty_widget)
@@ -281,9 +289,7 @@ class Listbox(_KeyboardNavMixin, _SelectionMixin, _EmptyContentMixin, QWidget):
         else:
             self._list_v.insertWidget(idx, it)
         self._items.append(it)
-        self._propagate_style()
-        self._refresh_empty()
-        return it
+        it.apply_style(**self._style_kwargs())
 
     def add_section(self, sec_or_title, *, show_divider: bool = False) -> ListboxSection:
         """追加一个分组（ListboxSection）。
@@ -309,7 +315,7 @@ class Listbox(_KeyboardNavMixin, _SelectionMixin, _EmptyContentMixin, QWidget):
         else:
             self._list_v.insertWidget(idx, sec)
         self._sections.append(sec)
-        self._propagate_style()
+        sec._apply_style(**self._style_kwargs())
         self._refresh_empty()
         return sec
 
@@ -322,6 +328,32 @@ class Listbox(_KeyboardNavMixin, _SelectionMixin, _EmptyContentMixin, QWidget):
             safe_delete(sec)
         self._sections.clear()
         self._selected_keys.clear()
+        self._refresh_empty()
+
+    def replace_items(self, items: Iterable[ListboxItem]) -> None:
+        """替换顶层列表项，并复用调用方再次传入的实例。
+
+        Args:
+            items: 按新顺序提供的列表项。
+        """
+        items = list(items)
+        if self._items or self._sections:
+            keep = set(items)
+            for item in self._items:
+                if item in keep:
+                    item.activated.disconnect(self._on_item_activated)
+                    if item.parentWidget() is not self._list:
+                        item.setParent(self._list)
+                    self._list_v.removeWidget(item)
+                else:
+                    safe_delete(item)
+            self._items.clear()
+            for section in self._sections:
+                safe_delete(section)
+            self._sections.clear()
+            self._selected_keys.clear()
+        for item in items:
+            self._append_item(item)
         self._refresh_empty()
 
     def items(self) -> list[ListboxItem]:
@@ -572,37 +604,38 @@ class Listbox(_KeyboardNavMixin, _SelectionMixin, _EmptyContentMixin, QWidget):
     # ------------------------------------------------------------
     # 样式下发
     # ------------------------------------------------------------
+    def _style_kwargs(self) -> dict:
+        """返回下发给 item / section 的当前统一样式参数。
+
+        Returns:
+            dict: 可直接展开传给 ``apply_style`` / ``_apply_style`` 的关键字参数。
+        """
+        return {
+            "variant": self._variant,
+            "color": self._color,
+            "size": self._size,
+            "radius": self._radius,
+            "theme": self._theme,
+            "disable_animation": self._disable_animation,
+            "hide_selected_icon": self._hide_selected_icon,
+            "highlight_on_focus": self._highlight_on_focus,
+            "selectable": self._selection_mode != "none",
+        }
+
     def _propagate_style(self):
-        """把当前 variant/color/size/radius/theme 等统一样式下发到所有 item 与 section。"""
+        """把当前统一样式下发到全部 item 与 section，并重建空态占位。
+
+        仅在 variant/color/size/theme 等整体样式变化时调用；追加单项只对新增项下发。
+        """
         cfg = LISTBOX_SIZES.get(self._size, LISTBOX_SIZES["md"])
         self._list_v.setSpacing(cfg["list_gap"])
         self._outer.setSpacing(cfg["group_gap"])
 
-        selectable = self._selection_mode != "none"
+        style = self._style_kwargs()
         for it in self._items:
-            it.apply_style(
-                variant=self._variant,
-                color=self._color,
-                size=self._size,
-                radius=self._radius,
-                theme=self._theme,
-                disable_animation=self._disable_animation,
-                hide_selected_icon=self._hide_selected_icon,
-                highlight_on_focus=self._highlight_on_focus,
-                selectable=selectable,
-            )
+            it.apply_style(**style)
         for sec in self._sections:
-            sec._apply_style(
-                variant=self._variant,
-                color=self._color,
-                size=self._size,
-                radius=self._radius,
-                theme=self._theme,
-                disable_animation=self._disable_animation,
-                hide_selected_icon=self._hide_selected_icon,
-                highlight_on_focus=self._highlight_on_focus,
-                selectable=selectable,
-            )
+            sec._apply_style(**style)
 
         # empty 占位主题/尺寸跟随
         self._rebuild_empty_widget()

@@ -11,44 +11,76 @@ from ..button import Button
 # endContentWrapper: [clear] + [selector]，对齐 HeroUI endContentWrapper slot
 # ============================================================
 class _EndContentWidget(QWidget):
-    def __init__(self, parent=None):
-        """构建 clear + selector 双按钮槽位。
+    def __init__(self, on_clear, parent=None):
+        """搭建右侧按钮区域，首次需要清除时创建清除按钮。
 
         Args:
-            parent: Qt 父对象。
-
-        Note:
-            左 margin 8px 让 clear 与输入文本保持间距（历史反馈：缺左边距
-            时 clear 像被裁进文本区）；两个按钮用 HeroSideUI 自己的 Button
-            / SelectorButton，着色与 hover 全部内置自管理。
+            on_clear: 点击清除按钮的回调。
+            parent: 父控件。
         """
         super().__init__(parent)
         self.setAttribute(Qt.WA_TranslucentBackground, True)
         self._h = QHBoxLayout(self)
-        # 左边 margin 8px:让 clear 按钮与 input 文本之间有清晰间距,不"贴脸"
-        # (用户反馈:之前 clear 看起来像被裁进文本区,实际是缺左 margin)。
-        # 右 0、上下 0:popover 触发钮与 input 右内边对齐。
         self._h.setContentsMargins(8, 0, 0, 0)
-        # clear 与 selector 之间 4px:两个按钮视觉上独立,而不是粘在一起。
         self._h.setSpacing(4)
         self._h.setAlignment(Qt.AlignVCenter)
-
-        # clear 按钮:用 HeroSideUI 自己的 Button 组件(铁律 3「高层意图 API」)。
-        # variant=light(无底,hover 才出淡灰) + radius=full(圆形点击区) +
-        # icon_only + size=sm。icon 颜色 / hover bg / ripple 全部 Button 内部
-        # 自管理 —— autocomplete 不需要手算 icon_color。
-        # setFixedSize 在外部 _refresh_end_btn_sizes 中强制覆盖 Button 自己
-        # icon_only 时算的 fixed size,让按钮严丝合缝嵌进 input row 高度。
-        self.clear_btn = Button(
-            variant="light",
-            color="default",
-            size="md",
-            radius="full",
-            icon_only=True,
-        )
-        self.clear_btn.setFocusPolicy(Qt.NoFocus)
-        self.clear_btn.hide()
-        self._h.addWidget(self.clear_btn, 0, Qt.AlignVCenter)
+        self._on_clear = on_clear
+        self._clear_btn = None
+        self.clear_icon = ""
+        self.clear_icon_size = 0
+        self.clear_side = 0
 
         self.selector_btn = _SelectorButton(self)
         self._h.addWidget(self.selector_btn, 0, Qt.AlignVCenter)
+
+    @property
+    def clear_btn(self) -> Button:
+        """返回清除按钮，首次访问时按当前外观创建。"""
+        if self._clear_btn is None:
+            self._clear_btn = Button(
+                variant="light",
+                color="default",
+                size="md",
+                radius="full",
+                icon_only=True,
+            )
+            self._clear_btn.setFocusPolicy(Qt.NoFocus)
+            self._clear_btn.set_icon(self.clear_icon)
+            self._clear_btn.set_icon_size(self.clear_icon_size)
+            self._clear_btn.set_icon_only_side(self.clear_side)
+            self._clear_btn.clicked.connect(self._on_clear)
+            self._clear_btn.hide()
+            self._h.insertWidget(0, self._clear_btn, 0, Qt.AlignVCenter)
+        return self._clear_btn
+
+    def set_clear_visible(self, visible: bool) -> None:
+        """仅在需要显示时创建按钮，再同步其可见性。
+
+        Args:
+            visible: 是否显示清除按钮。
+        """
+        if visible or self._clear_btn is not None:
+            self.clear_btn.setVisible(visible)
+
+    def set_clear_style(self, icon: str, icon_size: int) -> None:
+        """保存当前清除图标规格，刷新已创建的按钮。
+
+        Args:
+            icon: 图标名称或路径。
+            icon_size: 图标尺寸，单位像素。
+        """
+        self.clear_icon = icon
+        self.clear_icon_size = icon_size
+        if self._clear_btn is not None:
+            self._clear_btn.set_icon(icon)
+            self._clear_btn.set_icon_size(icon_size)
+
+    def set_clear_side(self, size: int) -> None:
+        """保存当前点击区大小，刷新已创建的按钮。
+
+        Args:
+            size: 正方形按钮的边长，单位像素。
+        """
+        self.clear_side = size
+        if self._clear_btn is not None:
+            self._clear_btn.set_icon_only_side(size)

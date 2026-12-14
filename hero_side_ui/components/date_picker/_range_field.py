@@ -18,8 +18,7 @@ class _RangeDateField(DateInput):
         separator: 两组段之间的分隔符。
     """
 
-    # 类级默认：super().__init__ 期间会调用 _rebuild_segments，
-    # 此时实例属性尚未赋值，靠类属性判空退回单组渲染
+    # 基类先创建起始端状态，范围端准备好后再一次性装配两组段。
     _end_state: DateFieldState | None = None
     _separator_text = "–"
 
@@ -40,15 +39,17 @@ class _RangeDateField(DateInput):
             **kwargs: 透传给 DateInput 的构造参数。
 
         Note:
-            类级默认的 _end_state=None 用于 super().__init__ 期间——
-            那时实例属性尚未赋值，_rebuild_segments 会退回单组渲染；
-            构造末尾再建 end 状态机并重建段。
+            两端状态就绪后一次性构建全部日期段。
         """
-        super().__init__(**kwargs)
-
         self._separator_text = separator
+        self._initial_end_value = end_value
+        super().__init__(**kwargs)
+        del self._initial_end_value
+
+    def _prepare_segments(self) -> None:
+        """在首次布局前创建结束端状态，并同步初始范围有效性。"""
         self._end_state = DateFieldState(
-            value=end_value,
+            value=self._initial_end_value,
             placeholder_value=self._state.placeholder,
             granularity=self._granularity,
             hour_cycle=self._hour_cycle,
@@ -59,25 +60,14 @@ class _RangeDateField(DateInput):
             hide_time_zone=self._hide_time_zone,
             should_force_leading_zeros=self._state.force_zeros,
         )
-        self._rebuild_segments()
         self._sync_invalid_from_state()
-        self._apply_styles()
-        self._update_label_animation(animate=False)
 
     # ------------------------------------------------------------------
     # 段构建
     # ------------------------------------------------------------------
 
     def _rebuild_segments(self):
-        """按 start / 分隔符 / end 的顺序重建两组段控件。
-
-        Note:
-            end 状态机尚未建立时（super 构造期）退回基类单组渲染。
-        """
-        if self._end_state is None:
-            super()._rebuild_segments()
-            return
-
+        """按 start / 分隔符 / end 的顺序重建两组段控件。"""
         from ...utils import clear_layout
 
         self._segment_row.setUpdatesEnabled(False)
@@ -91,7 +81,6 @@ class _RangeDateField(DateInput):
 
         self._build_group("end", self._end_state)
 
-        self._refresh_segment_text()
         self._segment_row.setUpdatesEnabled(True)
 
     def _build_group(self, field: str, state: DateFieldState):
@@ -126,8 +115,9 @@ class _RangeDateField(DateInput):
         """按各段的 field 归属把两个状态机的值写回段控件。"""
         for seg in self._segment_widgets:
             state = self._state_for(getattr(seg, "field", "start"))
-            seg.setText(state.segment_text(seg.seg_type, seg.min_digits))
-        self._segment_row.adjustSize()
+            text = state.segment_text(seg.seg_type, seg.min_digits)
+            if seg.text() != text:
+                seg.setText(text)
 
     # ------------------------------------------------------------------
     # 事件（field 维度）
@@ -164,7 +154,6 @@ class _RangeDateField(DateInput):
         self._refresh_segment_text()
         self._sync_invalid_from_state()
         self._apply_styles()
-        self._update_label_animation()
 
         after = self.range_value()
         if after != before:
@@ -190,7 +179,6 @@ class _RangeDateField(DateInput):
         self._is_focused = any_focused
 
         if any_focused != was_focused:
-            self._update_label_animation()
             if self._variant == "underlined":
                 if any_focused:
                     self._underline.expand()
@@ -291,7 +279,6 @@ class _RangeDateField(DateInput):
         self._refresh_segment_text()
         self._sync_invalid_from_state()
         self._apply_styles()
-        self._update_label_animation()
         self.range_changed.emit(self.range_value())
 
     def clear(self):
@@ -302,5 +289,4 @@ class _RangeDateField(DateInput):
         self._refresh_segment_text()
         self._sync_invalid_from_state()
         self._apply_styles()
-        self._update_label_animation()
         self.range_changed.emit(self.range_value())

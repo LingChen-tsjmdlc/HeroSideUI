@@ -1,0 +1,158 @@
+{
+  "qt_platform": "windows",
+  "theme": "dark",
+  "widget_count": 1000,
+  "build_source": "benchmarks.preview._PreviewWindow.fixture_build_ms",
+  "samples": [
+    {
+      "version": "before",
+      "round": 1,
+      "case": "Calendar",
+      "count": 1000,
+      "fixture_build_ms": 12438.2,
+      "construction_ms": 15214.2,
+      "show_to_paint_event_ms": 4113.7,
+      "show_processed_ms": 5311.4
+    },
+    {
+      "version": "before",
+      "round": 1,
+      "case": "RangeCalendar",
+      "count": 1000,
+      "fixture_build_ms": 12214.1,
+      "construction_ms": 14863.0,
+      "show_to_paint_event_ms": 3920.8,
+      "show_processed_ms": 5093.0
+    },
+    {
+      "version": "before",
+      "round": 1,
+      "case": "DateRangePicker",
+      "count": 1000,
+      "fixture_build_ms": 6598.3,
+      "construction_ms": 9038.7,
+      "show_to_paint_event_ms": 1613.3,
+      "show_processed_ms": 2319.3
+    },
+    {
+      "version": "before",
+      "round": 2,
+      "case": "Calendar",
+      "count": 1000,
+      "fixture_build_ms": 13549.9,
+      "construction_ms": 16777.7,
+      "show_to_paint_event_ms": 4371.2,
+      "show_processed_ms": 5553.1
+    },
+    {
+      "version": "before",
+      "round": 2,
+      "case": "RangeCalendar",
+      "count": 1000,
+      "fixture_build_ms": 12189.6,
+      "construction_ms": 14862.9,
+      "show_to_paint_event_ms": 3806.0,
+      "show_processed_ms": 4987.9
+    },
+    {
+      "version": "before",
+      "round": 2,
+      "case": "DateRangePicker",
+      "count": 1000,
+      "fixture_build_ms": 6400.5,
+      "construction_ms": 8789.0,
+      "show_to_paint_event_ms": 1213.9,
+      "show_processed_ms": 1900.1
+    },
+    {
+      "version": "after",
+      "round": 1,
+      "case": "Calendar",
+      "count": 1000,
+      "fixture_build_ms": 8224.7,
+      "construction_ms": 10907.3,
+      "show_to_paint_event_ms": 3534.3,
+      "show_processed_ms": 4699.4
+    },
+    {
+      "version": "after",
+      "round": 1,
+      "case": "RangeCalendar",
+      "count": 1000,
+      "fixture_build_ms": 7983.5,
+      "construction_ms": 10624.8,
+      "show_to_paint_event_ms": 3205.4,
+      "show_processed_ms": 4422.5
+    },
+    {
+      "version": "after",
+      "round": 1,
+      "case": "DateRangePicker",
+      "count": 1000,
+      "fixture_build_ms": 3825.0,
+      "construction_ms": 6124.0,
+      "show_to_paint_event_ms": 1615.5,
+      "show_processed_ms": 2323.1
+    },
+    {
+      "version": "after-reparent",
+      "round": 1,
+      "case": "Calendar",
+      "count": 1000,
+      "fixture_build_ms": 7839.9,
+      "construction_ms": 10373.9,
+      "show_to_paint_event_ms": 2954.0,
+      "show_processed_ms": 4201.4
+    },
+    {
+      "version": "after-reparent",
+      "round": 1,
+      "case": "RangeCalendar",
+      "count": 1000,
+      "fixture_build_ms": 7875.8,
+      "construction_ms": 10528.3,
+      "show_to_paint_event_ms": 3625.5,
+      "show_processed_ms": 4866.5
+    },
+    {
+      "version": "after-reparent",
+      "round": 1,
+      "case": "DateRangePicker",
+      "count": 1000,
+      "fixture_build_ms": 4162.9,
+      "construction_ms": 6273.2,
+      "show_to_paint_event_ms": 1167.9,
+      "show_processed_ms": 1895.7
+    },
+    {
+      "version": "after",
+      "round": 2,
+      "case": "Calendar",
+      "count": 1000,
+      "fixture_build_ms": 7618.5,
+      "construction_ms": 10212.0,
+      "show_to_paint_event_ms": 3159.1,
+      "show_processed_ms": 4330.1
+    },
+    {
+      "version": "after",
+      "round": 2,
+      "case": "RangeCalendar",
+      "count": 1000,
+      "fixture_build_ms": 8515.2,
+      "construction_ms": 11177.0,
+      "show_to_paint_event_ms": 3717.7,
+      "show_processed_ms": 4892.9
+    },
+    {
+      "version": "after",
+      "round": 2,
+      "case": "DateRangePicker",
+      "count": 1000,
+      "fixture_build_ms": 3987.3,
+      "construction_ms": 6106.2,
+      "show_to_paint_event_ms": 1197.4,
+      "show_processed_ms": 1899.2
+    }
+  ]
+}

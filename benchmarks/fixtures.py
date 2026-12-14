@@ -1,4 +1,4 @@
-"""为组件性能基线构造有实际内容的离屏场景。"""
+"""为性能测试和桌面预览构造有实际内容的场景。"""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from contents import asset_options, menu_options
 from PySide6.QtCore import QObject, QPoint
 from PySide6.QtGui import QColor, QPixmap
 from PySide6.QtWidgets import QGridLayout, QLabel, QWidget
@@ -14,9 +15,54 @@ import hero_side_ui as ui
 
 ASSETS = Path(__file__).resolve().parents[1] / "examples" / "video_player" / "assets"
 LABEL = "素材预览"
-OPTIONS = [{"key": str(i), "title": f"选项 {i:02d}"} for i in range(12)]
+# Select 与 Autocomplete 的字典入口只读 label，没有 title 回落；
+# 旧的 title 写法让这两类组件的 12 行文字全部为空。
+OPTIONS = asset_options()
 CODE = "\n".join(f"def item_{i}(value): return value * {i}" for i in range(30))
 MARKDOWN = "\n\n".join(f"### 章节 {i}\n\n一段带 **加粗** 和 `行内代码` 的说明。" for i in range(8))
+
+MASS_CASES = {
+    "mixed": (300, 1000, 2000),
+    "mixed-visible": (300, 1000),
+    "button-visible": (300, 1000),
+    "switch-visible": (300, 1000),
+    "select": (300, 1000),
+    "autocomplete": (300, 1000),
+    "form": (300, 1000),
+    "text": (1000, 3000),
+    "flow": (300, 1000, 3000),
+    "tree": (300, 1000, 3000),
+    "tree-collapsed": (300, 1000, 3000),
+    "table-default": (300, 1000),
+    "table-virtual": (300, 1000, 3000, 10000),
+    "listbox": (300, 1000, 3000),
+    "accordion": (300, 1000),
+}
+_EXCLUDED_CORE = {
+    "ContextMenuProvider",
+    "HeroSideUIProvider",
+    "ScrollStyle",
+    "SmoothScroll",
+    "StatePalette",
+    "ThemeProvider",
+}
+_SPECIAL = {"ContextMenu", "FlowLayout", "SystemTray", "ToastProvider"}
+
+
+def component_cases() -> list[str]:
+    """从库的公开导出收集组件名称。
+
+    Returns:
+        已排序的可视组件、容器及需要宿主的服务组件。
+    """
+    result = set(_SPECIAL)
+    for name in ui.__all__:
+        if not name[0].isupper() or name in _EXCLUDED_CORE:
+            continue
+        cls = getattr(ui, name)
+        if isinstance(cls, type) and issubclass(cls, QWidget):
+            result.add(name)
+    return sorted(result)
 
 
 @dataclass
@@ -108,19 +154,21 @@ def _card() -> QWidget:
     return widget
 
 
-def _scroll(count: int) -> QWidget:
+def _scroll(count: int, parent: QWidget | None = None) -> QWidget:
     """在滚动阴影容器中放入指定数量的文本行。
 
     Args:
         count: 需要滚动的文本行数。
+        parent: 滚动容器的最终父控件。
 
     Returns:
         固定高度的滚动阴影容器。
     """
-    widget = ui.ScrollShadow()
+    widget = ui.ScrollShadow(parent=parent)
     widget.setFixedHeight(380)
+    content = widget.content()
     for i in range(count):
-        widget.add_widget(ui.Text(f"素材 {i:04d}"))
+        widget.add_widget(ui.Text(f"素材 {i:04d}", parent=content))
     return widget
 
 
@@ -212,7 +260,7 @@ def _embedded(name: str, host: QWidget) -> Fixture:
             widget, action=lambda i: widget.set_selected((i + 1) % 5), action_name="切换标签页"
         )
     if name == "ScrollShadow":
-        return Fixture(_scroll(80))
+        return Fixture(_scroll(80, parent=host))
     if name == "Listbox":
         widget = _listbox(16)
         return Fixture(
@@ -276,7 +324,7 @@ def _embedded(name: str, host: QWidget) -> Fixture:
         anchor = ui.Button("打开", parent=host)
         layout.addWidget(anchor)
         if name == "ContextMenu":
-            widget = cls(target=anchor, items=OPTIONS, parent=host)
+            widget = cls(target=anchor, items=menu_options(), parent=host)
             return Fixture(
                 widget,
                 lambda: widget.popup(anchor.mapToGlobal(QPoint(5, 5))),
@@ -294,13 +342,14 @@ def _embedded(name: str, host: QWidget) -> Fixture:
             widget.attach(anchor, event="manual")
         return Fixture(widget, widget.open, widget.close, in_layout=False)
     if name == "MenuBar":
+        options = menu_options()
         widget = cls(
             groups=[
-                ui.MenuBarGroup("file", "&文件", OPTIONS),
-                ui.MenuBarGroup("edit", "&编辑", OPTIONS),
+                ui.MenuBarGroup("file", "&文件", options),
+                ui.MenuBarGroup("edit", "&编辑", options),
             ]
         )
-        return Fixture(widget, lambda: widget.open_menu("file"))
+        return Fixture(widget, lambda: widget.open_menu("file"), widget.close_menu)
     if name == "ToastRegion":
         widget = cls(parent=host)
         widget.add(ui.Toast("素材已保存", timeout=0))
@@ -432,12 +481,13 @@ _EMBEDDED = {
 _OPEN = {"Autocomplete", "ColorPalette", "ColorPicker", "Select", "ShortcutEditor"}
 
 
-def make_fixture(name: str, host: QWidget) -> Fixture:
+def make_fixture(name: str, host: QWidget, *, attach_on_create: bool = False) -> Fixture:
     """从公开入口构造一个带内容的基准样品。
 
     Args:
         name: 待测组件名。
         host: 离屏测试的窗口。
+        attach_on_create: 预览用，在日期组件构建时指定最终父控件。
 
     Returns:
         组件、挂载方式及可执行交互。
@@ -452,6 +502,8 @@ def make_fixture(name: str, host: QWidget) -> Fixture:
         props = {"text": LABEL}
     if name == "Calendar":
         props = {"value": ui.CalendarDate(2026, 12, 10)}
+    if attach_on_create and name in {"Calendar", "RangeCalendar", "DateRangePicker"}:
+        props = {**props, "parent": host}
     widget = cls(**props)
     if name == "RadioBase":
         return Fixture(widget, in_layout=False)
@@ -540,6 +592,9 @@ def mass_widget(name: str, count: int) -> QWidget:
     elif name == "select":
         cols = 10
         factories = [factories[6]]
+    elif name == "autocomplete":
+        cols = 10
+        factories = [lambda: ui.Autocomplete(label="搜索素材", items=OPTIONS, size="sm")]
     elif name == "form":
         cols = 10
         factories = [factories[4], factories[5], factories[6]]

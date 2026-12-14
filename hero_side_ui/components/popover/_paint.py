@@ -1,7 +1,7 @@
 """Popover paintEvent mixin：颜色/圆角解析 + 阴影主体箭头自绘。"""
 
 from PySide6.QtCore import QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QPainter, QPainterPath
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPixmap, QPixmapCache, QTransform
 
 from ...core.shadow_paint import layers_for, paint_inset, paint_shadow
 from ...themes import HEROUI_COLORS
@@ -85,11 +85,10 @@ class _PopoverPaintMixin:
             圆角主体 + 可选箭头。
         """
         painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
-
         # ---- 动画期间：只画缩放后的 pixmap，跳过常规绘制 ----
         if self._scale_proxy.is_active():
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
             w, h = self.width(), self.height()
             # 缩放锚点：靠近 trigger 的那一侧（arrow 所在边的中点）
             # 这样 scale 动画的视觉是"从 trigger 方向展开/收回"，更贴合 HeroUI
@@ -110,12 +109,65 @@ class _PopoverPaintMixin:
             return
 
         m = self._effective_frame_margins()
-        layers = layers_for(self._shadow, self._theme)
         bg = self._bg_color()
         radius = self._resolve_radius()
 
         # 内容矩形（即 frame 内层）
         content_rect = QRectF(m[0], m[1], self.width() - m[0] - m[2], self.height() - m[1] - m[3])
+        dirty = event.rect()
+        inner = content_rect.adjusted(radius + 2, radius + 2, -radius - 2, -radius - 2)
+        # 内描边只占主体边缘。透明主体仍走原绘制路径以保留阴影合成。
+        if not self._arrow and bg.alpha() == 255 and inner.contains(QRectF(dirty)):
+            painter.fillRect(dirty, bg)
+            return
+
+        layers = layers_for(self._shadow, self._theme)
+        # 浮层内容滚动时，背景和阴影通常保持原样。复用同一套框架绘制结果。
+        transform = painter.deviceTransform()
+        size = self.size()
+        if (
+            not self._arrow
+            and bg.alpha() == 255
+            and transform.type().value <= QTransform.TransformationType.TxTranslate.value
+            and transform.dx().is_integer()
+            and transform.dy().is_integer()
+            and 0 < size.width() <= 768
+            and 0 < size.height() <= 768
+        ):
+            frame_key = (size, m, radius, bg.rgba(), layers)
+            pixmap_key = getattr(self, "_paint_frame_pixmap_key", None)
+            pixmap = None
+            if pixmap_key is not None and self._paint_frame_key == frame_key:
+                pixmap = QPixmapCache.find(pixmap_key)
+            if pixmap is None:
+                pixmap = QPixmap(size)
+                pixmap.fill(Qt.GlobalColor.transparent)
+                frame_painter = QPainter(pixmap)
+                self._paint_frame(frame_painter, content_rect, radius, bg, layers)
+                frame_painter.end()
+                self._paint_frame_key = frame_key
+                self._paint_frame_pixmap_key = QPixmapCache.insert(pixmap)
+            painter.drawPixmap(0, 0, pixmap)
+            return
+
+        self._paint_frame(painter, content_rect, radius, bg, layers)
+        if self._arrow:
+            self._draw_arrow(painter, content_rect, bg)
+
+    def _paint_frame(
+        self, painter: QPainter, content_rect: QRectF, radius: float, bg: QColor, layers: tuple
+    ) -> None:
+        """绘制外阴影、主体和内描边。
+
+        Args:
+            painter: 外框使用的绘制器。
+            content_rect: 主体区域。
+            radius: 主体圆角半径。
+            bg: 主体背景色。
+            layers: 外阴影层配置。
+        """
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
 
         # ---- 1) 阴影：公共阴影（多层预合成 + 九宫格缓存）----
         paint_shadow(painter, content_rect, radius, layers)
@@ -125,10 +177,6 @@ class _PopoverPaintMixin:
         painter.setBrush(bg)
         painter.drawRoundedRect(content_rect, radius, radius)
         paint_inset(painter, content_rect, radius, layers)
-
-        # ---- 3) arrow（仅当 arrow=True）----
-        if self._arrow:
-            self._draw_arrow(painter, content_rect, bg)
 
     def _draw_arrow(self, painter: QPainter, content_rect: QRectF, bg: QColor):
         """根据当前 placement 自绘指向 trigger 的三角形箭头。

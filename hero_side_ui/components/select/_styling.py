@@ -16,7 +16,7 @@ class _SelectStylingMixin:
         """按当前尺寸配置刷新末尾按钮尺寸与布局间距。"""
         cfg = SELECT_SIZES.get(self._size, SELECT_SIZES["md"])
         size = cfg["end_btn_size"]
-        self._end.clear_btn.set_icon_only_side(size)
+        self._end.set_clear_side(size)
         self._end.selector_btn.setFixedSize(size, size)
         self._end._h.setSpacing(cfg["end_gap"])
 
@@ -25,8 +25,7 @@ class _SelectStylingMixin:
         cfg = SELECT_SIZES.get(self._size, SELECT_SIZES["md"])
 
         # Clear 按钮：交给 Button 自管 icon 着色
-        self._end.clear_btn.set_icon(self._clear_icon)
-        self._end.clear_btn.set_icon_size(cfg["clear_icon_size"])
+        self._end.set_clear_style(self._clear_icon, cfg["clear_icon_size"])
 
         # Selector chevron 颜色策略（对齐 HeroUI v2 select.ts:
         # color != default 时 selectorIcon 直接染主题色）
@@ -55,7 +54,7 @@ class _SelectStylingMixin:
             and not self._disallow_empty_selection
             and (self._is_hovered or is_focused)
         )
-        self._end.clear_btn.setVisible(show)
+        self._end.set_clear_visible(show)
 
     # ============================================================
     # Hover 跟踪

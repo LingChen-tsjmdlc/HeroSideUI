@@ -60,7 +60,8 @@ class _SelectCallbacksMixin:
         if self._disallow_empty_selection:
             return
         self._selected_keys = set()
-        self._listbox.set_selected_keys(set())
+        if self._popup_built:
+            self._listbox.set_selected_keys(set())
         self._sync_trigger_text()
         self._refresh_clear_visibility()
         self.selection_changed.emit(self._emit_selection_payload())
@@ -101,11 +102,8 @@ class _SelectCallbacksMixin:
                 duration=cfg["rotate_duration"],
             )
         # 打开时滚到第一个选中项
-        if is_open and self._selected_keys:
-            first_key = next(iter(self._selected_keys))
-            it = self._listbox.item_by_key(first_key)
-            if it is not None and hasattr(self._scroll, "ensureWidgetVisible"):
-                self._scroll.ensureWidgetVisible(it)
+        if is_open:
+            self._scroll_to_selected_item(next(iter(self._selected_keys), None))
         if not is_open:
             self.closed.emit()
         self.open_changed.emit(is_open)

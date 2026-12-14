@@ -10,6 +10,8 @@ from PySide6.QtWidgets import (
 )
 
 from ..._shared.selection import available_height_below, fit_popup_height
+from ..._shared.selection.lazy_popup import LazyPopupMixin, build_listbox_item
+from ..._shared.selection.trigger_paint import ScrollTriggerPaintMixin
 from ...core import ThemeProvider
 from ...themes import (
     AUTOCOMPLETE_SIZES,
@@ -43,12 +45,16 @@ def _default_contains_filter(item_label: str, query: str) -> bool:
 # Autocomplete
 # ============================================================
 class Autocomplete(
+    ScrollTriggerPaintMixin,
+    LazyPopupMixin,
     _AutocompleteStylingMixin,
     _AutocompleteCallbacksMixin,
     _AutocompleteKeyboardMixin,
     QWidget,
 ):
     """HeroUI 风格 Autocomplete（输入即过滤的下拉补全框）。"""
+
+    _item_cls = ListboxItem
 
     selection_changed = Signal(object)  # str | None
     input_changed = Signal(str)
@@ -167,6 +173,7 @@ class Autocomplete(
 
         # ---------- 保存 props ----------
         self._items_data: list[dict] = []  # 后面 set_items 填充
+        self._item_specs: list = []
         self._filter = default_filter or _default_contains_filter
         self._allows_custom_value = bool(allows_custom_value)
         self._is_clearable = bool(is_clearable)
@@ -216,6 +223,12 @@ class Autocomplete(
         self._outer.setContentsMargins(0, 0, 0, 0)
         self._outer.setSpacing(0)
 
+        # ---------- end content (clear + selector) ----------
+        self._end = _EndContentWidget(self._on_clear_clicked)
+        self._refresh_end_icons()
+        self._end.selector_btn.clicked.connect(self._on_selector_clicked)
+        self._refresh_end_btn_sizes()
+
         # ---------- Input ----------
         self._input = Input(
             label=label,
@@ -228,6 +241,7 @@ class Autocomplete(
             label_placement=label_placement,
             value=self._input_value,
             start_content=start_content,
+            end_content=self._end,
             is_clearable=False,  # 自己接管 clear
             is_disabled=is_disabled,
             is_invalid=is_invalid,
@@ -237,97 +251,21 @@ class Autocomplete(
         )
         self._outer.addWidget(self._input)
 
-        # ---------- end content (clear + selector) ----------
-        self._end = _EndContentWidget()
-        self._refresh_end_icons()
-        self._end.clear_btn.clicked.connect(self._on_clear_clicked)
-        self._end.selector_btn.clicked.connect(self._on_selector_clicked)
-        self._input.set_end_content(self._end)
-        self._refresh_end_btn_sizes()
-
-        # ---------- Popover + ScrollShadow + Listbox ----------
-        self._popover = Popover(
-            color="default",  # popover 背景跟随主题，不带色（避免和 listbox 着色冲突）
-            placement="bottom-start",
-            shadow="md",
-            radius="md",
-            backdrop="transparent",
-            trigger_scale_on_open=False,
-            allow_flip=True,  # 优先向下，空间不够由内部滚动承接；窗口内下方放不下最小列表时才翻到上方
-            disable_animation=disable_animation,
-            theme=theme,
-        )
-        # Autocomplete 的 popover 节奏要快——下拉框是高频交互组件，默认 280/200
-        # 偏长，缩成 140/100（in 减半、out 减半），更接近 native combobox 体感。
-        self._popover.set_fade_durations(140, 100)
-        # 注:popover 在自定义插槽场景(Autocomplete/Select 等复合组件)只走 fade,
-        # 不再做 padding squeeze——已在 Popover.open()/close() 中按
-        # `_content_is_text_only` 分支控制。这里不需要再覆盖 squeeze 参数。
-        self._popover.attach(self._input, event="manual")
-
-        # popover 内容：ScrollShadow + Listbox
-        pop_content = PopoverContent()
-        # popover padding 默认 10，我们这里缩到 0（listbox 自带 p-1）
-        pop_content.layout().setContentsMargins(0, 0, 0, 0)
-        pop_content.layout().setSpacing(0)
-        # ScrollShadow:
-        # - hide_scrollbar=True：HeroUI 原版不显示滚动条，靠渐变阴影暗示可滚
-        # - fade_color 不显式传：ScrollShadow 内部会沿 parent 链找 popover 的
-        #   ``current_bg_color()`` 方法（duck typing），自动取到 popover 实际底色
-        #   做渐变终点，保证主题/颜色切换都跟得上（MEMORY 第 32 条范式）
-        self._scroll = ScrollShadow(
-            orientation="vertical",
-            size=48,
-            hide_scrollbar=True,
-            theme=theme,
-        )
-        # 高度上限：popover_max_height。注意 QScrollArea 的 sizeHint 不会因为
-        # setMaximumHeight 自动变大，实际弹层高度由 _refresh_popover_height()
-        # 按 listbox 内容高度和屏幕下方可用空间计算后 setFixedHeight。
-        cfg_ac = AUTOCOMPLETE_SIZES.get(size, AUTOCOMPLETE_SIZES["md"])
-        self._scroll.setMaximumHeight(cfg_ac["popover_max_height"])
-        self._scroll.setMinimumWidth(self._input.sizeHint().width())
-        pop_content.layout().addWidget(self._scroll)
-
-        self._listbox = Listbox(
-            variant=self._listbox_variant,
-            color=self._listbox_color,
-            size=size,
-            selection_mode="single",
-            disable_animation=disable_animation,
-            theme=theme,
-            empty_content=empty_content,  # None → listbox 默认 icon + 双语
-            hide_selected_icon=False,  # 对齐 HeroUI: 已选项右侧显示对勾标记
-        )
-        self._scroll.add_widget(self._listbox)
-        # 监听 listbox 行为
-        self._listbox.action.connect(self._on_listbox_action)
-        self._refresh_popover_height()
-
-        self._popover.set_content(pop_content)
-        self._popover.opened.connect(
-            lambda: self._on_popover_open_changed(True, getattr(self, "_pending_trigger", "manual"))
-        )
-        self._popover.closed.connect(lambda: self._on_popover_open_changed(False, "close"))
-
-        # ---------- Items ----------
+        # ---------- Items（只存数据；弹层首次访问时才物化） ----------
         if items:
-            self.set_items(items)
+            self._set_item_specs(items)
 
         # ---------- 选中 key 同步到 input ----------
         if self._selected_key is not None:
-            it = self._listbox.item_by_key(self._selected_key)
-            if it is not None:
-                if not self._input_value:
-                    self._input_value = it.title()
-                    self._programmatic_text = True
-                    self._input.set_text(self._input_value)
-                    self._programmatic_text = False
-                self._listbox.set_selected_keys({self._selected_key})
+            label = self._label_of(self._selected_key)
+            if label is not None and not self._input_value:
+                self._input_value = label
+                self._programmatic_text = True
+                self._input.set_text(self._input_value)
+                self._programmatic_text = False
 
         # ---------- 事件 ----------
         self._input.text_changed.connect(self._on_input_changed)
-        self._input.line_edit.installEventFilter(self)
         # focus 监听（菜单 trigger = focus）
         self._input.line_edit.installEventFilter(self)  # 同一 filter 既处理键盘又处理焦点
 
@@ -342,6 +280,69 @@ class Autocomplete(
 
         # ---------- 初始 clear 按钮显隐 ----------
         self._refresh_clear_visibility()
+
+    # ============================================================
+    # 弹层按需物化
+    # ============================================================
+    def _build_popup_parts(self) -> tuple:
+        """按当前状态创建弹层、滚动区和列表。
+
+        Returns:
+            (popover, scroll, listbox)。
+        """
+        theme = self._theme_mode
+        popover = Popover(
+            color="default",  # popover 背景跟随主题，不带色（避免和 listbox 着色冲突）
+            placement="bottom-start",
+            shadow="md",
+            radius="md",
+            backdrop="transparent",
+            trigger_scale_on_open=False,
+            allow_flip=True,  # 优先向下，空间不够由内部滚动承接；放不下最小列表时才翻到上方
+            disable_animation=self._disable_animation,
+            theme=theme,
+        )
+        # 下拉是高频交互，开关节奏缩成 140/100，更接近 native combobox 体感。
+        popover.set_fade_durations(140, 100)
+        popover.attach(self._input, event="manual")
+
+        pop_content = PopoverContent()
+        pop_content.layout().setContentsMargins(0, 0, 0, 0)
+        pop_content.layout().setSpacing(0)
+        # fade_color 不显式传：ScrollShadow 沿 parent 链找 popover 的 current_bg_color()
+        scroll = ScrollShadow(orientation="vertical", size=48, hide_scrollbar=True, theme=theme)
+        cfg_ac = AUTOCOMPLETE_SIZES.get(self._size, AUTOCOMPLETE_SIZES["md"])
+        scroll.setMaximumHeight(cfg_ac["popover_max_height"])
+        scroll.setMinimumWidth(self._input.sizeHint().width())
+        pop_content.layout().addWidget(scroll)
+
+        listbox = Listbox(
+            variant=self._listbox_variant,
+            color=self._listbox_color,
+            size=self._size,
+            selection_mode="single",
+            disable_animation=self._disable_animation,
+            theme=theme,
+            empty_content=self._empty_content,  # None → listbox 默认 icon + 双语
+            hide_selected_icon=False,  # 对齐 HeroUI: 已选项右侧显示对勾标记
+        )
+        scroll.add_widget(listbox)
+        listbox.action.connect(self._on_listbox_action)
+        popover.set_content(pop_content)
+        popover.opened.connect(
+            lambda: self._on_popover_open_changed(True, getattr(self, "_pending_trigger", "manual"))
+        )
+        popover.closed.connect(lambda: self._on_popover_open_changed(False, "close"))
+        return popover, scroll, listbox
+
+    def _populate_popup(self) -> None:
+        """把条目、禁用、选中与过滤状态同步进已创建的列表。"""
+        listbox = self._popup_parts[2]
+        listbox.replace_items(build_listbox_item(spec, ListboxItem) for spec in self._item_specs)
+        self._apply_disabled_state()
+        if self._selected_key is not None:
+            listbox.set_selected_keys({self._selected_key})
+        self._apply_filter()
 
     # ============================================================
     # 主题
@@ -395,9 +396,13 @@ class Autocomplete(
         else:
             return
         self._input.set_theme(theme)
-        self._listbox.set_theme(theme)
-        self._popover.set_theme(theme) if hasattr(self._popover, "set_theme") else None
-        self._scroll.set_theme(theme) if hasattr(self._scroll, "set_theme") else None
+        if self._popup_built:
+            popover, scroll, listbox = self._popup_parts
+            listbox.set_theme(theme)
+            if hasattr(popover, "set_theme"):
+                popover.set_theme(theme)
+            if hasattr(scroll, "set_theme"):
+                scroll.set_theme(theme)
         self._refresh_end_icons()
 
     # ============================================================
@@ -409,67 +414,13 @@ class Autocomplete(
         Args:
             items: dict（key/label/description 等字段）、(key, label) 二元组或
                 ListboxItem 实例的可迭代集合。
+
+        Note:
+            弹层未物化时只更新数据模型；已物化则同步重建列表并重新过滤。
         """
-        self._listbox.clear()
-        self._items_data.clear()
-
-        for raw in items:
-            it = self._make_item(raw)
-            self._items_data.append({"key": it.key(), "label": it.title()})
-            self._listbox.add_item(it)
-        # 同步 disabled / selected
-        self._apply_disabled_state()
-        if self._selected_key is not None:
-            self._listbox.set_selected_keys({self._selected_key})
-        self._apply_filter()
-
-    def _make_item(self, raw) -> ListboxItem:
-        """把各种原始形态归一成 ListboxItem。
-
-        Args:
-            raw: ListboxItem 实例原样返回；dict 按字段构造；
-                (key, label) 二元组转 item；其余 str 的 label=key。
-
-        Returns:
-            可直接入列的 ListboxItem。
-        """
-        if isinstance(raw, ListboxItem):
-            return raw
-        if isinstance(raw, dict):
-            return ListboxItem(
-                raw.get("label", ""),
-                key=raw.get("key"),
-                description=raw.get("description", ""),
-                start_content=raw.get("start_content"),
-                end_content=raw.get("end_content"),
-                shortcut=raw.get("shortcut", ""),
-                is_disabled=raw.get("is_disabled", False),
-                show_divider=raw.get("show_divider", False),
-            )
-        if isinstance(raw, tuple) and len(raw) >= 2:
-            key, label = raw[0], raw[1]
-            return ListboxItem(label, key=key)
-        # fallback: 把 str 当 label = key
-        return ListboxItem(str(raw), key=str(raw))
-
-    def items(self) -> list[ListboxItem]:
-        """返回全部候选项。
-
-        Returns:
-            listbox 当前持有的 ListboxItem 列表。
-        """
-        return self._listbox.items()
-
-    def item_by_key(self, key: str) -> ListboxItem | None:
-        """按 key 查找候选项。
-
-        Args:
-            key: 目标 key。
-
-        Returns:
-            对应的 ListboxItem；不存在时为 None。
-        """
-        return self._listbox.item_by_key(key)
+        self._set_item_specs(items)
+        if self._popup_built:
+            self._populate_popup()
 
     # ============================================================
     # 公共 getter / setter
@@ -495,14 +446,16 @@ class Autocomplete(
             return
         self._selected_key = key
         if key is None:
-            self._listbox.set_selected_keys(set())
+            if self._popup_built:
+                self._listbox.set_selected_keys(set())
         else:
-            self._listbox.set_selected_keys({key})
-            it = self._listbox.item_by_key(key)
-            if it is not None:
+            if self._popup_built:
+                self._listbox.set_selected_keys({key})
+            label = self._label_of(key)
+            if label is not None:
                 self._programmatic_text = True
-                self._input.set_text(it.title())
-                self._input_value = it.title()
+                self._input.set_text(label)
+                self._input_value = label
                 self._programmatic_text = False
         self._refresh_clear_visibility()
         self.selection_changed.emit(key)
@@ -563,6 +516,8 @@ class Autocomplete(
         Args:
             prefer_below: 是否把触发控件下方的剩余空间计入上限。
         """
+        if not self._popup_built and not prefer_below:
+            return  # 闭合态无弹层可调；要求按下方空间对齐时视为访问弹层
         available = self._available_scroll_height_below() if prefer_below else None
         fit_popup_height(self._scroll, self._listbox, self._popover_max_height(), available)
 
@@ -658,7 +613,7 @@ class Autocomplete(
         self._color = color
         self._input.set_color(color)
         # 默认 listbox_color 跟随 color
-        if self._listbox_color == self._color:
+        if self._listbox_color == self._color and self._popup_built:
             self._listbox.set_color(color)
         self._refresh_end_icons()
 
@@ -672,7 +627,8 @@ class Autocomplete(
             return
         self._size = size
         self._input.set_size(size)
-        self._listbox.set_size(size)
+        if self._popup_built:
+            self._listbox.set_size(size)
         self._refresh_popover_height(prefer_below=self._is_open)
         self._refresh_end_btn_sizes()
         self._refresh_end_icons()
@@ -771,8 +727,10 @@ class Autocomplete(
 
         readonly=True 时全部条目禁用（对齐 HeroUI：可浏览不可选）。
         """
+        if not self._popup_built:
+            return
         if self._input.is_readonly():
-            all_keys = {it.key() for it in self._listbox.items()}
+            all_keys = {d["key"] for d in self._items_data}
             effective = self._disabled_keys | all_keys
         else:
             effective = set(self._disabled_keys)
@@ -785,7 +743,8 @@ class Autocomplete(
             text: 占位文本；None 恢复 listbox 默认。
         """
         self._empty_content = text
-        self._listbox.set_empty_content(text)
+        if self._popup_built:
+            self._listbox.set_empty_content(text)
 
     def set_disable_selector_icon_rotation(self, v: bool):
         """切换 selector 箭头旋转动画开关。
@@ -805,17 +764,23 @@ class Autocomplete(
     # Filter
     # ============================================================
     def _apply_filter(self):
-        """根据 _input_value 把不匹配的 listbox item hide。"""
+        """在已创建的弹层里隐藏与输入值不匹配的项。"""
+        if not self._popup_built:
+            return
         query = self._input_value or ""
+        visible_count = 0
+        geometry_changed = False
         for it in self._listbox.items():
             # 不过滤 disabled 项的可见性（disabled 仍占位，符合 HeroUI 行为）
-            match = self._filter(it.title(), query)
-            it.setVisible(match)
-        # popover 内 listbox 的 empty 状态：用 not isHidden() 计数（isVisible 在 popover
-        # 未 show 时不可靠）
-        visible_count = sum(1 for it in self._listbox.items() if not it.isHidden())
+            match = bool(self._filter(it.title(), query))
+            visible_count += match
+            # 用显式隐藏态判断，弹层关闭时也能区分过滤结果。
+            if it.isHidden() == match:
+                it.setVisible(match)
+                geometry_changed = True
         self._listbox.set_empty_visible(visible_count == 0)
-        self._listbox.updateGeometry()
+        if geometry_changed:
+            self._listbox.updateGeometry()
         self._refresh_popover_height(prefer_below=self._is_open)
 
 

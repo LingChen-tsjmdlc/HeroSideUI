@@ -4,6 +4,7 @@
 """
 
 import pytest
+from PySide6.QtCore import Qt
 
 from hero_side_ui import Calendar
 from hero_side_ui.components.calendar import CalendarDate
@@ -45,6 +46,58 @@ def test_change_signal_on_select(qtbot):
     assert len(received) == 1
     assert received[0].is_same_day(CalendarDate(2026, 7, 10))
     assert c.value().is_same_day(CalendarDate(2026, 7, 10))
+
+
+def test_reused_cell_click_emits_current_month_date(qtbot):
+    """验证翻月后真实日期按钮发出重新绑定的日期。"""
+    calendar = _make(qtbot, value=CalendarDate(2026, 7, 15), disable_animation=True)
+    calendar._on_next()
+    date = CalendarDate(2026, 8, 10)
+    cell = next(cell for row in calendar._months[0]._cells for cell in row if cell.date == date)
+    with qtbot.waitSignal(calendar.change) as received:
+        cell.click()
+    assert received.args == [date]
+
+
+def test_sixth_week_is_added_on_paging_and_reused(qtbot):
+    """翻页按月显示第六周，并在切回较长的月份时复用。"""
+    calendar = _make(
+        qtbot, value=CalendarDate(2026, 7, 15), first_day_of_week="sun", disable_animation=True
+    )
+    month = calendar._months[0]
+    viewport_size = calendar._viewport.size()
+    assert len(month._cells) == 5
+
+    calendar._on_next()
+    sixth_week = month._cells[5]
+    assert sixth_week[0].date == CalendarDate(2026, 8, 30)
+    assert not sixth_week[0].isHidden()
+
+    calendar._on_next()
+    assert all(cell.isHidden() for cell in sixth_week)
+    calendar._on_prev()
+    assert month._cells[5] is sixth_week
+    assert not sixth_week[0].isHidden()
+    assert calendar._viewport.size() == viewport_size
+
+
+def test_day_buttons_mirror_and_keep_selection_after_paging(qtbot):
+    """显示后切换布局方向，新出现的第六周也能用真实按钮选中。"""
+    calendar = _make(qtbot, value=CalendarDate(2026, 7, 10), disable_animation=True)
+    calendar.show()
+    month = calendar._months[0]
+    old_right = month._cells[0][-1].x()
+
+    calendar.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+    assert month._cells[0][0].x() == old_right
+    calendar._on_next()
+    button = month._cells[5][0]
+    assert button.x() == old_right
+    assert button.isVisible()
+    button.setFocus()
+    with qtbot.waitSignal(calendar.change) as received:
+        qtbot.keyClick(button, Qt.Key.Key_Space)
+    assert received.args == [CalendarDate(2026, 8, 30)]
 
 
 def test_paging_changes_title(qtbot):
@@ -170,10 +223,9 @@ def test_invalid_shows_error_message(qtbot):
 
 
 def test_error_label_hidden_when_valid(qtbot):
-    # 错误标签总是创建（支持运行时 set_invalid），valid 时隐藏、无文本
     c = _make(qtbot, value=CalendarDate(2026, 7, 15))
     assert c.is_invalid() is False
-    assert c._error_label.text() == ""
+    assert c._error_label is None
 
 
 def test_set_invalid_runtime(qtbot):
@@ -183,6 +235,7 @@ def test_set_invalid_runtime(qtbot):
     assert c._error_label.text() == "选到休息日了"
     c.set_invalid(False)
     assert c.is_invalid() is False
+    assert c._error_label.isHidden()
 
 
 def test_focus_change_signal_on_paging(qtbot):

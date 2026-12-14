@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QHBoxLayout, QSizePolicy, QWidget
 from ..button import Button
 from ..calendar import Calendar, CalendarDate
 from ..date_input import DateInput, DateTimeValue
-from ..popover import Popover
+from ._lazy_panel import LazyCalendarPanelMixin
 
 _CALENDAR_ICON = "solar--calendar-bold"
 
@@ -24,7 +24,7 @@ _SELECTOR_BTN_SIZE = {"sm": 20, "md": 24, "lg": 28}
 _TIME_GRANULARITIES = ("hour", "minute", "second")
 
 
-class DatePicker(QWidget):
+class DatePicker(LazyCalendarPanelMixin, QWidget):
     """日期选择器：分段输入 + 日历弹窗。
 
     Args:
@@ -131,6 +131,21 @@ class DatePicker(QWidget):
         self._has_time = granularity in _TIME_GRANULARITIES
         self._syncing = False
 
+        self._selector_btn = Button(
+            icon_only=True,
+            icon=_CALENDAR_ICON,
+            icon_size=_SELECTOR_ICON_SIZE.get(size, 18),
+            icon_only_side=_SELECTOR_BTN_SIZE.get(size, 28),
+            radius="full",
+            size="md",
+            variant="light",
+            color="default",
+            is_disabled=is_disabled,
+            theme=theme,
+        )
+        self._selector_btn.clicked.connect(self._on_selector_click)
+        selector_at_start = selector_button_placement == "start"
+
         self._date_input = DateInput(
             label=label,
             value=value,
@@ -155,12 +170,15 @@ class DatePicker(QWidget):
             full_width=full_width,
             description=description,
             error_message=error_message,
+            start_content=self._selector_btn if selector_at_start else None,
+            end_content=None if selector_at_start else self._selector_btn,
             theme=theme,
             parent=self,
         )
 
-        self._calendar = Calendar(
-            value=value.date if value is not None else None,
+        # 日历与弹层按需物化：闭合态只保留输入框与触发按钮
+        self._make_calendar = lambda: Calendar(
+            value=self._date_input.value().date if self._date_input.value() is not None else None,
             min_value=min_value.date if min_value is not None else None,
             max_value=max_value.date if max_value is not None else None,
             color="primary" if color == "default" else color,
@@ -178,41 +196,13 @@ class DatePicker(QWidget):
             surface="popover",
             theme=theme,
         )
-
-        self._popover = Popover(
-            placement=popover_placement,
-            disable_animation=disable_animation,
-            close_on_scroll=False,
-            trigger_scale_on_open=False,
-            theme=theme,
-            parent=self,
-        )
-        self._popover.set_content(self._calendar)
-
-        icon_px = _SELECTOR_ICON_SIZE.get(size, 18)
-        btn_side = _SELECTOR_BTN_SIZE.get(size, 28)
-        self._selector_btn = Button(
-            icon_only=True,
-            icon=_CALENDAR_ICON,
-            icon_size=icon_px,
-            radius="full",
-            size="md",
-            variant="light",
-            color="default",
-            is_disabled=is_disabled,
-            theme=theme,
-            parent=self,
-        )
-        self._selector_btn.set_icon_only_side(btn_side)  # 持久边长，不被按钮几何重置冲掉
-        # event="manual"：只登记 trigger 供 open() 定位，点击由 clicked 驱动，
-        # 避免 Popover 的事件过滤器与按钮自身的 clicked 重复 toggle
-        self._popover.attach(self._selector_btn, event="manual")
-        self._selector_btn.clicked.connect(self._on_selector_click)
-
-        if selector_button_placement == "start":
-            self._date_input.set_start_content(self._selector_btn)
-        else:
-            self._date_input.set_end_content(self._selector_btn)
+        self._popover_kwargs = {
+            "placement": popover_placement,
+            "disable_animation": disable_animation,
+            "close_on_scroll": False,
+            "trigger_scale_on_open": False,
+            "theme": theme,
+        }
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -222,7 +212,6 @@ class DatePicker(QWidget):
         horizontal = QSizePolicy.Policy.Expanding if full_width else QSizePolicy.Policy.Preferred
         self.setSizePolicy(horizontal, QSizePolicy.Policy.Fixed)
 
-        self._calendar.change.connect(self._on_calendar_change)
         self._date_input.value_changed.connect(self._on_input_change)
 
     # ----------------------------------------------------------------
@@ -233,7 +222,7 @@ class DatePicker(QWidget):
         """点击日历按钮：切换弹层开合；禁用时忽略。"""
         if self._date_input.is_disabled():
             return
-        if self._popover.is_open():
+        if self._panel_built and self._popover.is_open():
             self._popover.close()
         else:
             self._popover.open(near=self)
@@ -264,7 +253,7 @@ class DatePicker(QWidget):
 
         self.value_changed.emit(self._date_input.value())
 
-        if not self._has_time:
+        if not self._has_time and self._panel_built:
             self._popover.close()
 
     def _on_input_change(self, dt_val: DateTimeValue | None):
@@ -280,11 +269,17 @@ class DatePicker(QWidget):
             return
         self._syncing = True
         try:
-            if dt_val is not None:
+            if dt_val is not None and self._panel_built:
                 self._calendar.set_value(dt_val.date)
         finally:
             self._syncing = False
         self.value_changed.emit(dt_val)
+
+    def _sync_calendar_from_input(self) -> None:
+        """面板物化后把输入框当前值同步进日历。"""
+        value = self._date_input.value()
+        if value is not None:
+            self._calendar.set_value(value.date)
 
     # ----------------------------------------------------------------
     # 公共 API
@@ -310,7 +305,7 @@ class DatePicker(QWidget):
         self._syncing = True
         try:
             self._date_input.set_value(value)
-            if value is not None:
+            if value is not None and self._panel_built:
                 self._calendar.set_value(value.date)
         finally:
             self._syncing = False
@@ -328,7 +323,7 @@ class DatePicker(QWidget):
         """
         self._date_input.set_is_disabled(disabled)
         self._selector_btn.setEnabled(not disabled)
-        if disabled:
+        if disabled and self._panel_built:
             self._popover.close()
 
     def is_disabled(self) -> bool:
@@ -346,7 +341,8 @@ class DatePicker(QWidget):
 
     def close_calendar(self):
         """关闭日历弹层。"""
-        self._popover.close()
+        if self._panel_built:
+            self._popover.close()
 
     def is_calendar_open(self) -> bool:
         """日历弹层是否展开。
@@ -354,7 +350,7 @@ class DatePicker(QWidget):
         Returns:
             True 表示弹层当前可见。
         """
-        return self._popover.is_open()
+        return self._panel_built and self._popover.is_open()
 
     @property
     def date_input(self) -> DateInput:

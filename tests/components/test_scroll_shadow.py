@@ -1,4 +1,4 @@
-"""ScrollShadow 组件测试
+"""ScrollShadow 组件测试。
 
 ScrollShadow 是 QScrollArea 的派生，关键测试点：
 - 构造参数（orientation/size/offset/visibility/is_enabled/hide_scrollbar）
@@ -11,7 +11,7 @@ ScrollShadow 是 QScrollArea 的派生，关键测试点：
 - visibility_changed 信号
 - duck typing 父链 current_bg_color()/current_corner_radius()
 
-不测试视觉绘制（_ShadowOverlay paintEvent）——靠 examples 人工验证。
+渐变几何由测试覆盖，视觉细节由示例验证。
 """
 
 from __future__ import annotations
@@ -450,3 +450,80 @@ class TestCombinations:
         qtbot.addWidget(sc)
         assert sc._orientation == orientation
         assert sc._visibility == visibility
+
+
+def test_shadows_stay_at_viewport_edges_and_follow_content_replacement(qtbot):
+    """检验滚动、缩放和替换内容期间的阴影位置与所有权。"""
+    scroll = ScrollShadow(visibility="both", size=24)
+    qtbot.addWidget(scroll)
+    content = _make_long_content()
+    scroll.setWidget(content)
+    scroll.resize(420, 300)
+    scroll.show()
+    qtbot.waitExposed(scroll)
+
+    def check_edges():
+        """确认渐变带占据视口的两条边。"""
+        viewport = scroll.viewport()
+        for shadow, y in (
+            (scroll._start_shadow, 0),
+            (scroll._end_shadow, viewport.height() - 24),
+        ):
+            assert shadow.parentWidget() is scroll.widget()
+            assert shadow.isVisible()
+            assert shadow.width() == viewport.width()
+            assert shadow.height() == 24
+            assert shadow.mapTo(viewport, shadow.rect().topLeft()).toTuple() == (0, y)
+
+    check_edges()
+    scroll.verticalScrollBar().setValue(170)
+    check_edges()
+    scroll.resize(455, 350)
+    check_edges()
+    assert scroll.takeWidget() is content
+    qtbot.addWidget(content)
+    assert scroll._start_shadow.parentWidget() is scroll.viewport()
+
+    scroll.setWidget(_make_long_content())
+    check_edges()
+
+    content = scroll.widget()
+    cover = QLabel(content)
+    cover.setGeometry(0, 0, 120, 24)
+    cover.show()
+    assert content.children().index(cover) < content.children().index(scroll._start_shadow)
+
+
+def test_auto_shadows_are_created_and_reused_as_content_overflows(qtbot):
+    """先显示空容器，再验证动态内容触发阴影及其生命周期。"""
+    scroll = ScrollShadow(hide_scrollbar=True)
+    qtbot.addWidget(scroll)
+    scroll.resize(420, 300)
+    scroll.show()
+    qtbot.waitExposed(scroll)
+    assert scroll._start_shadow is None
+    assert scroll._end_shadow is None
+
+    changes = []
+    scroll.visibility_changed.connect(changes.append)
+    scroll.add_widget(_make_long_content())
+    qtbot.waitUntil(lambda: scroll.effective_visibility == "bottom")
+    assert scroll._start_shadow is None
+    bottom = scroll._end_shadow
+    assert bottom.isVisible()
+    assert bottom.testAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+
+    bar = scroll.verticalScrollBar()
+    bar.setValue(bar.maximum() // 2)
+    top = scroll._start_shadow
+    assert top.isVisible() and bottom.isVisible()
+    bar.setValue(bar.maximum())
+    assert top.isVisible() and bottom.isHidden()
+
+    scroll.set_is_enabled(False)
+    assert top.isHidden() and bottom.isHidden()
+    scroll.set_is_enabled(True)
+    bar.setValue(0)
+    assert scroll._start_shadow is top and top.isHidden()
+    assert scroll._end_shadow is bottom and bottom.isVisible()
+    assert changes == ["bottom", "both", "top", "none", "top", "bottom"]

@@ -45,6 +45,7 @@ btn = Button("Dark", color="primary", variant="flat", theme="dark")
 | `icon_only`         | `bool`                  | `False`     | 纯图标模式：锁成正方形，详见 [icon_only 模式](#icon_only-模式)                                           |
 | `icon`              | `str \| None`           | `None`      | 内置图标名或 SVG 路径，颜色随变体/主题/hover 自动适配                                                    |
 | `icon_size`         | `int \| None`           | `None`      | 显式指定 icon 渲染尺寸（px）                                                                             |
+| `icon_only_side`    | `int \| None`           | `None`      | 纯图标模式的固定按钮边长（px）                                                                          |
 | `icon_color`        | `str \| QColor \| None` | `None`      | 显式指定 icon 颜色（覆盖自动配色）                                                                       |
 | `theme`             | `str`                   | `"auto"`    | 主题模式：`"auto"` 跟随 ThemeProvider / `"light"` / `"dark"`                                             |
 | `parent`            | `QObject \| None`       | `None`      | Qt 父对象                                                                                                |

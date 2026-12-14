@@ -165,6 +165,28 @@ class TestInputDynamicAPI:
         inp.set_label("New Label")
         assert inp._label_text == "New Label"
 
+    def test_switch_label_placement_and_update_visible_label(self, qtbot):
+        """动态切换标签位置与文案，并检查当前标签。"""
+        inp = Input(label="姓名")
+        qtbot.addWidget(inp)
+        inp.show()
+        inp.set_label("用户名")
+        assert "用户名" in inp._inside_label.text()
+
+        inp.set_label_placement("outside-left")
+        assert inp._outside_left_label.text() == "用户名"
+        assert inp._outside_left_label.isVisible()
+        assert inp._inside_label.isHidden()
+
+        inp.set_label_placement("outside-top")
+        assert inp._outside_label.isVisible()
+        assert inp._outside_left_label.isHidden()
+
+        inp.set_label_placement("inside")
+        inp.set_is_required(True)
+        assert inp._inside_label.isVisible()
+        assert ">*</span>" in inp._inside_label.text()
+
     def test_set_description(self, qtbot):
         inp = Input()
         qtbot.addWidget(inp)

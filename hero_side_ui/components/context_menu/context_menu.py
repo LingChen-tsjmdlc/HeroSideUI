@@ -9,6 +9,7 @@ from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import QWidget
 from shiboken6 import isValid
 
+from ..._shared import idle_prewarm
 from ..._shared.menus.context_menu_config import (
     CONTEXT_MENU_OVERFLOWS,
     CONTEXT_MENU_RADII,
@@ -18,7 +19,7 @@ from ..._shared.menus.context_menu_config import (
 from ...core import FontProvider, ThemeProvider
 from ...themes import HEROUI_COLORS
 from ._chain import MenuChain
-from ._data import level_items, prepare_entries, tree_items
+from ._data import leaf_keys, level_items, materialize_entries, prepare_entries, tree_items
 from .item import ContextMenuItem
 from .section import ContextMenuSection
 
@@ -126,8 +127,9 @@ class ContextMenu(QObject):
         self._orientation = orientation
         self._trigger_on_selection = bool(trigger_on_selection)
         self._trigger_on_context_menu = bool(trigger_on_context_menu)
-        self._entries = []
-        self._index = {}
+        self._entries_store = []
+        self._index_store = {}
+        self._pending = None  # 已校验、尚未创建节点的菜单树
         self._connected = weakref.WeakSet()
         self._controlled = selected_keys is not None
         self._selection_mode = (
@@ -356,6 +358,24 @@ class ContextMenu(QObject):
         """
         return level_items(self._entries)
 
+    def has_items(self):
+        """判断根层是否至少有一个菜单项，不创建尚未物化的节点。
+
+        Returns:
+            根层（含分组内）存在菜单项时为 True。
+        """
+        if self._pending is None:
+            return bool(level_items(self._entries_store))
+        from .section import ContextMenuSection
+
+        for entry in self._pending:
+            if isinstance(entry, ContextMenuSection):
+                if entry.items():
+                    return True
+            else:
+                return True
+        return False
+
     def item_by_key(self, key):
         """按唯一键查找整棵菜单树。
 
@@ -388,6 +408,36 @@ class ContextMenu(QObject):
             for menu, items in groups
         ]
 
+    @property
+    def _entries(self):
+        """根层节点列表；首次访问时才根据已校验数据创建节点。"""
+        if self._pending is not None:
+            self._realize()
+        return self._entries_store
+
+    @_entries.setter
+    def _entries(self, value):
+        self._entries_store = value
+
+    @property
+    def _index(self):
+        """按键索引的菜单项；首次访问时才创建节点。"""
+        if self._pending is not None:
+            self._realize()
+        return self._index_store
+
+    @_index.setter
+    def _index(self, value):
+        self._index_store = value
+
+    def _realize(self):
+        """把已校验的菜单树创建为节点，接管并套用当前样式。"""
+        checked, self._pending = self._pending, None
+        self._entries_store = materialize_entries(checked, self, defer_style=True)
+        self._adopt()
+        self._selected_keys = self._normalize_selection(self._selected_keys)
+        self._apply_node_styles()
+
     def set_items(self, items):
         """校验并替换菜单树，保留仍有效的勾选。
 
@@ -397,19 +447,56 @@ class ContextMenu(QObject):
         Raises:
             TypeError: 菜单项类型或字段不合法。
             ValueError: 键或控件所有权发生冲突。
+
+        Note:
+            校验立即进行；菜单节点在首次弹出或读取时才创建，菜单已展开时立即创建。
         """
-        entries = prepare_entries(items, menu=self, container=self)
-        old = self._all_nodes(self._entries)
-        self._entries = entries
-        self._adopt()
+        checked = prepare_entries(items, menu=self, container=self, validate_only=True)
+        old = self._all_nodes(self._entries_store) if self._pending is None else []
+        self._entries_store = []
+        self._index_store = {}
+        self._pending = checked
         self._selected_keys = self._normalize_selection(self._selected_keys)
         self._chain.reset_views()
-        keep = {id(node) for node in self._all_nodes(entries)}
+        existing = self._nodes_in(checked)
+        for node in existing:
+            node._menu_ref = weakref.ref(self)  # 调用方持有的分组在创建前就能走菜单级校验
+        keep = {id(node) for node in self._all_nodes(existing)}
         for node in old:
             if id(node) not in keep and isValid(node):
                 node.hide()
                 node.deleteLater()
+        if self._chain.stack and self._pending is not None:
+            self._realize()
+        elif self._pending:
+            # 首次弹出前在空闲时把节点建好，右键时不必再等
+            idle_prewarm.schedule(self, ContextMenu._prewarm_nodes)
         self._refresh()
+
+    def _prewarm_nodes(self):
+        """空闲时预先创建菜单节点；已创建则跳过。"""
+        if self._pending is not None:
+            self._realize()
+
+    @staticmethod
+    def _nodes_in(checked):
+        """取出校验结果里已存在的节点（字典尚未创建，不计入）。
+
+        Args:
+            checked: 校验结果。
+
+        Returns:
+            顶层节点以及字典子项中已有的节点，供保留判断使用。
+        """
+        result = []
+        pending = list(checked)
+        while pending:
+            value = pending.pop()
+            if isinstance(value, dict):
+                pending.extend(value.get("children") or [])
+            else:
+                result.append(value)
+        return result
 
     @staticmethod
     def _all_nodes(entries):
@@ -521,11 +608,12 @@ class ContextMenu(QObject):
         if self._selection_mode == "none":
             return set()
         candidates = set(keys)
-        result = [
-            item.key()
-            for item in self._index.values()
-            if item.key() in candidates and not item.children()
-        ]
+        leaves = (
+            leaf_keys(self._pending)
+            if self._pending is not None
+            else [item.key() for item in self._index_store.values() if not item.children()]
+        )
+        result = [key for key in leaves if key in candidates]
         return set(result[:1] if self._selection_mode == "single" else result)
 
     def selected_keys(self):
@@ -613,12 +701,8 @@ class ContextMenu(QObject):
         if isValid(self) and close and generation == self._chain._generation:
             self.close()
 
-    def _refresh(self, *, reflow=True):
-        """同步节点状态、外观与已展开层的布局。
-
-        Args:
-            reflow: 是否立即重新计算菜单几何。
-        """
+    def _apply_node_styles(self):
+        """把菜单当前样式、勾选与禁用状态套用到全部已创建的节点。"""
         style = dict(
             variant=self._variant,
             color=self._color,
@@ -630,12 +714,11 @@ class ContextMenu(QObject):
             overflow=self._overflow,
             shortcut_labels=self._shortcut_labels,
         )
+        entries = self._entries_store
         horizontal = (
-            {*self._entries, *level_items(self._entries)}
-            if self._orientation == "horizontal"
-            else set()
+            {*entries, *level_items(entries)} if self._orientation == "horizontal" else set()
         )
-        for node in self._all_nodes(self._entries):
+        for node in self._all_nodes(entries):
             if isinstance(node, ContextMenuSection):
                 node.apply_style(**style, horizontal=node in horizontal)
             else:
@@ -645,6 +728,17 @@ class ContextMenu(QObject):
                     selected=node.key() in self._selected_keys,
                     disabled=node.key() in self._disabled_keys,
                 )
+
+    def _refresh(self, *, reflow=True):
+        """同步节点状态、外观与已展开层的布局。
+
+        Args:
+            reflow: 是否立即重新计算菜单几何。
+        """
+        if self._pending is not None:
+            self.model_changed.emit()  # 节点尚未创建；创建时会套用最新样式
+            return
+        self._apply_node_styles()
         for window in list(self._chain.stack):
             if window.parent_item is not None and not window.parent_item.isEnabled():
                 parent = self._chain.window_for(window.parent_item)

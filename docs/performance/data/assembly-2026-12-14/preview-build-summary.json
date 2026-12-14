@@ -1,0 +1,381 @@
+{
+  "date": "2026-12-14",
+  "git_baseline": "998e5ce85579f6134ffd5020d4afe158f8234a54",
+  "preview": {
+    "qt_platform": "windows",
+    "theme": "dark",
+    "count": 1000,
+    "metric": "_PreviewWindow.fixture_build_ms",
+    "library_source": "Git baseline or working tree with the current preview fixture",
+    "cases": {
+      "autocomplete": {
+        "git_baseline_preview_ms": [
+          118352.026
+        ],
+        "historical_terminal_ms": [
+          3652
+        ],
+        "working_tree_preview_ms": [
+          2999.269
+        ]
+      },
+      "AutocompleteItem": {
+        "git_baseline_probe_ms": [
+          1830.245
+        ],
+        "git_baseline_earlier_probe_ms_rounded": [
+          1891
+        ],
+        "working_tree_preview_ms": [
+          356.921
+        ]
+      },
+      "AutocompleteSection": {
+        "git_baseline_probe_ms": [
+          2643.933
+        ],
+        "git_baseline_earlier_probe_ms_rounded": [
+          2730
+        ],
+        "working_tree_preview_ms": [
+          735.301
+        ]
+      },
+      "Button": {
+        "git_baseline_probe_ms": [
+          1192.559
+        ],
+        "working_tree_preview_ms": [
+          666.375
+        ]
+      },
+      "Calendar": {
+        "git_baseline_preview_ms": [
+          26642.375
+        ],
+        "historical_terminal_ms": [
+          18306
+        ],
+        "working_tree_preview_ms": [
+          6894.28
+        ]
+      },
+      "ContextMenu": {
+        "git_baseline_preview_ms": [
+          105192.651
+        ],
+        "historical_terminal_ms": [
+          1123
+        ],
+        "working_tree_preview_ms": [
+          926.35
+        ]
+      },
+      "ContextMenuItem": {
+        "git_baseline_preview_ms": [
+          4563.008
+        ],
+        "git_baseline_probe_ms": [
+          3083.986
+        ],
+        "git_baseline_earlier_probe_ms_rounded": [
+          3195
+        ],
+        "historical_terminal_ms": [
+          1096
+        ],
+        "working_tree_preview_ms": [
+          938.006
+        ]
+      },
+      "ContextMenuSection": {
+        "git_baseline_probe_ms": [
+          4176.586
+        ],
+        "git_baseline_earlier_probe_ms_rounded": [
+          3771
+        ],
+        "working_tree_preview_ms": [
+          1905.128
+        ]
+      },
+      "DateInput": {
+        "git_baseline_preview_ms": [
+          10874.999
+        ],
+        "historical_terminal_ms": [
+          4297
+        ],
+        "working_tree_preview_ms": [
+          2155.387
+        ]
+      },
+      "DatePicker": {
+        "git_baseline_preview_ms": [
+          56671.05
+        ],
+        "historical_terminal_ms": [
+          6664
+        ],
+        "working_tree_preview_ms": [
+          3689.398
+        ]
+      },
+      "DateRangePicker": {
+        "git_baseline_preview_ms": [
+          120152.485
+        ],
+        "historical_terminal_ms": [
+          10709
+        ],
+        "working_tree_preview_ms": [
+          3946.752
+        ]
+      },
+      "Dropdown": {
+        "git_baseline_preview_ms": [
+          111771.121
+        ],
+        "historical_terminal_ms": [
+          1771,
+          1816
+        ],
+        "working_tree_preview_ms": [
+          1621.16
+        ],
+        "working_tree_preview_repeat_ms_rounded": [
+          1656
+        ],
+        "working_tree_build_boundary_probe_ms": [
+          1607.55
+        ],
+        "working_tree_earlier_boundary_probe_ms_rounded": [
+          1777
+        ],
+        "probe_exit_status_after_recording": "0xC0000005 on repeated runs"
+      },
+      "DropdownItem": {
+        "git_baseline_probe_ms": [
+          1824.03
+        ],
+        "git_baseline_earlier_probe_ms_rounded": [
+          1802
+        ],
+        "working_tree_preview_ms": [
+          348.454
+        ]
+      },
+      "DropdownSection": {
+        "git_baseline_probe_ms": [
+          2750.244
+        ],
+        "git_baseline_earlier_probe_ms_rounded": [
+          2763
+        ],
+        "working_tree_preview_ms": [
+          735.181
+        ]
+      },
+      "Input": {
+        "git_baseline_preview_ms": [
+          6996.698
+        ],
+        "git_baseline_probe_ms": [
+          6614.736
+        ],
+        "git_baseline_earlier_probe_ms_rounded": [
+          6534
+        ],
+        "historical_terminal_ms": [
+          1538
+        ],
+        "working_tree_preview_ms": [
+          1379.698
+        ]
+      },
+      "listbox": {
+        "git_baseline_preview_ms": [
+          33718.588
+        ],
+        "git_baseline_probe_ms": [
+          28405.905
+        ],
+        "git_baseline_earlier_probe_ms_rounded": [
+          36404
+        ],
+        "historical_terminal_ms": [
+          936
+        ],
+        "working_tree_preview_ms": [
+          221.161
+        ]
+      },
+      "ListboxItem": {
+        "git_baseline_probe_ms": [
+          1947.265
+        ],
+        "historical_terminal_ms": [
+          521
+        ],
+        "working_tree_preview_ms": [
+          303.429
+        ]
+      },
+      "ListboxSection": {
+        "git_baseline_probe_ms": [
+          3564.481
+        ],
+        "historical_terminal_ms": [
+          1029
+        ],
+        "working_tree_preview_ms": [
+          676.805
+        ]
+      },
+      "MenuBar": {
+        "git_baseline_probe_ms": [
+          269338.637
+        ],
+        "working_tree_preview_ms": [
+          6538.766
+        ]
+      },
+      "Popover": {
+        "git_baseline_probe_ms": [
+          2808.939
+        ],
+        "working_tree_preview_ms": [
+          1635.119
+        ]
+      },
+      "RangeCalendar": {
+        "git_baseline_preview_ms": [
+          27850.306
+        ],
+        "historical_terminal_ms": [
+          18670
+        ],
+        "working_tree_preview_ms": [
+          6840.459
+        ]
+      },
+      "select": {
+        "git_baseline_preview_ms": [
+          119710.29
+        ],
+        "historical_terminal_ms": [
+          3994
+        ],
+        "working_tree_preview_ms": [
+          2841.255
+        ]
+      },
+      "SelectItem": {
+        "git_baseline_probe_ms": [
+          1843.443
+        ],
+        "git_baseline_earlier_probe_ms_rounded": [
+          1781
+        ],
+        "working_tree_preview_ms": [
+          345.357
+        ]
+      },
+      "SelectSection": {
+        "git_baseline_probe_ms": [
+          2696.726
+        ],
+        "git_baseline_earlier_probe_ms_rounded": [
+          2793
+        ],
+        "working_tree_preview_ms": [
+          764.753
+        ]
+      },
+      "Text": {
+        "git_baseline_probe_ms": [
+          635.375
+        ],
+        "working_tree_preview_ms": [
+          395.512
+        ]
+      },
+      "ScrollShadow": {
+        "historical_terminal_ms": [
+          65714
+        ],
+        "scroll_shadow_count": 1000,
+        "selectable_text_count": 80000,
+        "working_tree_full_fixture": [
+          {
+            "fixture_build_ms": 24019.539,
+            "construction_ms": 41055.612,
+            "first_paint_ms": 12573.912
+          },
+          {
+            "fixture_build_ms": 24213.185,
+            "construction_ms": 42575.1,
+            "first_paint_ms": 11550.55
+          }
+        ]
+      }
+    }
+  },
+  "working_tree_native_popup_scroll_ms": {
+    "Dropdown": [
+      {
+        "n": 1000,
+        "p50": 1.516,
+        "p95": 2.358,
+        "p99": 3.067,
+        "max": 3.778
+      },
+      {
+        "n": 1000,
+        "p50": 1.768,
+        "p95": 3.58,
+        "p99": 8.421,
+        "max": 14.586
+      }
+    ],
+    "Autocomplete": [
+      {
+        "n": 1000,
+        "p50": 1.239,
+        "p95": 2.61,
+        "p99": 7.175,
+        "max": 13.988
+      },
+      {
+        "n": 1000,
+        "p50": 1.27,
+        "p95": 2.041,
+        "p99": 2.635,
+        "max": 3.625
+      }
+    ],
+    "Select": [
+      {
+        "n": 1000,
+        "p50": 1.236,
+        "p95": 2.511,
+        "p99": 7.106,
+        "max": 9.305
+      },
+      {
+        "n": 1000,
+        "p50": 1.158,
+        "p95": 1.913,
+        "p99": 2.502,
+        "max": 3.017
+      }
+    ]
+  },
+  "working_tree_offscreen_mixed_scroll_ms": {
+    "n": 5000,
+    "p50": 3.238,
+    "p95": 5.176,
+    "p99": 11.074,
+    "max": 49.771
+  }
+}

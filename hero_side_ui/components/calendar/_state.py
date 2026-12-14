@@ -132,7 +132,10 @@ class CalendarState:
         Returns:
             用于渲染多月并排的月首日列表。
         """
-        return [self._visible_start.add(months=i) for i in range(self.visible_months)]
+        return [
+            self._visible_start,
+            *(self._visible_start.add(months=i) for i in range(1, self.visible_months)),
+        ]
 
     # ---- _GridState 协议 ----------------------------------------------
 

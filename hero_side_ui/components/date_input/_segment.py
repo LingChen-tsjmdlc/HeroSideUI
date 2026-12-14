@@ -8,15 +8,13 @@ from collections.abc import Callable
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QWidget
-
-from ..text import Text
+from PySide6.QtWidgets import QLabel, QWidget
 
 # 段类型 → 是否接受数字键输入
 _NUMERIC_TYPES = frozenset({"year", "month", "day", "hour", "minute", "second"})
 
 
-class _DateSegment(Text):
+class _DateSegment(QLabel):
     """可编辑的日期段。
 
     Args:
@@ -32,6 +30,8 @@ class _DateSegment(Text):
         seg_type: str,
         *,
         min_digits: int = 1,
+        text: str = "",
+        editable: bool,
         on_edit: Callable[[str, str, object], None] | None = None,
         on_focus_move: Callable[[int], None] | None = None,
         on_focus_change: Callable[[str, bool], None] | None = None,
@@ -42,37 +42,30 @@ class _DateSegment(Text):
         Args:
             seg_type: 段类型（year/month/day/hour/...）。
             min_digits: pattern 位数，决定占位宽度。
+            text: 首次显示的段文字。
+            editable: 是否允许编辑该段。
             on_edit: 值被改动后的回调 fn(seg_type, action, payload)。
             on_focus_move: 请求焦点移到相邻段 fn(+1/-1)。
             on_focus_change: 段获得 / 失去焦点回调 fn(seg_type, focused)。
             parent: Qt 父对象。
 
         Note:
-            theme 固定为 light（非 auto）才不会注册进 ThemeProvider——
-            段的颜色由宿主按 variant/color/焦点态统一决策，若让 Text
-            保留主题自治，广播时 _apply_color 会用 setStyleSheet 整体
-            覆盖，冲掉宿主字色与 padding / border-radius。
+            字体、焦点色和字色由宿主统一应用。
         """
-        # theme 非 "auto" 才不会注册进 ThemeProvider。段的颜色由宿主 DateInput
-        # 按 variant/color/焦点态统一决策，若让 Text 保留主题自治，主题广播时
-        # Text._apply_color() 会 setStyleSheet 整体覆盖，把宿主设的字色冲成
-        # 默认前景色（暗色下即白字），并连带丢掉 padding / border-radius。
-        super().__init__("", selectable=False, theme="light", parent=parent)
+        super().__init__(text, parent)
 
         self._seg_type = seg_type
         self._min_digits = min_digits
         self._on_edit = on_edit
         self._on_focus_move = on_focus_move
         self._on_focus_change = on_focus_change
-        self._editable = True
         self._readonly = False
 
         # QSS 背景生效的前提：QLabel 默认 WA_StyledBackground=False，
         # 不开这个属性 setStyleSheet 的 background-color 不会被绘制。
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.setCursor(Qt.CursorShape.IBeamCursor)
+        self.set_editable(editable)
 
     # ============================================================
     # 结构信息
@@ -151,7 +144,9 @@ class _DateSegment(Text):
             )
         else:
             parts.append("background-color: transparent")
-        self.setStyleSheet("QLabel {" + "; ".join(parts) + ";}")
+        style = "QLabel {" + "; ".join(parts) + ";}"
+        if self.styleSheet() != style:
+            self.setStyleSheet(style)
 
     # ============================================================
     # 焦点
@@ -278,21 +273,17 @@ class _DateSegment(Text):
             self._on_focus_move(direction)
 
 
-class _SegmentLiteral(Text):
+class _SegmentLiteral(QLabel):
     """段之间的字面量分隔符（"/"、":"、", "）。不可聚焦、不响应鼠标。"""
 
-    def __init__(self, text: str, parent: QWidget | None = None):
+    def __init__(self, text: str, *, parent: QWidget | None = None):
         """创建字面量分隔符。
 
         Args:
             text: 分隔符文本。
             parent: Qt 父对象。
-
-        Note:
-            同 _DateSegment：退出 Text 的主题自治，颜色由宿主统一决策。
         """
-        # 同 _DateSegment：退出 Text 的主题自治，颜色由宿主统一决策。
-        super().__init__(text, selectable=False, theme="light", parent=parent)
+        super().__init__(text, parent)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -304,11 +295,13 @@ class _SegmentLiteral(Text):
         Args:
             text_color: 当前状态字色。
         """
-        self.setStyleSheet(
+        style = (
             "QLabel { background-color: transparent; padding: 0; color: rgba("
             f"{text_color.red()}, {text_color.green()}, {text_color.blue()}, "
             f"{text_color.alphaF():.4f}); }}"
         )
+        if self.styleSheet() != style:
+            self.setStyleSheet(style)
 
 
 __all__ = ["_DateSegment", "_SegmentLiteral"]

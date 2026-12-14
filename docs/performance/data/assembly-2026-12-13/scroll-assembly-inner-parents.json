@@ -1,0 +1,16 @@
+{
+  "variant": "after",
+  "platform": "windows",
+  "assembly_ms": 20987.3748999089,
+  "constructed_ms": 57077.52749999054,
+  "first_paint_ms": 10535.95559997484,
+  "scrollshadows": 1000,
+  "selectable_text_widgets": 80000,
+  "viewport": [
+    132,
+    380
+  ],
+  "scroll_range": 1540,
+  "first_pane_image_sha256": "21d17638e48d9024397b7ebe8a20a331a99e0286396866660380d3631328072c",
+  "repeat": "1"
+}

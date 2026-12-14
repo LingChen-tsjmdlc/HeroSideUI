@@ -136,6 +136,8 @@ class _DropdownStylingMixin:
             （QScrollArea 只在 setWidget 时刷新），不夹住就会被撑高、
             底部多出一截空白。
         """
+        if not self._popup_built:
+            return
         target = self._menu_target_height(prefer_below)
         # min == max：ScrollShadow 的 sizeHint 是 Qt 缓存值（QScrollArea 只在
         # setWidget 时刷新），不把上下限夹住就会被它撑高、底部多出一截空白
@@ -161,7 +163,7 @@ class _DropdownStylingMixin:
             listbox 统一下发样式后会把单项色覆盖掉，故主题切换 / 装配后
             需按 _item_colors 重新 apply_style 一遍。
         """
-        if not self._item_colors:
+        if not self._item_colors or not self._popup_built:
             return
         lb = self._listbox
         for it in lb.items():

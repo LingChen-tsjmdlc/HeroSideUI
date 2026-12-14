@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QApplication, QScrollBar
 from ..animation.tween import stop_tween, tween_value
 from ..themes import HEROUI_COLORS
 from ..themes.shadow import SHADOW_COLOR
+from ._app_events import register_app_events, unregister_app_events
 from .theme_provider import ThemeProvider
 
 VALID_COLORS = (
@@ -23,6 +24,26 @@ VALID_COLORS = (
     "warning",
     "danger",
 )
+_HOVER_EVENTS = (QEvent.Type.Enter, QEvent.Type.Leave)
+_QSS_START = "/* HEROSIDEUI_SCROLLSTYLE_BEGIN */"
+_QSS_END = "/* HEROSIDEUI_SCROLLSTYLE_END */"
+
+
+def _without_scrollbar_stylesheet(stylesheet: str) -> str:
+    """取出调用方设置的应用样式表。
+
+    Args:
+        stylesheet: 应用当前的完整样式表。
+
+    Returns:
+        移除库注入的滚动条规则后的样式表。
+    """
+    before, marker, rest = stylesheet.partition(_QSS_START)
+    if marker:
+        _, marker, after = rest.partition(_QSS_END)
+        if marker:
+            return before + after
+    return stylesheet
 
 
 class ScrollStyle(QObject):
@@ -365,14 +386,7 @@ QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {{
             return
 
         # ---- 静态层：默认状态的 QSS ----
-        existing = app.styleSheet() or ""
-        marker_start = "/* HEROSIDEUI_SCROLLSTYLE_BEGIN */"
-        marker_end = "/* HEROSIDEUI_SCROLLSTYLE_END */"
-        cleaned = existing
-        if marker_start in cleaned and marker_end in cleaned:
-            before = cleaned.split(marker_start, 1)[0]
-            after = cleaned.split(marker_end, 1)[1]
-            cleaned = (before + after).rstrip()
+        cleaned = _without_scrollbar_stylesheet(app.styleSheet()).rstrip()
 
         normal_color, _hover = self._resolve_handle_colors(self._color, self._is_dark())
         # 静态层（normal 状态）：handle 带满 alpha 的 border 阴影
@@ -383,12 +397,12 @@ QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {{
             handle_color=normal_color,
             border_color=static_border,
         )
-        block = f"\n{marker_start}\n{static_qss}\n{marker_end}\n"
+        block = f"\n{_QSS_START}\n{static_qss}\n{_QSS_END}\n"
         app.setStyleSheet((cleaned + block).lstrip())
 
         # ---- 动画层：装 eventFilter（仅装一次）----
         if not self._app_filter_installed:
-            app.installEventFilter(self)
+            register_app_events(app, _HOVER_EVENTS, self.eventFilter)
             self._app_filter_installed = True
 
         self._applied = True
@@ -404,15 +418,12 @@ QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {{
         app = QApplication.instance()
         if app is None:
             return
-        existing = app.styleSheet() or ""
-        marker_start = "/* HEROSIDEUI_SCROLLSTYLE_BEGIN */"
-        marker_end = "/* HEROSIDEUI_SCROLLSTYLE_END */"
-        if marker_start in existing and marker_end in existing:
-            before = existing.split(marker_start, 1)[0]
-            after = existing.split(marker_end, 1)[1]
-            app.setStyleSheet((before + after).strip())
+        existing = app.styleSheet()
+        cleaned = _without_scrollbar_stylesheet(existing)
+        if cleaned != existing:
+            app.setStyleSheet(cleaned.strip())
         if self._app_filter_installed:
-            app.removeEventFilter(self)
+            unregister_app_events(app, _HOVER_EVENTS)
             self._app_filter_installed = False
         self._applied = False
 
@@ -421,11 +432,9 @@ QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {{
     # ============================================================
     def eventFilter(self, obj, event):
         """拦截 QScrollBar 的 Enter/Leave 以驱动 hover 动画。"""
-        # 先判事件类型：应用里每个事件都会经过这里，不能对无关事件创建 obj 的 Python 包装
-        t = event.type()
-        if t == QEvent.Type.Enter or t == QEvent.Type.Leave:
-            if isinstance(obj, QScrollBar):
-                self._animate_bar(obj, to_hover=(t == QEvent.Type.Enter))
+        kind = event.type()
+        if kind in _HOVER_EVENTS and isinstance(obj, QScrollBar):
+            self._animate_bar(obj, to_hover=(kind == QEvent.Type.Enter))
         return False
 
     def _animate_bar(self, bar: QScrollBar, *, to_hover: bool):

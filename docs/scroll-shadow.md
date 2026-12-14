@@ -20,6 +20,17 @@ sc.setFixedSize(400, 260)
 
 内部 layout 根据 `orientation` 自动选：`vertical` → `QVBoxLayout`，`horizontal` → `QHBoxLayout`。
 
+一次装配大量控件时，可以在构造时传入最终父控件。将滚动区的宿主传给 `ScrollShadow(parent=host)`，再将 `sc.content()` 传给每个内容控件。这样把控件加入布局时，Qt 可以跳过对子树重新设置父级。
+
+```python
+from hero_side_ui import ScrollShadow, Text
+
+sc = ScrollShadow(parent=host)
+host.layout().addWidget(sc)
+for title in titles:
+    sc.add_widget(Text(title, parent=sc.content()))
+```
+
 ### 插槽 API
 
 | 方法                         | 作用                                       |

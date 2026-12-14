@@ -4,10 +4,11 @@ API 见 docs/text.md。
 
 from __future__ import annotations
 
+from functools import lru_cache
 from typing import ClassVar
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QFocusEvent, QMouseEvent, QPalette
+from PySide6.QtGui import QColor, QFocusEvent, QFont, QMouseEvent, QPalette
 from PySide6.QtWidgets import QLabel, QWidget
 
 from ...core import (
@@ -24,8 +25,100 @@ from ...core.text_style import (
     ColorInput,
     SizeInput,
     WeightInput,
+    resolve_text_size,
 )
 from ...themes.colors import HEROUI_COLORS
+from ...themes.theme_values import get_foreground
+
+
+@lru_cache(maxsize=128)
+def _label_font(
+    family: str,
+    builtin_loaded: bool,
+    size_px: int,
+    weight: WeightInput,
+    rich: bool,
+    underline: bool,
+) -> QFont:
+    # family 和 builtin_loaded 是 make_text_qfont 读到的 FontProvider 状态。
+    """构造并缓存标签字体。
+
+    Args:
+        family: 缓存所用的字体族。
+        builtin_loaded: 内置字体是否已登记。
+        size_px: 字号，单位为像素。
+        weight: 字体字重。
+        rich: 是否采用富文本字体设置。
+        underline: 是否添加下划线。
+
+    Returns:
+        配置后的标签字体。
+    """
+    font = make_text_qfont(size_px, weight, style_name=not rich)
+    font.setUnderline(underline)
+    return font
+
+
+def _label_colors(
+    color: QColor,
+    theme: str,
+    force_selection_text_color: bool,
+    selection_adapts_color: bool,
+    palette: QPalette,
+) -> tuple[QPalette, str]:
+    """计算标签文字样式及选区配色。
+
+    Args:
+        color: 正文颜色。
+        theme: 标签的有效主题名。
+        force_selection_text_color: 是否强制使用主题选区文字色。
+        selection_adapts_color: 选区文字是否跟随正文颜色。
+        palette: 要更新的标签调色板。
+
+    Returns:
+        更新后的调色板和标签样式表。
+    """
+    bg, fg = selection_palette(
+        theme,
+        force_selection_text_color=force_selection_text_color,
+        selection_adapts_color=selection_adapts_color,
+        text_color=color,
+    )
+    palette.setColor(QPalette.ColorRole.Highlight, bg)
+    palette.setColor(QPalette.ColorRole.HighlightedText, fg)
+
+    def css(c: QColor) -> str:
+        """将 Qt 颜色转成样式表值。
+
+        Args:
+            c: 待转换的 Qt 颜色。
+
+        Returns:
+            带透明度的 RGBA 字符串。
+        """
+        return f"rgba({c.red()}, {c.green()}, {c.blue()}, {c.alphaF():.4f})"
+
+    return palette, (
+        f"QLabel {{ color: {css(color)}; background: transparent; "
+        f"selection-color: {css(fg)}; selection-background-color: {css(bg)}; }}"
+    )
+
+
+@lru_cache(maxsize=16)
+def _default_label_colors(theme: str, foreground: str, primary: str) -> tuple[QPalette, str]:
+    # primary 是 selection_palette 读到的当前主题色阶。
+    """按主题颜色缓存默认标签配色。
+
+    Args:
+        theme: 标签的有效主题名。
+        foreground: 主题当前的正文颜色。
+        primary: 缓存键使用的当前主题主色。
+
+    Returns:
+        默认调色板和标签样式表。
+    """
+    return _label_colors(QColor(foreground), theme, True, False, QPalette())
+
 
 # ============================================================
 # Text 组件
@@ -90,12 +183,12 @@ class Text(QLabel):
         # ---- 字体 ----
         self._apply_font()
 
+        # QLabel 创建文本控制器时会复制当前字体和调色板。
+        self._apply_color()
+
         # ---- QLabel 行为 ----
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         self._apply_selectable()
-
-        # ---- 颜色 / 选区 palette ----
-        self._apply_color()
 
         # auto 模式注册到 ThemeProvider
         if self._theme_mode == "auto":
@@ -139,24 +232,20 @@ class Text(QLabel):
     # 字体
     # ============================================================
     def _apply_font(self) -> None:
-        """按 size/weight/富文本设置 QFont，输入未变时跳过重建。
-
-        Note:
-            以 size/weight/rich_text/全局 family 做幂等守卫，避免表格虚拟滚动
-            高频复用时反复重建 QFont 掉帧；富文本模式不锁 styleName。
-        """
-        # FontProvider 会走 setStyleName 精确选 VF 原生 instance。
-        # 富文本模式关闭 styleName 锁定，让内联 <b>/<i> 能切到 VF 对应物理档。
-        # 幂等守卫：size/weight/rich_text/全局 family 均未变时跳过 QFont 重建——
-        # 表格虚拟滚动会高频复用同一 Text 且字号不变，重建 QFont（含 QFontDatabase
-        # 查询）是主要掉帧源；family 纳入签名保证全局字体切换仍能刷新。
-        sig = (self._size, self._weight, self._rich_text, FontProvider.instance().family)
+        """复用相同配置的 QFont。富文本模式不锁定 styleName。"""
+        provider = FontProvider.instance()
+        font_key = (
+            provider.family,
+            provider.builtin_loaded,
+            resolve_text_size(self._size),
+            self._weight,
+            self._rich_text,
+        )
+        sig = (self._size, *font_key)
         if sig == getattr(self, "_font_sig", None):
             return
+        self.setFont(_label_font(*font_key, self.font().underline()))
         self._font_sig = sig
-        font = make_text_qfont(self._size, self._weight, style_name=not self._rich_text)
-        font.setUnderline(self.font().underline())
-        self.setFont(font)
 
     # ============================================================
     # 颜色 / 选区
@@ -171,50 +260,42 @@ class Text(QLabel):
         return c
 
     def _apply_color(self) -> None:
-        """把当前文字色与选区色写入 QPalette 和 QSS。
-
-        Note:
-            QSS 颜色是创建时快照，主题切换必须重写；颜色签名未变时跳过
-            setPalette/setStyleSheet，避免表格滚动时高频样式重算。
-        """
-        # 同时写 QPalette（a11y/测试读取）和 QSS（实际渲染）——
-        # QSS 颜色是创建时快照，主题切换必须重写。
-        # 幂等守卫：影响输出的输入维度均未变时跳过 setPalette + setStyleSheet——
-        # 二者都会触发样式重算，表格滚动时高频复用同一 Text 且色值不变，跳过省开销。
-        c = self._current_color()
-        sig = (
-            c.rgba(),
-            self._theme,
-            self._force_selection_text_color,
-            self._selection_adapts_color,
+        """把当前文字色与选区色写入 QPalette 和 QSS。"""
+        theme = self._theme
+        default_colors = (
+            self._color_input is None
+            and self._transparency == 1.0
+            and self._force_selection_text_color
+            and not self._selection_adapts_color
+            and theme in ("light", "dark")
         )
+        if default_colors:
+            sig = (theme, get_foreground(theme), HEROUI_COLORS["primary"][500])
+        else:
+            color = self._current_color()
+            sig = (
+                color.rgba(),
+                theme,
+                self._force_selection_text_color,
+                self._selection_adapts_color,
+            )
         if sig == getattr(self, "_color_sig", None):
             return
+        palette = self.palette()
+        if default_colors:
+            selection, qss = _default_label_colors(*sig)
+            palette = selection.resolve(palette)
+        else:
+            palette, qss = _label_colors(
+                color,
+                theme,
+                self._force_selection_text_color,
+                self._selection_adapts_color,
+                palette,
+            )
+        self.setPalette(palette)
+        self.setStyleSheet(qss)
         self._color_sig = sig
-        rgba_str = f"rgba({c.red()}, {c.green()}, {c.blue()}, {c.alphaF():.4f})"
-        # 选区色：走 core.selection_palette——全项目唯一来源。
-        bg, fg = selection_palette(
-            self._theme,
-            force_selection_text_color=self._force_selection_text_color,
-            selection_adapts_color=self._selection_adapts_color,
-            text_color=c,
-        )
-        # 1) 写 QPalette（测试 + 无障碍 读取）
-        pal = self.palette()
-        pal.setColor(QPalette.ColorRole.Highlight, bg)
-        pal.setColor(QPalette.ColorRole.HighlightedText, fg)
-        self.setPalette(pal)
-        # 2) 写 QSS（视觉渲染）
-        bg_css = f"rgba({bg.red()}, {bg.green()}, {bg.blue()}, {bg.alphaF():.4f})"
-        fg_css = f"rgba({fg.red()}, {fg.green()}, {fg.blue()}, {fg.alphaF():.4f})"
-        self.setStyleSheet(
-            f"QLabel {{ "
-            f"color: {rgba_str}; "
-            f"background: transparent; "
-            f"selection-color: {fg_css}; "
-            f"selection-background-color: {bg_css}; "
-            f"}}"
-        )
 
     # ============================================================
     # 主题切换

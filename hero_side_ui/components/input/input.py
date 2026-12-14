@@ -25,6 +25,7 @@ from ...animation import LabelFloatAnimation, UnderlineBar
 from ...core import FontProvider, ThemeProvider
 from ...themes.colors import HEROUI_COLORS
 from ..text import Text
+from ._label import FloatingLabel
 from ._line_edit import _LineEdit
 
 
@@ -100,8 +101,7 @@ class Input(SuggestedWidthMixin, InputStylingMixin, InputLayoutMixin, QWidget):
 
         Note:
             label 初始浮起状态瞬切不走动画，避免与 placeholder 挤在一起；
-            auto 注册会立即触发一次 _apply_provider_theme，但 palette.Base
-            已在 _apply_styles 里设透明，不会复发「挖空」问题。
+            _apply_styles 保持 palette.Base 透明，让外框底色透过。
         """
         super().__init__(parent)
 
@@ -132,6 +132,10 @@ class Input(SuggestedWidthMixin, InputStylingMixin, InputLayoutMixin, QWidget):
 
         self._is_hover = False
         self._is_focused = False
+        self._styles_applied_once = False
+        self._wrapper_bottom_colors = None
+        self._wrapper_background_colors = None
+        self._wrapper_border_colors = None
 
         self._setup_ui()
         self._bind_events()
@@ -140,16 +144,13 @@ class Input(SuggestedWidthMixin, InputStylingMixin, InputLayoutMixin, QWidget):
         # 初始值
         if value:
             self.line_edit.setText(value)
-        self._update_filled_state()
+        else:
+            self._update_filled_state()
         # 初始化 label 浮起状态（瞬切，不走动画）——避免有 placeholder 时
         # 组件显示瞬间 label 还在中心和 placeholder 文字挤在一起
         self._update_label_animation(animate=False)
 
-        # auto 模式：注册到 ThemeProvider
-        # 注意：register() 会立即调一次 _apply_provider_theme()，但 Input 的
-        # palette.Base = transparent 已经在 _apply_styles() 里设好；
-        # _apply_provider_theme 重新走一遍 _apply_styles，会再次设置 palette
-        # 保持透明，所以"挖空"问题不会复发（_apply_styles 已经在上面调过一次了）。
+        # 自动主题与全局字体变更时同步更新。
         if self._theme_mode == "auto":
             ThemeProvider.instance().register(self)
         FontProvider.instance().register(self)
@@ -171,102 +172,53 @@ class Input(SuggestedWidthMixin, InputStylingMixin, InputLayoutMixin, QWidget):
         self._root.setContentsMargins(0, 0, 0, 0)
         self._root.setSpacing(4)
 
-        # --- outside label (仅 outside / outside-top 模式显示) ---
-        self._outside_label = Text(self._label_text, weight="medium", selectable=False)
-        self._outside_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        self._outside_label.setContentsMargins(0, 0, 0, 0)
-        self._outside_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-        self._outside_label.setTextFormat(Qt.TextFormat.RichText)
-        self._root.addWidget(self._outside_label, 0, Qt.AlignmentFlag.AlignLeft)
+        self._outside_label = None
+        self._outside_left_label = None
+        self._helper_label = None
 
-        # --- outside-left 需要一个横向行：[label | inputWrapper] ---
-        self._outside_left_row = QWidget()
-        _row = QHBoxLayout(self._outside_left_row)
-        _row.setContentsMargins(0, 0, 0, 0)
-        _row.setSpacing(8)
-
-        # outside-left label
-        self._outside_left_label = Text(self._label_text, weight="medium", selectable=False)
-        self._outside_left_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        self._outside_left_label.setContentsMargins(0, 0, 0, 0)
-        self._outside_left_label.setTextFormat(Qt.TextFormat.RichText)
-        _row.addWidget(
-            self._outside_left_label,
-            0,
-            Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
-        )
+        self._field_row = QHBoxLayout()
+        self._field_row.setContentsMargins(0, 0, 0, 0)
+        self._field_row.setSpacing(8)
 
         # --- inputWrapper (背景容器) ---
-        self._wrapper = InputWrapper()
+        self._wrapper = InputWrapper(self)
         self._wrapper.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
         wrap_layout = QHBoxLayout(self._wrapper)
         wrap_layout.setContentsMargins(12, 6, 12, 6)
         wrap_layout.setSpacing(8)
 
-        # start_content 槽位：容器，内部可放 icon QLabel 或任意 QWidget
-        self._start_slot = QWidget()
-        self._start_slot_layout = QHBoxLayout(self._start_slot)
-        self._start_slot_layout.setContentsMargins(0, 0, 0, 0)
-        self._start_slot_layout.setSpacing(0)
-        self._start_slot.hide()
-        wrap_layout.addWidget(self._start_slot, 0, Qt.AlignmentFlag.AlignVCenter)
+        self._start_slot = None
+        self._start_slot_layout = None
 
-        # innerWrapper: 浮动 label + line_edit
-        self._inner = QWidget()
-        self._inner.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, False)
-        # inner 用 Qt 默认布局，但 label 是绝对定位（手动 setGeometry）
-        self._inner_layout = QVBoxLayout(self._inner)
+        # 标签独立定位，输入文字由内部布局留出浮动空间。
+        self._inner_layout = QVBoxLayout()
         self._inner_layout.setContentsMargins(0, 0, 0, 0)
         self._inner_layout.setSpacing(0)
 
-        # 浮动 label（覆盖在 line_edit 上方，手动定位）
-        # parent 设为 self（Input 根），这样在 outside 模式下可以飞出 inputWrapper 到达 Input 顶部
-        # 文字颜色由 _layout._apply_label_progress() 动画插值后用 RichText <span> 覆写，
-        # Text 本身的 set_color 不介入 inside-label 的动画路径。
-        self._inside_label = Text(self._label_text, parent=self, selectable=False)
-        self._inside_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        self._inside_label.setContentsMargins(0, 0, 0, 0)
-        self._inside_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        # 标签的父级为 Input，outside 模式可以浮到输入框外。
+        self._inside_label = FloatingLabel(self._label_text, self)
         self._inside_label.raise_()
 
         # 真正的输入框
-        self.line_edit = _LineEdit()
-        self.line_edit.setPlaceholderText(self._placeholder)
+        self.line_edit = _LineEdit(self._wrapper)
+        if self._placeholder:
+            self.line_edit.setPlaceholderText(self._placeholder)
         if self._is_readonly:
             self.line_edit.setReadOnly(True)
         self._inner_layout.addWidget(self.line_edit)
 
-        wrap_layout.addWidget(self._inner, 1)
+        wrap_layout.addLayout(self._inner_layout, 1)
 
         # end_content 槽位
-        self._end_slot = QWidget()
-        self._end_slot_layout = QHBoxLayout(self._end_slot)
-        self._end_slot_layout.setContentsMargins(0, 0, 0, 0)
-        self._end_slot_layout.setSpacing(0)
-        self._end_slot.hide()
-        wrap_layout.addWidget(self._end_slot, 0, Qt.AlignmentFlag.AlignVCenter)
+        self._end_slot = None
+        self._end_slot_layout = None
 
-        # clear 按钮
-        self._clear_btn = ClearButton()
-        self._clear_btn.hide()
-        wrap_layout.addWidget(self._clear_btn, 0, Qt.AlignmentFlag.AlignVCenter)
+        self._clear_btn = None
+        self._underline = None
 
-        # underline bar（仅 underlined 变体显示，其他隐藏）
-        # 用 child-widget 方式放在 wrapper 底部，通过 resizeEvent 摆放
-        self._underline = UnderlineBar(parent=self._wrapper)
-        self._underline.hide()
-
-        _row.addWidget(self._wrapper, 1)
-
-        self._root.addWidget(self._outside_left_row)
-
-        # --- helper 区域 ---
-        self._helper_label = Text("", weight="normal", selectable=False)
-        self._helper_label.setWordWrap(True)
-        self._helper_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        self._helper_label.hide()
-        self._root.addWidget(self._helper_label)
+        self._field_row.addWidget(self._wrapper, 1)
+        self._root.addLayout(self._field_row)
 
         # --- label 浮动动画 ---
         self._label_anim = LabelFloatAnimation(
@@ -281,6 +233,77 @@ class Input(SuggestedWidthMixin, InputStylingMixin, InputLayoutMixin, QWidget):
         # 适配不同 label placement 的显示/隐藏
         self._relayout_for_label_placement()
 
+    def _ensure_optional_widgets(self) -> None:
+        """在标签位置、帮助文字、清除按钮或下划线首次启用时创建控件。"""
+        if (
+            self._label_text
+            and self._label_placement == "outside-top"
+            and self._outside_label is None
+        ):
+            label = self._make_static_label()
+            self._root.insertWidget(0, label, 0, Qt.AlignmentFlag.AlignLeft)
+            self._outside_label = label
+        if (
+            self._label_text
+            and self._label_placement == "outside-left"
+            and self._outside_left_label is None
+        ):
+            label = self._make_static_label()
+            self._field_row.insertWidget(
+                0, label, 0, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft
+            )
+            self._outside_left_label = label
+        if self._helper_label is None and (
+            self._description or (self._is_invalid and self._error_message)
+        ):
+            label = Text("", weight="normal", selectable=False)
+            label.setWordWrap(True)
+            label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            self._root.addWidget(label)
+            self._helper_label = label
+        if self._is_clearable and self._clear_btn is None:
+            self._clear_btn = ClearButton(self._wrapper)
+            self._clear_btn.clicked.connect(self._on_clear_clicked)
+            self._wrapper.layout().addWidget(self._clear_btn, 0, Qt.AlignmentFlag.AlignVCenter)
+        if self._variant == "underlined" and self._underline is None:
+            self._underline = UnderlineBar(parent=self._wrapper)
+        if self._start_content is not None and self._start_slot is None:
+            self._start_slot, self._start_slot_layout = self._make_adornment_slot(0)
+        if self._end_content is not None and self._end_slot is None:
+            wrapper_layout = self._wrapper.layout()
+            index = wrapper_layout.indexOf(self._clear_btn) if self._clear_btn is not None else -1
+            self._end_slot, self._end_slot_layout = self._make_adornment_slot(index)
+
+    def _make_adornment_slot(self, index: int) -> tuple[QWidget, QHBoxLayout]:
+        """在输入框布局中创建一个前置或后置槽位。
+
+        Args:
+            index: 布局插入位置，-1 表示末尾。
+
+        Returns:
+            槽位控件及其内容布局。
+        """
+        slot = QWidget(self._wrapper)
+        layout = QHBoxLayout(slot)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        slot.hide()
+        self._wrapper.layout().insertWidget(index, slot, 0, Qt.AlignmentFlag.AlignVCenter)
+        return slot, layout
+
+    def _make_static_label(self) -> Text:
+        """创建静态标签，沿用输入框对齐、富文本与鼠标穿透设置。
+
+        Returns:
+            用于上方或左侧布局的标签控件。
+        """
+        label = Text(self._label_text, weight="medium", selectable=False)
+        label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        label.setContentsMargins(0, 0, 0, 0)
+        label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        label.setTextFormat(Qt.TextFormat.RichText)
+        return label
+
     # ============================================================
     # 事件绑定
     # ============================================================
@@ -293,7 +316,6 @@ class Input(SuggestedWidthMixin, InputStylingMixin, InputLayoutMixin, QWidget):
         self.line_edit.textChanged.connect(self._on_text_changed)
         self.line_edit.editingFinished.connect(self.editing_finished.emit)
         self.line_edit.returnPressed.connect(self.returned.emit)
-        self._clear_btn.clicked.connect(self._on_clear_clicked)
 
         # 焦点事件（通过事件过滤器捕获）
         self.line_edit.installEventFilter(self)
@@ -317,28 +339,29 @@ class Input(SuggestedWidthMixin, InputStylingMixin, InputLayoutMixin, QWidget):
         Returns:
             bool: 已处理返回 True，否则交给父类。
         """
+        kind = event.type()
         if obj is self.line_edit:
-            if event.type() == QEvent.Type.FocusIn:
+            if kind == QEvent.Type.FocusIn:
                 self._is_focused = True
                 self._update_label_animation()
-                self._apply_styles()
+                self._apply_interaction_colors()
                 if self._variant == "underlined":
                     self._underline.expand()
-            elif event.type() == QEvent.Type.FocusOut:
+            elif kind == QEvent.Type.FocusOut:
                 self._is_focused = False
                 self._update_label_animation()
-                self._apply_styles()
+                self._apply_interaction_colors()
                 if self._variant == "underlined":
                     self._underline.collapse()
         elif obj is self._wrapper:
-            if event.type() == QEvent.Type.Enter:
+            if kind == QEvent.Type.Enter:
                 self._is_hover = True
-                self._apply_styles()
-            elif event.type() == QEvent.Type.Leave:
+                self._apply_interaction_colors()
+            elif kind == QEvent.Type.Leave:
                 self._is_hover = False
-                self._apply_styles()
+                self._apply_interaction_colors()
         elif obj is self._inside_label:
-            if event.type() == QEvent.Type.MouseButtonPress:
+            if kind == QEvent.Type.MouseButtonPress:
                 self.line_edit.setFocus()
                 return True
         return super().eventFilter(obj, event)
@@ -441,10 +464,11 @@ class Input(SuggestedWidthMixin, InputStylingMixin, InputLayoutMixin, QWidget):
             clearable 且非禁用、非只读时按当前是否有值显隐清除按钮。
         """
         # 控制 clear 按钮显隐
-        if self._is_clearable and not self._is_disabled and not self._is_readonly:
-            self._clear_btn.set_visible(self._has_value())
-        else:
-            self._clear_btn.set_visible(False, animate=False)
+        if self._clear_btn is not None:
+            if self._is_clearable and not self._is_disabled and not self._is_readonly:
+                self._clear_btn.set_visible(self._has_value())
+            else:
+                self._clear_btn.set_visible(False, animate=False)
 
     def _update_label_animation(self, animate: bool = True):
         """按 filled_within 状态驱动浮动 label 动画。

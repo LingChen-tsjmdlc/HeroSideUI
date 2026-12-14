@@ -139,16 +139,36 @@ class ThemeProvider(QObject):
         Args:
             widget: 需提供 set_theme(theme) 方法；推荐同时实现
                 _apply_provider_theme(theme) 供广播路径使用。
+
+        Note:
+            新登记的组件通常刚在构造函数里按当前主题建好，此时再推一次主题
+            会白跑一遍完整的样式与布局重算。这里只登记，仅在组件当前主题与
+            全局主题不一致时才补推一次，保证不会残留旧主题。
         """
         if not hasattr(widget, "set_theme"):
             raise TypeError(
                 f"Widget {widget!r} has no set_theme() method, cannot register to ThemeProvider"
             )
         self._widgets.add(widget)
-        # 注册时立即同步一次主题
-        self._widgets.broadcast_to(
-            widget, lambda w: self._push_theme_to_widget(w, self._current_theme)
-        )
+        # 组件已按当前主题构建则无需重算；只有主题确实不一致时才同步一次
+        if self._theme_pending(widget):
+            self._widgets.broadcast_to(
+                widget, lambda w: self._push_theme_to_widget(w, self._current_theme)
+            )
+
+    def _theme_pending(self, widget) -> bool:
+        """判断组件的有效主题是否落后于全局主题。
+
+        Args:
+            widget: 已登记的组件。
+
+        Returns:
+            需要补推主题时为 True。组件没有可读的主题状态时按需要补推处理。
+        """
+        current = getattr(widget, "_theme", None)
+        if current is None:
+            return True
+        return current != self._current_theme
 
     def unregister(self, widget) -> None:
         """从主题管理器中移除组件"""

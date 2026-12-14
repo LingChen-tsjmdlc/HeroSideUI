@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import shiboken6
-from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QObject, QRect, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPalette
 from PySide6.QtWidgets import QHBoxLayout, QLayout, QScrollArea, QVBoxLayout, QWidget
 
@@ -15,120 +15,92 @@ _VISIBILITY = ("auto", "both", "top", "bottom", "left", "right", "none")
 _ORIENTATION = ("vertical", "horizontal")
 
 
-class _ShadowOverlay(QWidget):
-    """覆盖在 viewport 上的透明层,负责绘制两端渐变。"""
+class _ShadowEdge(QWidget):
+    """只覆盖一个渐变带，并跟随视口边缘。"""
 
     def __init__(self, parent: QWidget):
-        """初始化透明叠加层并设默认绘制状态。
+        """创建可穿透鼠标事件的渐变带。
 
         Args:
-            parent: 承载叠加层的父 widget。
-
-        Note:
-            设置鼠标事件穿透与半透明背景，使叠加层只绘制渐变而不拦截交互。
+            parent: 渐变带的初始父控件。
         """
         super().__init__(parent)
-        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, True)
-        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-        # 绘制状态由外部 ScrollShadow 注入
-        self._orientation: str = "vertical"
-        self._size: int = 40
-        self._show_start: bool = False  # 顶/左
-        self._show_end: bool = False  # 底/右
-        self._fade_color: QColor = QColor("#FAFBFD")
-        # 裁剪圆角(px)。>0 时 paintEvent 用 QPainterPath 把渐变裁到圆角矩形内,
-        # 让阴影跟随父级 popover/card 的圆角内收,避免"中间滚动时四角变直角"。
-        self._clip_radius: float = 0.0
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self._appearance: tuple[bool, bool, QColor, float, QRect, QSize] | None = None
+        self._gradient: QLinearGradient | None = None
+        self._clip_path: QPainterPath | None = None
 
-    def configure(
+    def sync(
         self,
-        orientation: str,
-        size: int,
-        show_start: bool,
-        show_end: bool,
-        fade_color: QColor,
-        clip_radius: float = 0.0,
+        viewport: QWidget,
+        parent: QWidget,
+        rect: QRect,
+        vertical: bool,
+        start: bool,
+        color: QColor,
+        radius: float,
     ) -> None:
-        """由 ScrollShadow 调用，设置本帧的渐变绘制参数。
+        """对齐边缘，按绘制参数失效范围刷新渐变。
 
         Args:
-            orientation: 渐变方向，vertical 或 horizontal。
-            size: 渐变长度（像素）。
-            show_start: 是否绘制起始端阴影。
-            show_end: 是否绘制末端阴影。
-            fade_color: 渐变淡出目标色。
-            clip_radius: 圆角裁剪半径，为 0 时不裁剪。
+            viewport: 滚动视口。
+            parent: 可承载渐变的内容控件或视口。
+            rect: 渐变在视口内的矩形。
+            vertical: 是否沿纵向渐变。
+            start: 是否绘制起始端。
+            color: 渐变的实色端颜色。
+            radius: 与外部容器对齐的裁剪圆角。
         """
-        self._orientation = orientation
-        self._size = max(0, size)
-        self._show_start = show_start
-        self._show_end = show_end
-        self._fade_color = fade_color
-        self._clip_radius = max(0.0, float(clip_radius))
-        self.update()
+        moved_parent = self.parentWidget() is not parent
+        if moved_parent:
+            self.setParent(parent)
+        origin = parent.mapFrom(viewport, rect.topLeft())
+        if self.size() == rect.size():
+            if self.pos() != origin:
+                self.move(origin)
+        else:
+            self.setGeometry(QRect(origin, rect.size()))
+        if moved_parent or self.isHidden():
+            self.raise_()
+            self.show()
+
+        # 直角渐变只依赖自己的尺寸。圆角渐变还需要视口轮廓在带内的位置。
+        clip = viewport.rect().translated(-rect.topLeft()) if radius > 0 else QRect()
+        appearance = (vertical, start, color, radius, clip, rect.size())
+        if self._appearance != appearance:
+            self._appearance = appearance
+            solid = QColor(color)
+            solid.setAlpha(255)
+            transparent = QColor(color)
+            transparent.setAlpha(0)
+            self._gradient = QLinearGradient(
+                0, 0, 0 if vertical else rect.width(), rect.height() if vertical else 0
+            )
+            self._gradient.setColorAt(0.0, solid if start else transparent)
+            self._gradient.setColorAt(1.0, transparent if start else solid)
+            self._clip_path = None
+            if radius > 0:
+                self._clip_path = QPainterPath()
+                self._clip_path.addRoundedRect(
+                    clip.x(), clip.y(), clip.width(), clip.height(), radius, radius
+                )
+            self.update()
 
     def paintEvent(self, event):
-        """按配置在两端绘制渐变蒙版。
+        """在边缘带内保留原有渐变与圆角裁剪。
 
         Args:
             event: Qt 绘制事件。
-
-        Note:
-            clip_radius 大于 0 时用 QPainterPath 裁剪到圆角矩形，
-            避免 setMask 的 1bit 锯齿；两端同显时渐变长度取半，防止重叠。
         """
-        if self._size <= 0:
+        if self._gradient is None:
             return
-        if not (self._show_start or self._show_end):
-            return
-
         painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if self._clip_path is not None:
+            painter.setClipPath(self._clip_path)
 
-        w, h = self.width(), self.height()
-
-        # 裁剪到圆角矩形(若 clip_radius>0):让阴影跟随父级容器圆角内收。
-        # 用 QPainterPath 而非 setMask —— mask 是 1bit 没抗锯齿,圆角会有锯齿;
-        # path clip 走 QPainter 抗锯齿,边缘平滑。
-        if self._clip_radius > 0.0:
-            path = QPainterPath()
-            path.addRoundedRect(0.0, 0.0, float(w), float(h), self._clip_radius, self._clip_radius)
-            painter.setClipPath(path)
-
-        c_solid = QColor(self._fade_color)
-        c_solid.setAlpha(255)
-        c_trans = QColor(self._fade_color)
-        c_trans.setAlpha(0)
-
-        if self._orientation == "vertical":
-            s = min(self._size, h // 2 if (self._show_start and self._show_end) else h)
-            if self._show_start and s > 0:
-                # 顶部: 从 y=0 (不透明) 渐变到 y=s (透明)
-                g = QLinearGradient(0, 0, 0, s)
-                g.setColorAt(0.0, c_solid)
-                g.setColorAt(1.0, c_trans)
-                painter.fillRect(0, 0, w, s, g)
-            if self._show_end and s > 0:
-                # 底部: 从 y=h-s (透明) 渐变到 y=h (不透明)
-                g = QLinearGradient(0, h - s, 0, h)
-                g.setColorAt(0.0, c_trans)
-                g.setColorAt(1.0, c_solid)
-                painter.fillRect(0, h - s, w, s, g)
-        else:
-            s = min(self._size, w // 2 if (self._show_start and self._show_end) else w)
-            if self._show_start and s > 0:
-                g = QLinearGradient(0, 0, s, 0)
-                g.setColorAt(0.0, c_solid)
-                g.setColorAt(1.0, c_trans)
-                painter.fillRect(0, 0, s, h, g)
-            if self._show_end and s > 0:
-                g = QLinearGradient(w - s, 0, w, 0)
-                g.setColorAt(0.0, c_trans)
-                g.setColorAt(1.0, c_solid)
-                painter.fillRect(w - s, 0, s, h, g)
-
+        painter.fillRect(self.rect(), self._gradient)
         painter.end()
 
 
@@ -206,6 +178,7 @@ class ScrollShadow(QScrollArea):
         # setWidget 一次的包装器。vertical 时用 QVBoxLayout,horizontal
         # 时用 QHBoxLayout —— 滚动方向决定内容堆叠方向。
         self._content = QWidget()
+        self._content.installEventFilter(self)
         self._content.setObjectName("heroScrollShadowContent")
         if self._orientation == "vertical":
             self._content_layout: QLayout = QVBoxLayout(self._content)
@@ -225,18 +198,17 @@ class ScrollShadow(QScrollArea):
         self._content.setAutoFillBackground(False)
         self._content.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
 
-        # --- 叠加层 ---
-        self._overlay = _ShadowOverlay(self.viewport())
-        self._overlay.show()
-        self._sync_overlay_geometry()
+        # 只有首次实际显示时才创建对应的渐变带。
+        self._start_shadow: _ShadowEdge | None = None
+        self._end_shadow: _ShadowEdge | None = None
 
-        # viewport 大小变化时同步 overlay
+        # 视口大小变化时同步阴影。
         self.viewport().installEventFilter(self)
 
         # 滚动位置变化时刷新
-        self.verticalScrollBar().valueChanged.connect(self._refresh_shadow)
+        self.verticalScrollBar().valueChanged.connect(self._on_scroll)
         self.verticalScrollBar().rangeChanged.connect(lambda *_: self._refresh_shadow())
-        self.horizontalScrollBar().valueChanged.connect(self._refresh_shadow)
+        self.horizontalScrollBar().valueChanged.connect(self._on_scroll)
         self.horizontalScrollBar().rangeChanged.connect(lambda *_: self._refresh_shadow())
 
         # auto 主题: 注册到 ThemeProvider
@@ -293,8 +265,14 @@ class ScrollShadow(QScrollArea):
         Args:
             widget: 新的内容控件；调用后 add_widget/layout/content 不再指向原容器。
         """
+        previous = self.widget()
+        if previous is not None:
+            previous.removeEventFilter(self)
+        self._detach_shadows()
         super().setWidget(widget)
         self._content = widget
+        if widget is not None:
+            widget.installEventFilter(self)
         # 传入 widget 如果自带 layout,继续暴露;否则保持原引用
         lay = widget.layout() if widget is not None else None
         if lay is not None:
@@ -314,23 +292,21 @@ class ScrollShadow(QScrollArea):
         Returns:
             交由父类 eventFilter 的返回值。
         """
-        if obj is self.viewport() and event.type() in (
-            QEvent.Type.Resize,
-            QEvent.Type.Show,
+        kind = event.type()
+        if kind in (QEvent.Type.Resize, QEvent.Type.Show) and (
+            obj is self.viewport() or obj is self.widget()
         ):
-            self._sync_overlay_geometry()
             self._refresh_shadow()
+        elif (
+            kind == QEvent.Type.ChildPolished
+            and obj is self.widget()
+            and hasattr(self, "_start_shadow")
+        ):
+            # 内容可动态添加行。新增子控件默认在上层，需要维持边缘带的绘制顺序。
+            for edge in (self._start_shadow, self._end_shadow):
+                if edge is not None and edge.parentWidget() is obj and not edge.isHidden():
+                    edge.raise_()
         return super().eventFilter(obj, event)
-
-    def resizeEvent(self, event):
-        """尺寸变化时同步叠加层几何并刷新阴影。
-
-        Args:
-            event: Qt 尺寸事件。
-        """
-        super().resizeEvent(event)
-        self._sync_overlay_geometry()
-        self._refresh_shadow()
 
     def showEvent(self, event):
         """首次显示后重算一次淡出目标色。
@@ -349,11 +325,72 @@ class ScrollShadow(QScrollArea):
     # ============================================================
     # 内部: overlay 几何 & 阴影计算
     # ============================================================
-    def _sync_overlay_geometry(self) -> None:
-        """把叠加层几何对齐到 viewport 并置顶。"""
-        vp = self.viewport()
-        self._overlay.setGeometry(0, 0, vp.width(), vp.height())
-        self._overlay.raise_()
+    def takeWidget(self) -> QWidget | None:
+        """取出内容控件，将内部阴影留在滚动容器中。
+
+        Returns:
+            已脱离滚动容器的内容控件，或 None。
+        """
+        current = self.widget()
+        if current is not None:
+            current.removeEventFilter(self)
+        self._detach_shadows()
+        content = super().takeWidget()
+        self._refresh_shadow()
+        return content
+
+    def _detach_shadows(self) -> None:
+        """替换或取出内容前回收渐变带。"""
+        viewport = self.viewport()
+        for edge in (self._start_shadow, self._end_shadow):
+            if edge is None:
+                continue
+            edge.hide()
+            if edge.parentWidget() is not viewport:
+                edge.setParent(viewport)
+
+    def _sync_shadows(self, start: bool, end: bool) -> None:
+        """定位两端渐变，优先由滚动内容承载，保留 Qt 的像素平移路径。
+
+        Args:
+            start: 是否显示起始端阴影。
+            end: 是否显示末端阴影。
+        """
+        if not (start or end) or self._size <= 0:
+            for edge in (self._start_shadow, self._end_shadow):
+                if edge is not None and not edge.isHidden():
+                    edge.hide()
+            return
+
+        viewport = self.viewport()
+        width, height = viewport.width(), viewport.height()
+        vertical = self._orientation == "vertical"
+        span = height if vertical else width
+        length = min(self._size, span // 2 if start and end else span)
+        content = self.widget()
+        content_rect = (
+            content.geometry() if content is not None and content.isVisible() else QRect()
+        )
+        color = self._fade_color()
+        radius = self._clip_radius()
+        for edge, leading, visible in (
+            (self._start_shadow, True, start),
+            (self._end_shadow, False, end),
+        ):
+            if not visible or length == 0 or width == 0 or height == 0:
+                if edge is not None and not edge.isHidden():
+                    edge.hide()
+                continue
+            offset = 0 if leading else span - length
+            rect = QRect(0, offset, width, length) if vertical else QRect(offset, 0, length, height)
+            parent = content if content is not None and content_rect.contains(rect) else viewport
+            if edge is None:
+                edge = _ShadowEdge(parent)
+                if leading:
+                    self._start_shadow = edge
+                else:
+                    self._end_shadow = edge
+            edge.sync(viewport, parent, rect, vertical, leading, color, radius)
 
     def _compute_effective_visibility(self) -> tuple[bool, bool, str]:
         """计算两端显隐状态与广播标签。
@@ -452,24 +489,22 @@ class ScrollShadow(QScrollArea):
             用 _last_effective_vis 去重，避免同一显隐状态重复广播。
         """
         # 重入或销毁中直接返回：读滚动条会触发事件，事件又回到这里会无限递归
-        if self._refreshing or not shiboken6.isValid(self):
+        if self._refreshing or not shiboken6.isValid(self) or not hasattr(self, "_start_shadow"):
             return
         self._refreshing = True
         try:
             start, end, label = self._compute_effective_visibility()
-            self._overlay.configure(
-                orientation=self._orientation,
-                size=self._size,
-                show_start=start,
-                show_end=end,
-                fade_color=self._fade_color(),
-                clip_radius=self._clip_radius(),
-            )
+            self._sync_shadows(start, end)
             if label != self._last_effective_vis:
                 self._last_effective_vis = label
                 self.visibility_changed.emit(label)
         finally:
             self._refreshing = False
+
+    def _on_scroll(self) -> None:
+        """随滚动更新两端渐变的位置和显隐。"""
+        if self._is_enabled and self._visibility != "none":
+            self._refresh_shadow()
 
     def _clip_radius(self) -> float:
         """取裁剪圆角半径，沿父链 duck-typing 找 current_corner_radius()。
@@ -559,7 +594,6 @@ class ScrollShadow(QScrollArea):
         """设置是否隐藏滚动条并刷新阴影。"""
         self._hide_scrollbar = bool(v)
         self._apply_scrollbar_policy()
-        self._sync_overlay_geometry()
         self._refresh_shadow()
 
     def set_fade_color(self, c: str | None) -> None:

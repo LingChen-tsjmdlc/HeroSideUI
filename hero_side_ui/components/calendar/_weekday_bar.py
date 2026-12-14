@@ -12,7 +12,14 @@ from . import _palette as pal
 
 class _WeekdayBar(QWidget):
     def __init__(
-        self, sizes: dict, *, visible_months: int, col_width: int, theme: str, parent=None
+        self,
+        sizes: dict,
+        *,
+        visible_months: int,
+        col_width: int,
+        theme: str,
+        names: list[str],
+        parent=None,
     ) -> None:
         """创建星期名条：每个可见月一段、7 个星期名格。
 
@@ -21,6 +28,7 @@ class _WeekdayBar(QWidget):
             visible_months: 可见月份数（多月视图时 >1）。
             col_width: 单格列宽，与日期网格同源。
             theme: 主题名。
+            names: 按当前周起点排列的 7 个初始名称。
             parent: Qt 父对象。
         """
         super().__init__(parent)
@@ -32,27 +40,27 @@ class _WeekdayBar(QWidget):
 
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self.setFixedHeight(self._sizes["weekday_font"] + 20)
-        self._build_ui()
+        self._build_ui(names)
 
-    def _build_ui(self) -> None:
-        """按可见月份数构建分段布局，每段 7 个等宽星期名格。"""
+    def _build_ui(self, names: list[str]) -> None:
+        """按可见月份数构建分段布局，每段 7 个等宽星期名格。
+
+        Args:
+            names: 初始星期名列表。
+        """
         pad = self._sizes["grid_pad_x"]
         root = QHBoxLayout(self)
-        root.setContentsMargins(0, 0, 0, 0)
+        root.setContentsMargins(pad, 0, pad, 0)
         root.setSpacing(0)
-        # 每个可见月一段：左右各留 grid_pad_x，中间 7 个 col_width 星期名格
-        for _ in range(self._visible_months):
-            seg = QWidget(self)
-            sl = QHBoxLayout(seg)
-            sl.setContentsMargins(pad, 0, pad, 0)
-            sl.setSpacing(0)
-            for _c in range(7):
-                lbl = Text("", size="xs", color="default-400", theme=self._theme, parent=seg)
+        for month in range(self._visible_months):
+            if month:
+                root.addSpacing(pad * 2)
+            for name in names:
+                lbl = Text(name, size="xs", color="default-400", theme=self._theme, parent=self)
                 lbl.setFixedWidth(self._col_width)
                 lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
                 self._labels.append(lbl)
-                sl.addWidget(lbl)
-            root.addWidget(seg)
+                root.addWidget(lbl)
 
     # ---- 绘制：content1 底 + 底部渐隐阴影 -----------------------------
 
@@ -75,15 +83,6 @@ class _WeekdayBar(QWidget):
         p.end()
 
     # ---- API ----------------------------------------------------------
-
-    def set_names(self, names: list[str]) -> None:
-        """填充星期名文本。
-
-        Args:
-            names: 单个月份的 7 个星期名；多月时重复填充每段。
-        """
-        for i, lbl in enumerate(self._labels):
-            lbl.setText(names[i % 7])
 
     def set_theme(self, theme: str) -> None:
         """切换主题并联动星期名文字颜色。

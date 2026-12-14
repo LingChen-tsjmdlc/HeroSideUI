@@ -31,10 +31,10 @@ class _AutocompleteCallbacksMixin:
         if self._selected_key is not None:
             # 判断：如果新 text 还是当前 selected 的 label 不变（textChanged 重复触发），
             # 不要把 selected 清掉
-            it = self._listbox.item_by_key(self._selected_key)
-            if it is None or it.title() != text:
+            if self._label_of(self._selected_key) != text:
                 self._selected_key = None
-                self._listbox.set_selected_keys(set())
+                if self._popup_built:
+                    self._listbox.set_selected_keys(set())
                 self.selection_changed.emit(None)
         self._apply_filter()
         self._refresh_clear_visibility()
@@ -88,7 +88,8 @@ class _AutocompleteCallbacksMixin:
         对齐 HeroUI 行为：清除后重新打开 popover，焦点回到 input。
         """
         self._selected_key = None
-        self._listbox.set_selected_keys(set())
+        if self._popup_built:
+            self._listbox.set_selected_keys(set())
         self._programmatic_text = True
         self._input.set_text("")
         self._programmatic_text = False
@@ -153,32 +154,21 @@ class _AutocompleteCallbacksMixin:
                 duration=cfg["rotate_duration"],
             )
         # 打开时滚到选中项
-        if is_open and self._selected_key is not None:
-            # listbox 自己已经维护焦点；这里只确保选中项可见
-            it = self._listbox.item_by_key(self._selected_key)
-            if it is not None:
-                (
-                    self._scroll.ensureWidgetVisible(it)
-                    if hasattr(self._scroll, "ensureWidgetVisible")
-                    else None
-                )
+        if is_open:
+            self._scroll_to_selected_item(self._selected_key)
         # 关闭时处理 allows_custom_value
         if not is_open and not self._allows_custom_value:
             # 如果当前 input.text 不匹配任何 item.label，回退到 selected_key 的 label，
             # 没 selected_key 就清空
             current_text = self._input_value
-            matched = False
-            for it in self._listbox.items():
-                if it.title() == current_text:
-                    matched = True
-                    break
+            matched = any(d["label"] == current_text for d in self._items_data)
             if not matched:
                 if self._selected_key is not None:
-                    it = self._listbox.item_by_key(self._selected_key)
-                    if it is not None:
+                    label = self._label_of(self._selected_key)
+                    if label is not None:
                         self._programmatic_text = True
-                        self._input.set_text(it.title())
-                        self._input_value = it.title()
+                        self._input.set_text(label)
+                        self._input_value = label
                         self._programmatic_text = False
                         self.input_changed.emit(self._input_value)
                 else:

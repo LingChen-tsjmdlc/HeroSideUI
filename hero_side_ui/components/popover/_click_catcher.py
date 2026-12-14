@@ -44,37 +44,38 @@ class _GlobalClickCatcher(QObject):
             点到 popover 自身或 trigger 时保持打开，让 trigger 的 click
             逻辑走 toggle，避免出现"点两次才开关"的体感。
         """
+        if event.type() != QEvent.Type.MouseButtonPress:
+            return False
         owner = self._owner
         # owner 生命周期不归本过滤器管；C++ 端已释放时只放行，
         # 继续访问其属性会在事件派发阶段变成悬空访问。
         if not isValid(owner):
             return False
-        if event.type() == QEvent.Type.MouseButtonPress:
-            if not owner._is_open:
+        if not owner._is_open:
+            return False
+        # 全局坐标
+        try:
+            gp = event.globalPosition().toPoint()
+        except AttributeError:
+            gp = event.globalPos()
+        # 点到 popover 可见主体 → 保持打开（阴影留白不算）
+        if owner._body_global().contains(gp):
+            return False
+        target = obj if isinstance(obj, QWidget) else QApplication.widgetAt(gp)
+        if target is not None and isValid(target) and is_overlay_descendant(target, owner):
+            return False
+        # 点到 trigger → 也保持（让 trigger 的 click 逻辑走 toggle，
+        # 否则这里先关一次，用户点击再开一次，体感还是"点两次")
+        trigger = owner._near or owner._trigger
+        if trigger is not None and isValid(trigger):
+            tr_top_left = trigger.mapToGlobal(QPoint(0, 0))
+            w = trigger.width()
+            h = trigger.height()
+            if (
+                tr_top_left.x() <= gp.x() <= tr_top_left.x() + w
+                and tr_top_left.y() <= gp.y() <= tr_top_left.y() + h
+            ):
                 return False
-            # 全局坐标
-            try:
-                gp = event.globalPosition().toPoint()
-            except AttributeError:
-                gp = event.globalPos()
-            # 点到 popover 可见主体 → 保持打开（阴影留白不算）
-            if owner._body_global().contains(gp):
-                return False
-            target = obj if isinstance(obj, QWidget) else QApplication.widgetAt(gp)
-            if target is not None and isValid(target) and is_overlay_descendant(target, owner):
-                return False
-            # 点到 trigger → 也保持（让 trigger 的 click 逻辑走 toggle，
-            # 否则这里先关一次，用户点击再开一次，体感还是"点两次")
-            trigger = owner._near or owner._trigger
-            if trigger is not None and isValid(trigger):
-                tr_top_left = trigger.mapToGlobal(QPoint(0, 0))
-                w = trigger.width()
-                h = trigger.height()
-                if (
-                    tr_top_left.x() <= gp.x() <= tr_top_left.x() + w
-                    and tr_top_left.y() <= gp.y() <= tr_top_left.y() + h
-                ):
-                    return False
-            # 外部点击 → 关
-            owner.close()
+        # 外部点击 → 关
+        owner.close()
         return False

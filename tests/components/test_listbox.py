@@ -1,10 +1,11 @@
 """Listbox / ListboxItem / ListboxSection 组件测试"""
 
 import pytest
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QLabel
+from PySide6.QtCore import QCoreApplication, QEvent, QPointF, Qt
+from PySide6.QtGui import QEnterEvent
+from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
-from hero_side_ui import Listbox, ListboxItem, ListboxSection
+from hero_side_ui import Listbox, ListboxItem, ListboxSection, StatePalette, ThemeProvider
 from hero_side_ui.themes import LISTBOX_SIZES
 
 
@@ -55,6 +56,62 @@ class TestListboxInit:
 
 
 class TestListboxItemInit:
+    @pytest.mark.parametrize("grouped", [False, True], ids=["item", "section"])
+    def test_standalone_hover_and_theme_stay_in_sync(self, qtbot, grouped):
+        """独立项和独立分组内的项在 hover 后恢复当前主题的静止颜色。"""
+        provider = ThemeProvider.instance()
+        previous_mode = provider.mode
+        host = QWidget()
+        qtbot.addWidget(host)
+        layout = QVBoxLayout(host)
+        try:
+            provider.set_mode("dark")
+            if grouped:
+                section = ListboxSection("编辑", show_divider=True)
+                layout.addWidget(section)
+                item = section.add_item("复制", description="操作说明", shortcut="Ctrl+C")
+            else:
+                item = ListboxItem("复制", description="操作说明", shortcut="Ctrl+C")
+                layout.addWidget(item)
+            host.resize(320, 200)
+            host.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+            host.show()
+            qtbot.waitExposed(host)
+            item.clearFocus()
+            item.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            item.leaveEvent(QEvent(QEvent.Type.Leave))
+            dark = StatePalette.text_default("dark")
+            assert item._title_label.text_color == dark
+            assert item._desc_label.text_color == StatePalette.text_description("dark")
+
+            point = QPointF()
+            QCoreApplication.sendEvent(item, QEnterEvent(point, point, point))
+            hover = StatePalette.bg("solid", "default", "dark", "hover")
+            qtbot.waitUntil(lambda: item._cur_bg == hover)
+            item.leaveEvent(QEvent(QEvent.Type.Leave))
+            qtbot.waitUntil(
+                lambda: item._cur_bg.alpha() == 0 and item._title_label.text_color == dark
+            )
+
+            for theme in ("light", "dark"):
+                provider.set_mode(theme)
+                assert item._title_label.text_color == StatePalette.text_default(theme)
+                if grouped:
+                    assert section._theme == theme
+
+            listbox = Listbox(theme="light")
+            layout.addWidget(listbox)
+            if grouped:
+                listbox.add_section(section)
+            else:
+                listbox.add_item(item)
+            provider.set_mode("light")
+            provider.set_mode("dark")
+            assert item._title_label.text_color == StatePalette.text_default("light")
+            assert item._cur_bg.alpha() == 0
+        finally:
+            provider.set_mode(previous_mode)
+
     def test_default_params(self, qtbot):
         it = ListboxItem("Hello")
         qtbot.addWidget(it)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import statistics
 import subprocess
 import sys
@@ -14,13 +15,25 @@ from pathlib import Path
 from pstats import Stats
 from time import perf_counter
 
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ.setdefault("QT_MEDIA_BACKEND", "ffmpeg")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from fixtures import ASSETS, OPTIONS, make_fixture, mass_widget
+from instrument import ClassHooks
+from metrics import (
+    PaintWaveMeter,
+    discard,
+    drain,
+    host_window,
+    measure_ms,
+    render,
+    stats_of,
+    wait_ms,
+)
 from PySide6.QtCore import QObject, QPoint, QPointF, QRect, Qt, QTimer, qInstallMessageHandler
 from PySide6.QtGui import QColor, QImage, QWheelEvent
 from PySide6.QtWidgets import QApplication, QSystemTrayIcon, QWidget
-from run import _discard, _drain, _host, _ms, _PaintWaveMeter, _render, _stats, _wait
 
 import hero_side_ui as ui
 
@@ -34,7 +47,7 @@ def _gaps(timestamps: list[float]) -> dict | None:
     Returns:
         间隔分布，单位毫秒。
     """
-    return _stats([(b - a) * 1000 for a, b in pairwise(timestamps)])
+    return stats_of([(b - a) * 1000 for a, b in pairwise(timestamps)])
 
 
 def _animation_clock() -> dict:
@@ -50,14 +63,14 @@ def _animation_clock() -> dict:
     tween_value(
         owner, "curve", 0.0, 1.0, lambda _value: times.append(perf_counter()), duration=1200
     )
-    _wait(1260)
+    wait_ms(1260)
 
     timer = QTimer(owner)
     timer.setTimerType(Qt.TimerType.PreciseTimer)
     timed = []
     timer.timeout.connect(lambda: timed.append(perf_counter()))
     timer.start(8)
-    _wait(1200)
+    wait_ms(1200)
     timer.stop()
     return {
         "tween_value_gap_ms": _gaps(times),
@@ -75,14 +88,14 @@ def _switch_storm(count: int) -> dict:
     Returns:
         切换提交、首轮和动画波次统计。
     """
-    host = _host()
+    host = host_window()
     widget = mass_widget("switch-visible", count)
     host.layout().addWidget(widget)
     host.resize(3840, 2160)
     host.show()
-    _drain()
+    drain()
     switches = widget.findChildren(ui.Switch)
-    meter = _PaintWaveMeter([host])
+    meter = PaintWaveMeter([host])
     calls = []
     first = []
     gaps = []
@@ -92,19 +105,19 @@ def _switch_storm(count: int) -> dict:
         start = perf_counter()
         for switch in switches:
             switch.set_is_selected(index % 2 == 0)
-        calls.append(_ms(start))
-        _drain()
-        first.append(_ms(start))
-        _wait(420)
+        calls.append(measure_ms(start))
+        drain()
+        first.append(measure_ms(start))
+        wait_ms(420)
         gaps.extend((b - a) * 1000 for a, b in pairwise(meter.times))
         waves.append(len(meter.times))
     host.removeEventFilter(meter)
-    _discard([host])
+    discard([host])
     return {
         "switches": len(switches),
-        "request_ms": _stats(calls),
-        "first_update_ms": _stats(first),
-        "update_gap_ms": _stats(gaps),
+        "request_ms": stats_of(calls),
+        "first_update_ms": stats_of(first),
+        "update_gap_ms": stats_of(gaps),
         "update_requests_median": statistics.median(waves),
     }
 
@@ -118,12 +131,12 @@ def _wheel(count: int) -> dict:
     Returns:
         首次可见滚动、步进间隔、速度和移动距离。
     """
-    host = _host()
+    host = host_window()
     pane = mass_widget("text", count)
     host.layout().addWidget(pane)
     host.resize(880, 440)
     host.show()
-    _drain()
+    drain()
     viewport = pane.viewport()
     bar = pane.verticalScrollBar()
     start_latencies = []
@@ -136,7 +149,7 @@ def _wheel(count: int) -> dict:
     bar.valueChanged.connect(lambda value: changes.append((perf_counter(), value)))
     for index in range(12):
         bar.setValue(bar.maximum() // 3)
-        _drain()
+        drain()
         changes.clear()
         point = QPointF(viewport.rect().center())
         event = QWheelEvent(
@@ -152,8 +165,8 @@ def _wheel(count: int) -> dict:
         position = bar.value()
         start = perf_counter()
         QApplication.sendEvent(viewport, event)
-        dispatched.append(_ms(start))
-        _wait(520)
+        dispatched.append(measure_ms(start))
+        wait_ms(520)
         if changes:
             start_latencies.append((changes[0][0] - start) * 1000)
             motion_duration = changes[-1][0] - start
@@ -162,14 +175,14 @@ def _wheel(count: int) -> dict:
             velocities.append(distance / motion_duration)
             settled.append(motion_duration * 1000)
             steps.extend((b[0] - a[0]) * 1000 for a, b in pairwise(changes))
-    _discard([host])
+    discard([host])
     return {
-        "input_dispatch_ms": _stats(dispatched),
-        "input_to_first_scroll_ms": _stats(start_latencies),
-        "settle_ms": _stats(settled),
-        "step_gap_ms": _stats(steps),
-        "distance_px": _stats(distances),
-        "speed_px_s": _stats(velocities),
+        "input_dispatch_ms": stats_of(dispatched),
+        "input_to_first_scroll_ms": stats_of(start_latencies),
+        "settle_ms": stats_of(settled),
+        "step_gap_ms": stats_of(steps),
+        "distance_px": stats_of(distances),
+        "speed_px_s": stats_of(velocities),
     }
 
 
@@ -184,15 +197,15 @@ def _lab_plane() -> dict:
     plane = ColorPlane("dark")
     plane.resize(520, 346)
     plane.show()
-    _drain()
+    drain()
     unique = []
     cached = []
     for i in range(20):
         plane.set_channels(PLANE_MODES["lab-l"], (35.789 + i * 0.9, 0, 0))
         unique.extend(_render_unique(plane))
-        cached.extend(_render(plane, 3))
-    _discard([plane])
-    return {"first_unique_slice_ms": _stats(unique), "cached_slice_ms": _stats(cached)}
+        cached.extend(render(plane, 3))
+    discard([plane])
+    return {"first_unique_slice_ms": stats_of(unique), "cached_slice_ms": stats_of(cached)}
 
 
 def _render_unique(plane: QWidget) -> list[float]:
@@ -209,7 +222,7 @@ def _render_unique(plane: QWidget) -> list[float]:
     pixmap = QPixmap(plane.size())
     started = perf_counter()
     plane.render(pixmap)
-    return [_ms(started)]
+    return [measure_ms(started)]
 
 
 def _screen_sample() -> dict:
@@ -223,7 +236,7 @@ def _screen_sample() -> dict:
         _SamplingOverlay,
     )
 
-    host = _host()
+    host = host_window()
     frame_image = QImage(2560, 1440, QImage.Format.Format_RGB32)
     frame_image.fill(QColor("#548689"))
     frame = _DesktopFrame(QApplication.primaryScreen(), QRect(0, 0, 1280, 720), frame_image)
@@ -231,19 +244,19 @@ def _screen_sample() -> dict:
     for form in ("hex", "lab"):
         overlay = _SamplingOverlay(frame, "dark", form, host)
         overlay.show()
-        _drain()
+        drain()
         elapsed = []
         for i in range(100):
             start = perf_counter()
             overlay.show_sample(QPointF(20 + i * 3, 60 + i))
-            _drain()
-            elapsed.append(_ms(start))
+            drain()
+            elapsed.append(measure_ms(start))
         report[form] = {
-            "sample_and_ui_ms": _stats(elapsed),
-            "tooltip_render_ms": _stats(_render(overlay._tip, 40)),
+            "sample_and_ui_ms": stats_of(elapsed),
+            "tooltip_render_ms": stats_of(render(overlay._tip, 40)),
         }
-        _discard([overlay])
-    _discard([host])
+        discard([overlay])
+    discard([host])
     return report
 
 
@@ -259,12 +272,12 @@ def _media(kind: str, source: Path) -> dict:
     """
     if not source.exists():
         return {"error": f"文件不存在 {source.name}"}
-    host = _host()
+    host = host_window()
     player = getattr(ui, kind)(muted=True)
     host.layout().addWidget(player)
     host.resize(1280 if kind == "VideoPlayer" else 560, 720 if kind == "VideoPlayer" else 230)
     host.show()
-    _drain()
+    drain()
     video_times = []
     video_sizes = []
     if kind == "VideoPlayer":
@@ -287,21 +300,21 @@ def _media(kind: str, source: Path) -> dict:
     player.play()
     duration_available = None
     start_playing = None
-    while _ms(start) < 1600 and (duration_available is None or start_playing is None):
-        _wait(5)
+    while measure_ms(start) < 1600 and (duration_available is None or start_playing is None):
+        wait_ms(5)
         if duration_available is None and player.duration() > 0:
-            duration_available = _ms(start)
+            duration_available = measure_ms(start)
         if start_playing is None and player.is_playing():
-            start_playing = _ms(start)
-    _wait(1300)
+            start_playing = measure_ms(start)
+    wait_ms(1300)
     is_playing = player.is_playing()
     frame_times = video_times.copy()
     volume = []
     for i in range(25):
         tick = perf_counter()
         player.set_volume((50 + i) / 100)
-        _drain()
-        volume.append(_ms(tick))
+        drain()
+        volume.append(measure_ms(tick))
     result = {
         "duration_available_ms": duration_available,
         "playing_state_ms": start_playing,
@@ -310,8 +323,8 @@ def _media(kind: str, source: Path) -> dict:
         "video_frames": len(frame_times),
         "video_size_and_source_rate": video_sizes[0] if video_sizes else None,
         "video_frame_gap": _gaps(frame_times),
-        "ui_render_ms": _stats(_render(player, 45)),
-        "volume_update_ms": _stats(volume),
+        "ui_render_ms": stats_of(render(player, 45)),
+        "volume_update_ms": stats_of(volume),
         "position_ms": player.position(),
         "duration_ms": player.duration(),
     }
@@ -319,11 +332,11 @@ def _media(kind: str, source: Path) -> dict:
         player.pause()
         player.set_auto_hide(False)
         player.reveal_controls()
-        _wait(180)
-        result["overlay_controls_render_ms"] = _stats(_render(player, 40))
+        wait_ms(180)
+        result["overlay_controls_render_ms"] = stats_of(render(player, 40))
     player.stop()
     player.set_source(None)
-    _discard([host])
+    discard([host])
     return result
 
 
@@ -339,15 +352,15 @@ def _profile(name: str) -> dict:
     plain = []
     profile = Profile()
     for i in range(5):
-        host = _host()
+        host = host_window()
         start = perf_counter()
         if i == 4:
             with profile:
                 fixture = make_fixture(name, host)
         else:
             fixture = make_fixture(name, host)
-            plain.append(_ms(start))
-        _discard([host, fixture.primary])
+            plain.append(measure_ms(start))
+        discard([host, fixture.primary])
     rows = []
     for (filename, line, function), (primitive, total, self_time, cumulative, _callers) in sorted(
         Stats(profile).stats.items(), key=lambda item: item[1][3], reverse=True
@@ -370,7 +383,7 @@ def _profile(name: str) -> dict:
                 "cumulative_ms": round(cumulative * 1000, 3),
             }
         )
-    return {"unprofiled_ms": _stats(plain), "profile": rows}
+    return {"unprofiled_ms": stats_of(plain), "profile": rows}
 
 
 def _select_comparison() -> dict:
@@ -385,16 +398,16 @@ def _select_comparison() -> dict:
         "input_trigger_control": lambda: ui.Input(label="分类", is_readonly=True),
     }
     for factory in factories.values():
-        _discard([factory()])
+        discard([factory()])
     result = {}
     for name, factory in factories.items():
         values = []
         for _ in range(30):
             start = perf_counter()
             widget = factory()
-            values.append(_ms(start))
-            _discard([widget])
-        result[name] = _stats(values)
+            values.append(measure_ms(start))
+            discard([widget])
+        result[name] = stats_of(values)
     return result
 
 
@@ -404,21 +417,21 @@ def _tray() -> dict:
     Returns:
         原生后端可用性以及菜单构建耗时。
     """
-    host = _host()
+    host = host_window()
     create = []
     dispose = []
     for _ in range(12):
         began = perf_counter()
         instance = ui.SystemTray(tooltip="素材", items=OPTIONS, parent=host)
-        create.append(_ms(began))
+        create.append(measure_ms(began))
         began = perf_counter()
-        _discard([instance])
-        dispose.append(_ms(began))
-    _discard([host])
+        discard([instance])
+        dispose.append(measure_ms(began))
+    discard([host])
     return {
         "native_tray_available": QSystemTrayIcon.isSystemTrayAvailable(),
-        "create_ms": _stats(create),
-        "dispose_ms": _stats(dispose),
+        "create_ms": stats_of(create),
+        "dispose_ms": stats_of(dispose),
     }
 
 
@@ -451,22 +464,43 @@ def _fill_listbox(count: int, *, batch: bool) -> QWidget:
 
 
 def _listbox_batch() -> dict:
-    """验证 Listbox 尾部合并的耗时与静态外观。
+    """验证 Listbox 尾部合并的耗时、样式下发次数与静态外观。
 
     Returns:
-        原型构建样本、预览像素比较与实际行数。
+        各档构建样本、样式下发计数、未合并对照与预览像素比较。
     """
     batch_samples = {}
+    style_calls = {}
     for count in (300, 1000, 3000):
         timings = []
-        for _ in range(3):
+        counted = {}
+        for run in range(3):
+            hooks = ClassHooks(ui)
+            hooks.install(("style_propagate", "style_apply_item", "empty_rebuild"))
             start = perf_counter()
-            widget = _fill_listbox(count, batch=True)
-            timings.append(_ms(start))
+            try:
+                widget = _fill_listbox(count, batch=True)
+            finally:
+                timings.append(measure_ms(start))
+                hooks.restore()
+            if run == 0:
+                counted = {key: value for key, value in hooks.snapshot().items() if value}
             if len(widget.items()) != count:
                 raise RuntimeError("批量装配缺少列表项")
-            _discard([widget])
-        batch_samples[str(count)] = _stats(timings)
+            discard([widget])
+        batch_samples[str(count)] = stats_of(timings)
+        style_calls[str(count)] = counted
+    # 未合并只在 300 项上对照，1000 项以上单次要数十秒
+    hooks = ClassHooks(ui)
+    hooks.install(("style_propagate", "style_apply_item", "empty_rebuild"))
+    start = perf_counter()
+    try:
+        plain_widget = _fill_listbox(300, batch=False)
+    finally:
+        plain_build = round(measure_ms(start), 3)
+        hooks.restore()
+    plain_calls = {key: value for key, value in hooks.snapshot().items() if value}
+    discard([plain_widget])
     snapshots = []
     for batch in (False, True):
         pane = ui.ScrollShadow()
@@ -474,11 +508,13 @@ def _listbox_batch() -> dict:
         pane.add_widget(widget)
         pane.resize(480, 380)
         pane.show()
-        _drain()
+        drain()
         snapshots.append(pane.grab().toImage())
-        _discard([pane])
+        discard([pane])
     return {
         "batched_build_ms": batch_samples,
+        "batched_style_calls": style_calls,
+        "unbatched_300": {"build_ms": plain_build, "calls": plain_calls},
         "initial_view_pixels_equal": snapshots[0] == snapshots[1],
     }
 
@@ -528,7 +564,7 @@ def _carousel(transition: str) -> dict:
     Returns:
         切换接口、过渡绘制和更新间隔。
     """
-    host = _host()
+    host = host_window()
     slides = [
         ui.Image(src=str(ASSETS / "mountain-sunrise.jpg"), width=640, height=360) for _ in range(4)
     ]
@@ -536,8 +572,8 @@ def _carousel(transition: str) -> dict:
     host.layout().addWidget(carousel)
     host.resize(700, 410)
     host.show()
-    _drain()
-    meter = _PaintWaveMeter([host])
+    drain()
+    meter = PaintWaveMeter([host])
     calls = []
     frames = []
     paints = []
@@ -545,20 +581,20 @@ def _carousel(transition: str) -> dict:
         meter.times.clear()
         began = perf_counter()
         carousel.set_current_index((index + 1) % len(slides))
-        calls.append(_ms(began))
-        _wait(355)
+        calls.append(measure_ms(began))
+        wait_ms(355)
         frames.extend((b - a) * 1000 for a, b in pairwise(meter.times))
     host.removeEventFilter(meter)
     for index in range(4):
         carousel.set_current_index((index + 1) % len(slides))
-        _wait(105)
-        paints.extend(_render(carousel, 10))
-        _wait(250)
-    _discard([host])
+        wait_ms(105)
+        paints.extend(render(carousel, 10))
+        wait_ms(250)
+    discard([host])
     return {
-        "change_call_ms": _stats(calls),
-        "draw_mid_transition_ms": _stats(paints),
-        "update_gap_ms": _stats(frames),
+        "change_call_ms": stats_of(calls),
+        "draw_mid_transition_ms": stats_of(paints),
+        "update_gap_ms": stats_of(frames),
     }
 
 
@@ -576,21 +612,21 @@ def _splash() -> dict:
         target = ui.Window(width=980, height=650)
         splash_start = perf_counter()
         splash.show()
-        _drain()
-        first.append(_ms(splash_start))
+        drain()
+        first.append(measure_ms(splash_start))
         splash.set_progress(100)
         start = perf_counter()
         splash.finish(target)
-        finish_call.append(_ms(start))
-        while not target.isVisible() and _ms(start) < 1800:
-            _wait(8)
+        finish_call.append(measure_ms(start))
+        while not target.isVisible() and measure_ms(start) < 1800:
+            wait_ms(8)
         if target.isVisible():
-            complete.append(_ms(start))
-        _discard([splash, target])
+            complete.append(measure_ms(start))
+        discard([splash, target])
     return {
-        "first_frame_ms": _stats(first),
-        "finish_call_ms": _stats(finish_call),
-        "window_visible_ms": _stats(complete),
+        "first_frame_ms": stats_of(first),
+        "finish_call_ms": stats_of(finish_call),
+        "window_visible_ms": stats_of(complete),
     }
 
 
@@ -661,7 +697,7 @@ def main() -> None:
                 encoding="utf-8",
             )
             print(name, "ERROR" if "error" in result else "OK", flush=True)
-    _discard(list(app.topLevelWidgets()))
+    discard(list(app.topLevelWidgets()))
 
 
 if __name__ == "__main__":

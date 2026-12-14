@@ -1,7 +1,9 @@
 """输入类组件的外框画布，自绘背景、边框与圆角。"""
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QPainter, QPen
+from math import ceil
+
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtGui import QColor, QPainter, QPen, QPixmap, QPixmapCache
 from PySide6.QtWidgets import QFrame, QWidget
 
 from ...animation import tween_property
@@ -37,6 +39,8 @@ class InputWrapper(QFrame):
         self._border_width = 0  # 0 = 不画边框
         self._radius_px = 8
         self._show_bottom_line = False  # underlined 模式下为 True
+        self._frame_pixmap: QPixmap | None = None
+        self._frame_spec: tuple[int, int, float] | None = None
 
         # 动画
         self._bg_anim = None
@@ -63,6 +67,7 @@ class InputWrapper(QFrame):
             c: 新颜色，由补间每帧调用。
         """
         self._bg_color = c
+        self._frame_pixmap = None
         self.update()
 
     bg_color = _QtProperty(QColor, _get_bg, _set_bg)
@@ -82,6 +87,7 @@ class InputWrapper(QFrame):
             c: 新颜色，由补间每帧调用。
         """
         self._border_color = c
+        self._frame_pixmap = None
         self.update()
 
     border_color = _QtProperty(QColor, _get_border, _set_border)
@@ -114,10 +120,16 @@ class InputWrapper(QFrame):
             radius_px: 圆角半径（像素）。
             show_bottom_line: underlined 变体是否画底部静态线。
         """
-        self._border_width = border_width
-        self._radius_px = radius_px
-        self._show_bottom_line = show_bottom_line
-        self.update()
+        if (border_width, radius_px, show_bottom_line) != (
+            self._border_width,
+            self._radius_px,
+            self._show_bottom_line,
+        ):
+            self._border_width = border_width
+            self._radius_px = radius_px
+            self._show_bottom_line = show_bottom_line
+            self._frame_pixmap = None
+            self.update()
 
     def set_bg_color(self, c: QColor, animate: bool = True):
         """设置背景色，按需走 150ms 补间。
@@ -162,23 +174,50 @@ class InputWrapper(QFrame):
             有边框时把矩形内缩半笔宽避免线条被裁，且背景只在
             alpha > 0 时填充。
         """
-        from PySide6.QtCore import QRectF
-
         painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-
         w = self.width()
         h = self.height()
-
-        bw = self._border_width
-        r = self._radius_px
-
         if self._show_bottom_line:
-            # underlined 变体：只画底部 2px 静态线（聚焦时的彩色展开线由 UnderlineBar 覆盖）
             if self._bottom_line_color.alpha() > 0:
                 painter.fillRect(0, h - 2, w, 2, self._bottom_line_color)
-            painter.end()
-            return
+        elif self._bg_anim is not None or self._border_anim is not None:
+            self._paint_frame(painter)
+        elif w > 0 and h > 0:
+            # 同尺寸和外观的静止输入框共用一张透明底图；过渡仍按当前颜色逐帧绘制。
+            dpr = painter.device().devicePixelRatioF()
+            pixmap = self._frame_pixmap
+            spec = (w, h, dpr)
+            if pixmap is None or self._frame_spec != spec:
+                key = (
+                    f"HeroSideUI.InputWrapper:{w}:{h}:{dpr}:{self._radius_px}:"
+                    f"{self._border_width}:{self._bg_color.rgba()}:{self._border_color.rgba()}"
+                )
+                pixmap = QPixmapCache.find(key)
+                if pixmap is None:
+                    pixmap = QPixmap(ceil(w * dpr), ceil(h * dpr))
+                    pixmap.setDevicePixelRatio(dpr)
+                    pixmap.fill(Qt.GlobalColor.transparent)
+                    cache_painter = QPainter(pixmap)
+                    self._paint_frame(cache_painter)
+                    cache_painter.end()
+                    QPixmapCache.insert(key, pixmap)
+                # 持有当前底图的共享引用，绘制时无需反复查全局缓存。
+                self._frame_pixmap = pixmap
+                self._frame_spec = spec
+            painter.drawPixmap(0, 0, pixmap)
+        painter.end()
+
+    def _paint_frame(self, painter: QPainter) -> None:
+        """用当前颜色绘制圆角背景与边线。
+
+        Args:
+            painter: 绘制到当前控件或同尺寸的透明位图。
+        """
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        w = self.width()
+        h = self.height()
+        bw = self._border_width
+        r = self._radius_px
 
         # 圆角矩形背景
         if bw > 0:
@@ -202,4 +241,3 @@ class InputWrapper(QFrame):
             if self._bg_color.alpha() > 0:
                 painter.setBrush(self._bg_color)
                 painter.drawRoundedRect(0, 0, w, h, r, r)
-        painter.end()

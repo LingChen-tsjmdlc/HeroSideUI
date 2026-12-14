@@ -11,6 +11,9 @@ from PySide6.QtWidgets import QApplication, QLabel, QLineEdit, QPlainTextEdit, Q
 from shiboken6 import isValid
 
 from .._shared.menus.context_menu_config import TEXT_MENU_DEFAULTS
+from ._app_events import register_app_events, unregister_app_events
+
+_MENU_EVENTS = (QEvent.Type.ContextMenu, QEvent.Type.KeyPress)
 
 
 class ContextMenuProvider(QObject):
@@ -112,7 +115,7 @@ class ContextMenuProvider(QObject):
             cls._instance = cls(app)
         router = cls._instance
         if not router._enabled:
-            app.installEventFilter(router)
+            register_app_events(app, _MENU_EVENTS, router.eventFilter)
             router._enabled = True
 
     @classmethod
@@ -123,7 +126,7 @@ class ContextMenuProvider(QObject):
             return
         app = QApplication.instance()
         if app is not None and isValid(app) and router._enabled:
-            app.removeEventFilter(router)
+            unregister_app_events(app, _MENU_EVENTS)
         router._enabled = False
         if router._renderer is not None:
             renderer, router._renderer = router._renderer, None
@@ -218,7 +221,7 @@ class ContextMenuProvider(QObject):
             是否已处理本次菜单请求。
         """
         kind = event.type()
-        if kind not in (QEvent.Type.ContextMenu, QEvent.Type.KeyPress):
+        if kind not in _MENU_EVENTS:
             return False
         keyboard = kind == QEvent.Type.KeyPress
         if keyboard and not (

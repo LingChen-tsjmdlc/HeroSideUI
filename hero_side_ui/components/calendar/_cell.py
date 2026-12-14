@@ -5,12 +5,10 @@ hover 背景 150ms 补间，对齐 calendar.ts。
 from __future__ import annotations
 
 from PySide6.QtCore import QEasingCurve, QRectF, Qt
-from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtGui import QColor, QCursor, QPainter, QPen
 from PySide6.QtWidgets import QAbstractButton
 
 from ...animation import tween_value
-from ...core import make_text_qfont
-from ...themes.theme_values import get_font_px
 from ...utils import aligned_color_pair
 from . import _palette as pal
 from ._grid import CellState
@@ -19,51 +17,93 @@ _HOVER_ANIM_MS = 150
 
 
 class _CalendarCell(QAbstractButton):
-    def __init__(self, size: int, parent=None) -> None:
+    def __init__(
+        self,
+        size: int,
+        col_width: int,
+        cs: CellState,
+        *,
+        color: str,
+        theme: str,
+        cursor: QCursor,
+        x: int,
+        y: int,
+        parent,
+    ) -> None:
         """创建固定尺寸的日期格按钮。
 
         Args:
             size: 格子边长（像素）。
+            col_width: 与星期名条对齐的列宽。
+            cs: 首次显示的日期状态。
+            color: 语义色名。
+            theme: 主题名。
+            cursor: 同一月网格复用的可交互光标。
+            x: 日期格的左边缘。
+            y: 日期格的上边缘。
             parent: Qt 父对象。
         """
         super().__init__(parent)
         self._size = size
-        self.setFixedSize(size, size)
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setGeometry(x, y, col_width, size)
         self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
-        self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
-        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
 
-        self._cs: CellState | None = None
-        self._color = "primary"
-        self._theme = "light"
-        self._font_size = get_font_px("sm")
+        self._cs = cs
+        self._color = color
+        self._theme = theme
         self._hovered = False
+        self._interactive = self._is_interactive(cs)
 
         # hover 背景补间：0=无底，1=完全 hover 底
         self._hover_t = 0.0
         self._hover_anim = None
+        if self._interactive:
+            self.setCursor(cursor)
+        else:
+            self.setEnabled(False)
+            self.setCursor(Qt.CursorShape.ArrowCursor)
+
+    @property
+    def date(self):
+        """返回当前显示的日期，空格返回 None。"""
+        return self._cs.date
+
+    @staticmethod
+    def _is_interactive(cs: CellState) -> bool:
+        """判断当前状态是否能接收日期操作。
+
+        Args:
+            cs: 要应用的日期状态。
+
+        Returns:
+            日期格有日期且未禁用时为 True。
+        """
+        return not cs.is_empty and not cs.is_disabled and not cs.is_unavailable
 
     # ---- 父注入 -------------------------------------------------------
 
-    def apply_state(self, cs: CellState, *, color: str, theme: str, font_size: int) -> None:
+    def apply_state(self, cs: CellState, *, color: str, theme: str) -> None:
         """注入渲染状态并按可交互性更新启用态与光标。
 
         Args:
             cs: 父层算好的 CellState（只读注入，本类不自持业务状态）。
             color: 语义色名。
             theme: 主题名。
-            font_size: 日期数字字号。
         """
+        # 范围预览每次 hover 都会重刷整月；状态与外观参数都没变的格子直接跳过
+        if self._cs == cs and self._color == color and self._theme == theme:
+            return
         self._cs = cs
         self._color = color
         self._theme = theme
-        self._font_size = font_size
-        interactive = not cs.is_empty and not cs.is_disabled and not cs.is_unavailable
-        self.setEnabled(interactive)
-        self.setCursor(
-            Qt.CursorShape.PointingHandCursor if interactive else Qt.CursorShape.ArrowCursor
-        )
+        interactive = self._is_interactive(cs)
+        # 翻页会换掉整月状态，但可交互性大多不变：只在变化时才碰启用态与光标
+        if self._interactive != interactive:
+            self._interactive = interactive
+            self.setEnabled(interactive)
+            self.setCursor(
+                Qt.CursorShape.PointingHandCursor if interactive else Qt.CursorShape.ArrowCursor
+            )
         self.update()
 
     # ---- hover 动画 ---------------------------------------------------
@@ -74,14 +114,7 @@ class _CalendarCell(QAbstractButton):
         Returns:
             非空格、非禁用、非不可用、非只读时为 True。
         """
-        cs = self._cs
-        return bool(
-            cs
-            and not cs.is_empty
-            and not cs.is_disabled
-            and not cs.is_unavailable
-            and not cs.is_readonly
-        )
+        return self._interactive and not self._cs.is_readonly
 
     def enterEvent(self, ev) -> None:
         """鼠标进入：可 hover 时启动淡入补间。
@@ -89,6 +122,7 @@ class _CalendarCell(QAbstractButton):
         Args:
             ev: Qt 进入事件。
         """
+        self.parentWidget().date_hovered.emit(self.date)
         if self._can_hover():
             self._hovered = True
             self._start_hover_anim(1.0)
@@ -141,7 +175,7 @@ class _CalendarCell(QAbstractButton):
             空格（is_empty）直接返回不绘制。
         """
         cs = self._cs
-        if cs is None or cs.is_empty:
+        if cs.is_empty:
             return
 
         p = QPainter(self)
@@ -166,8 +200,7 @@ class _CalendarCell(QAbstractButton):
 
         # 文字
         p.setPen(QPen(self._resolve_text_color()))
-        weight = "medium" if cs.is_selected else "normal"
-        p.setFont(make_text_qfont(self._font_size, weight))
+        p.setFont(self.parentWidget().day_font(cs.is_selected))
         p.drawText(crect, Qt.AlignmentFlag.AlignCenter, cs.label)
 
         # unavailable 删除线

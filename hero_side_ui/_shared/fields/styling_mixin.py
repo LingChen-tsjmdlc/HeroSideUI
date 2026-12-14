@@ -1,7 +1,7 @@
 """输入类组件的样式决策与应用 mixin。"""
 
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QColor, QPalette
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QGraphicsOpacityEffect,
     QLabel,
@@ -21,12 +21,11 @@ class InputStylingMixin:
     """输入类组件的样式 mixin，依赖宿主提供的状态与子控件见包说明。"""
 
     def _apply_font(self):
-        """按尺寸档位与全局字体重设输入框字体，并重排浮动标签。"""
+        """按尺寸档位与全局字体重设输入框字体。"""
         from ...core import make_text_qfont
 
         size_config = self._size_config()
         self.line_edit.setFont(make_text_qfont(size_config["input_font_size"], "normal"))
-        self._reposition_inside_label()
         self.updateGeometry()
 
     # ============================================================
@@ -39,6 +38,7 @@ class InputStylingMixin:
             宽度：全库统一的建议宽度只当 sizeHint，外框不守任何下限，
             用户 setFixedWidth 等直接生效。首次应用不走颜色补间，避免从全透明淡入。
         """
+        self._ensure_optional_widgets()
         is_dark = self._theme == "dark"
         size_config = self._size_config()
         colors = HEROUI_COLORS.get(self._color, HEROUI_COLORS["default"])
@@ -86,20 +86,14 @@ class InputStylingMixin:
         # ---- innerWrapper: inside 模式下给输入文字上方留出浮起 label 的空间 ----
         # 这样输入的文字会被挤到下半部分，与浮起的 label 有视觉呼吸感
         # outside 模式下 label 浮到 wrapper 外部，不占 wrapper 内部空间，无需预留
-        if is_inside:
-            top_space = size_config["inside_input_top_space"]
-            self._inner_layout.setContentsMargins(0, top_space, 0, 0)
-            # ★ start/end content 图标与 clear button 也一起下移，与输入文字水平对齐
-            # 否则它们会居中于整个高高度 wrapper，相对输入文字显得偏上
+        top_space = size_config["inside_input_top_space"] if is_inside else 0
+        self._inner_layout.setContentsMargins(0, top_space, 0, 0)
+        if self._start_slot_layout is not None:
             self._start_slot_layout.setContentsMargins(0, top_space, 0, 0)
+        if self._end_slot_layout is not None:
             self._end_slot_layout.setContentsMargins(0, top_space, 0, 0)
-            # clear 按钮没有自己的 layout，用 contentsMargins 直接设
+        if self._clear_btn is not None:
             self._clear_btn.setContentsMargins(0, top_space, 0, 0)
-        else:
-            self._inner_layout.setContentsMargins(0, 0, 0, 0)
-            self._start_slot_layout.setContentsMargins(0, 0, 0, 0)
-            self._end_slot_layout.setContentsMargins(0, 0, 0, 0)
-            self._clear_btn.setContentsMargins(0, 0, 0, 0)
 
         # ---- inputWrapper 背景/边框/圆角 (手绘 + 150ms 过渡) ----
         (
@@ -112,17 +106,6 @@ class InputStylingMixin:
             border_focus,
             main_color,
         ) = self._resolve_wrapper_colors(is_dark, colors, dc)
-
-        # 根据当前 hover/focus 状态选色
-        if self._is_focused:
-            cur_bg = bg_focus
-            cur_border = border_focus
-        elif self._is_hover:
-            cur_bg = bg_hover
-            cur_border = border_hover
-        else:
-            cur_bg = bg
-            cur_border = border_color
 
         # 圆角解析
         radius_px_str = self._resolve_radius(size_config)
@@ -141,43 +124,39 @@ class InputStylingMixin:
             # underlined: 透明背景 + 底部 2px 分割线
             base_line_color = dc[700] if is_dark else dc[200]
             hover_line_color = dc[600] if is_dark else dc[300]
-            cur_bottom = hover_line_color if self._is_hover else base_line_color
-
             self._wrapper.set_static(border_width=0, radius_px=0, show_bottom_line=True)
             self._wrapper.set_bg_color(QColor(0, 0, 0, 0), animate=False)
             self._wrapper.set_border_color(QColor(0, 0, 0, 0), animate=False)
-            self._wrapper.set_bottom_line_color(self._qcolor(cur_bottom), animate=animate)
+            self._wrapper_bottom_colors = (
+                self._qcolor(base_line_color),
+                self._qcolor(hover_line_color),
+            )
 
             # 聚焦色的下划线由 UnderlineBar 覆盖绘制
             self._underline.set_color(QColor(main_color))
             self._underline.show()
 
-        elif self._variant == "flat":
-            self._wrapper.set_static(border_width=0, radius_px=radius_px, show_bottom_line=False)
-            self._wrapper.set_bg_color(self._qcolor(cur_bg), animate=animate)
-            self._wrapper.set_border_color(QColor(0, 0, 0, 0), animate=False)
-            self._wrapper.set_bottom_line_color(QColor(0, 0, 0, 0), animate=False)
-            self._underline.hide()
-
-        elif self._variant == "faded":
-            self._wrapper.set_static(border_width=bw, radius_px=radius_px, show_bottom_line=False)
-            self._wrapper.set_bg_color(self._qcolor(cur_bg), animate=animate)
-            self._wrapper.set_border_color(self._qcolor(cur_border), animate=animate)
-            self._wrapper.set_bottom_line_color(QColor(0, 0, 0, 0), animate=False)
-            self._underline.hide()
-
-        elif self._variant == "bordered":
-            self._wrapper.set_static(border_width=bw, radius_px=radius_px, show_bottom_line=False)
-            # bordered 背景透明
-            self._wrapper.set_bg_color(QColor(0, 0, 0, 0), animate=False)
-            self._wrapper.set_border_color(self._qcolor(cur_border), animate=animate)
-            self._wrapper.set_bottom_line_color(QColor(0, 0, 0, 0), animate=False)
-            self._underline.hide()
-
         else:
-            self._wrapper.set_static(border_width=0, radius_px=radius_px, show_bottom_line=False)
-            self._wrapper.set_bg_color(self._qcolor(cur_bg), animate=animate)
-            self._wrapper.set_border_color(QColor(0, 0, 0, 0), animate=False)
+            self._wrapper_bottom_colors = None
+            has_border = self._variant in ("bordered", "faded")
+            self._wrapper.set_static(
+                border_width=bw if has_border else 0, radius_px=radius_px, show_bottom_line=False
+            )
+            self._wrapper.set_bottom_line_color(QColor(0, 0, 0, 0), animate=False)
+            self._wrapper_background_colors = tuple(
+                self._qcolor(c) for c in (bg, bg_hover, bg_focus)
+            )
+            self._wrapper_border_colors = None
+            if has_border:
+                self._wrapper_border_colors = tuple(
+                    self._qcolor(c) for c in (border_color, border_hover, border_focus)
+                )
+            if not has_border:
+                self._wrapper.set_border_color(QColor(0, 0, 0, 0), animate=False)
+
+        self._apply_interaction_colors(animate=animate)
+
+        if self._underline is not None and self._variant != "underlined":
             self._underline.hide()
 
         # 标记首次应用已完成，后续切换都走动画
@@ -209,27 +188,10 @@ class InputStylingMixin:
             )
         else:
             sel_bg, sel_fg = selection_palette(theme_str)
-        sel_bg_css = (
-            f"rgba({sel_bg.red()}, {sel_bg.green()}, {sel_bg.blue()}, {sel_bg.alphaF():.4f})"
+        self.line_edit._set_field_palette(
+            self._qcolor(fg_color), self._qcolor(placeholder_color), sel_bg, sel_fg
         )
-        sel_fg_css = sel_fg.name()
-        self.line_edit.setStyleSheet(f"""
-            QLineEdit {{
-                background: transparent;
-                border: none;
-                color: {fg_color};
-                font-size: {size_config["input_font_size"]}px;
-                selection-background-color: {sel_bg_css};
-                selection-color: {sel_fg_css};
-                padding: 0;
-            }}
-            """)
         self._apply_font()
-        # 占位符颜色 + 保持 Base 透明（防止 Fusion 覆盖画白色背景）
-        pal = self.line_edit.palette()
-        pal.setColor(QPalette.ColorRole.PlaceholderText, QColor(placeholder_color))
-        pal.setColor(QPalette.ColorRole.Base, QColor(0, 0, 0, 0))
-        self.line_edit.setPalette(pal)
 
         # ---- 禁用态 ----
         if self._is_disabled:
@@ -241,7 +203,12 @@ class InputStylingMixin:
         else:
             self.line_edit.setEnabled(True)
             self._wrapper.setEnabled(True)
-            self.setGraphicsEffect(None)
+            if not getattr(self, "_cache_trigger_paint", False):
+                self.setGraphicsEffect(None)
+            elif isinstance(self.graphicsEffect(), QGraphicsOpacityEffect):
+                from ..selection.trigger_paint import _TriggerPaintCache
+
+                self.setGraphicsEffect(_TriggerPaintCache(self))
 
         # ---- Label 配色 ----
         self._label_color_resting = QColor(
@@ -259,14 +226,11 @@ class InputStylingMixin:
 
         display_label = self._label_text + req_mark if self._label_text else ""
         for lbl in (self._outside_label, self._outside_left_label):
+            if lbl is None:
+                continue
             lbl.setText(display_label)
             lbl.set_size(outside_label_font)
             lbl.set_color(self._label_color_floated.name())
-
-        # ---- 内部 label 字号 ----
-        # 颜色由 _layout._apply_label_progress() 插值后以 RichText <span> 写入；
-        # 这里只需保证字体/字号不被 Text 默认覆写即可。
-        self._inside_label.set_size(size_config["label_font_size"])
 
         # ---- start/end icon ----
         self._render_adornment_icons(is_dark, colors, dc, size_config)
@@ -280,7 +244,7 @@ class InputStylingMixin:
             self._clear_btn.setIconSize(QSize(ic_size, ic_size))
             self._clear_btn.setFixedSize(ic_size + 4, ic_size + 4)
             self._clear_btn.setVisible(True)  # 仅控制 opacity，不 hide widget
-        else:
+        elif self._clear_btn is not None:
             self._clear_btn.hide()
 
         # ---- helper ----
@@ -296,7 +260,7 @@ class InputStylingMixin:
             self._helper_label.set_size(helper_font)
             self._helper_label.set_color(desc_color)
             self._helper_label.show()
-        else:
+        elif self._helper_label is not None:
             self._helper_label.hide()
 
         # ---- 重新摆放 label 位置 ----
@@ -307,6 +271,27 @@ class InputStylingMixin:
     # ------------------------------------------------------------
     # 颜色决策
     # ------------------------------------------------------------
+    def _apply_interaction_colors(self, *, animate: bool = True) -> None:
+        """应用悬停或聚焦时变化的外框颜色。
+
+        Args:
+            animate: 是否播放颜色过渡。
+        """
+        if self._wrapper_bottom_colors is not None:
+            self._wrapper.set_bottom_line_color(
+                self._wrapper_bottom_colors[int(self._is_hover)], animate=animate
+            )
+            return
+
+        if self._wrapper_background_colors is None:
+            return
+        index = 2 if self._is_focused else int(self._is_hover)
+        self._wrapper.set_bg_color(
+            self._wrapper_background_colors[index], animate=animate and self._variant != "bordered"
+        )
+        if self._wrapper_border_colors is not None:
+            self._wrapper.set_border_color(self._wrapper_border_colors[index], animate=animate)
+
     def _flat_bg_colors(self, is_dark: bool, colors: dict, dc: dict):
         """取 flat 三态底色，供 faded / bordered 复用。
 
@@ -562,24 +547,26 @@ class InputStylingMixin:
             content 规则：None 隐藏；str 图标名（带 on_click 时包按钮）；
             QWidget 直接放入。
         """
-        self._fill_slot(
-            slot=self._start_slot,
-            slot_layout=self._start_slot_layout,
-            content=self._start_content,
-            on_click=self._on_start_click,
-            icon_size=size_config["start_icon_size"],
-            is_dark=is_dark,
-            dc=dc,
-        )
-        self._fill_slot(
-            slot=self._end_slot,
-            slot_layout=self._end_slot_layout,
-            content=self._end_content,
-            on_click=self._on_end_click,
-            icon_size=size_config["end_icon_size"],
-            is_dark=is_dark,
-            dc=dc,
-        )
+        if self._start_slot is not None:
+            self._fill_slot(
+                slot=self._start_slot,
+                slot_layout=self._start_slot_layout,
+                content=self._start_content,
+                on_click=self._on_start_click,
+                icon_size=size_config["start_icon_size"],
+                is_dark=is_dark,
+                dc=dc,
+            )
+        if self._end_slot is not None:
+            self._fill_slot(
+                slot=self._end_slot,
+                slot_layout=self._end_slot_layout,
+                content=self._end_content,
+                on_click=self._on_end_click,
+                icon_size=size_config["end_icon_size"],
+                is_dark=is_dark,
+                dc=dc,
+            )
 
     def _fill_slot(self, slot, slot_layout, content, on_click, icon_size, is_dark, dc):
         """把 content 填充到槽位，实现见模块函数 fill_slot。"""
