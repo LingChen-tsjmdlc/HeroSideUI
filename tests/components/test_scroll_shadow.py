@@ -47,6 +47,18 @@ def _make_long_content(rows: int = 50) -> QWidget:
 # 构造
 # ============================================================
 class TestScrollShadowInit:
+    def test_explicit_fade_color_enables_viewport_background(self, qtbot):
+        """显式背景清除透明视口的禁止填充状态，清空后恢复透明。"""
+        scroll = ScrollShadow(fade_color="#243447")
+        qtbot.addWidget(scroll)
+        viewport = scroll.viewport()
+        assert viewport.autoFillBackground()
+        assert not viewport.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        assert not viewport.testAttribute(Qt.WidgetAttribute.WA_NoSystemBackground)
+        scroll.set_fade_color(None)
+        assert not viewport.autoFillBackground()
+        assert viewport.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+
     def test_default_params(self, qtbot):
         sc = ScrollShadow()
         qtbot.addWidget(sc)

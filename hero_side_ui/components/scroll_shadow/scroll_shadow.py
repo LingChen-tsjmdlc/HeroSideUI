@@ -164,6 +164,7 @@ class ScrollShadow(QScrollArea):
         # 上一次广播的 visibility 字符串,用于去抖
         self._last_effective_vis: str = "none"
         self._refreshing = False  # _refresh_shadow 的重入标志
+        self._shadow_geometry = None
 
         # --- QScrollArea 基础配置 ---
         # 去掉默认 frame,避免 1px 边框干扰阴影
@@ -269,6 +270,7 @@ class ScrollShadow(QScrollArea):
         if previous is not None:
             previous.removeEventFilter(self)
         self._detach_shadows()
+        self._shadow_geometry = None
         super().setWidget(widget)
         self._content = widget
         if widget is not None:
@@ -335,6 +337,7 @@ class ScrollShadow(QScrollArea):
         if current is not None:
             current.removeEventFilter(self)
         self._detach_shadows()
+        self._shadow_geometry = None
         content = super().takeWidget()
         self._refresh_shadow()
         return content
@@ -357,6 +360,7 @@ class ScrollShadow(QScrollArea):
             end: 是否显示末端阴影。
         """
         if not (start or end) or self._size <= 0:
+            self._shadow_geometry = None
             for edge in (self._start_shadow, self._end_shadow):
                 if edge is not None and not edge.isHidden():
                     edge.hide()
@@ -373,6 +377,20 @@ class ScrollShadow(QScrollArea):
         )
         color = self._fade_color()
         radius = self._clip_radius()
+        geometry = (
+            start,
+            end,
+            vertical,
+            length,
+            viewport.size(),
+            content,
+            content_rect,
+            color,
+            radius,
+        )
+        if geometry == self._shadow_geometry:
+            return
+        self._shadow_geometry = geometry
         for edge, leading, visible in (
             (self._start_shadow, True, start),
             (self._end_shadow, False, end),
@@ -617,9 +635,12 @@ class ScrollShadow(QScrollArea):
             # 恢复默认: 不自动填背景,让父/palette 穿透
             self.setAutoFillBackground(False)
             vp.setAutoFillBackground(False)
+            vp.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
             return
 
         color = QColor(self._fade_color_user)
+        vp.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, False)
+        vp.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, False)
         for w in (self, vp):
             pal = w.palette()
             pal.setColor(QPalette.ColorRole.Window, color)

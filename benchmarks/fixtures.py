@@ -255,7 +255,7 @@ def _embedded(name: str, host: QWidget) -> Fixture:
             action_name="调整分割尺寸",
         )
     if name == "Tabs":
-        widget = cls(items=[ui.TabItem(title=f"视图 {i}", key=str(i)) for i in range(5)])
+        widget = cls(items=[{"title": f"视图 {i}", "key": str(i)} for i in range(5)])
         return Fixture(
             widget, action=lambda i: widget.set_selected((i + 1) % 5), action_name="切换标签页"
         )

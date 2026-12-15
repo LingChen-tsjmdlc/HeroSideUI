@@ -10,6 +10,140 @@ from hero_side_ui.utils import FlowLayout as UtilityFlowLayout
 from hero_side_ui.utils.flow_layout import FlowLayout as LegacyFlowLayout
 
 
+@pytest.mark.parametrize("scale", [1, 2])
+def test_scroll_flow_plain_update_refreshes_immediate_export(qtbot, scale):
+    """自绘内容更新后立即导出时读取最新像素。
+
+    Args:
+        qtbot: Qt 测试夹具。
+        scale: 导出的设备像素比。
+    """
+    from PySide6.QtGui import QColor, QImage, QPainter
+    from PySide6.QtWidgets import QScrollArea
+
+    class ColorItem(QWidget):
+        """仅通过 update 通知绘制变化的调用方控件。"""
+
+        def __init__(self):
+            """创建固定大小的红色内容。"""
+            super().__init__()
+            self.color = QColor("red")
+            self.setFixedSize(60, 30)
+
+        def paintEvent(self, event):
+            """绘制当前内容颜色。
+
+            Args:
+                event: Qt 绘制事件。
+            """
+            painter = QPainter(self)
+            painter.fillRect(self.rect(), self.color)
+            painter.end()
+
+    scroll = QScrollArea()
+    qtbot.addWidget(scroll)
+    host = QWidget()
+    flow = FlowLayout(host, mode="uniform", min_item_width=60)
+    items = [ColorItem() for _ in range(300)]
+    for item in items:
+        flow.addWidget(item)
+    scroll.setWidgetResizable(True)
+    scroll.setWidget(host)
+    scroll.resize(430, 280)
+    scroll.show()
+    qtbot.waitExposed(scroll)
+
+    def capture():
+        """读取首项中心的当前像素。
+
+        Returns:
+            控件最新的绘制颜色。
+        """
+        image = QImage(scroll.size() * scale, QImage.Format.Format_ARGB32_Premultiplied)
+        image.setDevicePixelRatio(scale)
+        image.fill(0)
+        scroll.render(image)
+        position = items[0].mapTo(scroll, items[0].rect().center()) * scale
+        return image.pixelColor(position)
+
+    assert host.graphicsEffect() is not None
+    assert capture() == QColor("red")
+    assert capture() == QColor("red")
+    for color in ("blue", "green", "yellow"):
+        items[0].color = QColor(color)
+        items[0].update()
+        assert capture() == QColor(color)
+
+
+def test_long_scroll_flow_cache_updates_text_and_matches_direct_paint(qtbot):
+    """静止行缓存保持像素一致，改文字和尺寸后及时失效。"""
+    from PySide6.QtGui import QImage, QPainter
+    from PySide6.QtWidgets import QApplication, QLabel, QScrollArea
+
+    scroll = QScrollArea()
+    qtbot.addWidget(scroll)
+    host = QWidget()
+    flow = FlowLayout(host, mode="uniform", min_item_width=60)
+    labels = [QLabel(f"Item {i}") for i in range(300)]
+    for label in labels:
+        flow.addWidget(label)
+    scroll.setWidgetResizable(True)
+    scroll.setWidget(host)
+    scroll.resize(430, 280)
+    scroll.show()
+    qtbot.waitExposed(scroll)
+
+    def capture(widget, scale):
+        """按指定 DPR 渲染控件。
+
+        Args:
+            widget: 绘制目标。
+            scale: 位图 DPR。
+
+        Returns:
+            完整控件的图像。
+        """
+        image = QImage(widget.size() * scale, QImage.Format.Format_ARGB32_Premultiplied)
+        image.setDevicePixelRatio(scale)
+        image.fill(0)
+        painter = QPainter(image)
+        widget.render(painter, QPoint())
+        painter.end()
+        return image
+
+    from PySide6.QtCore import QPoint
+
+    label = labels[0]
+    effect = host.graphicsEffect() or label.graphicsEffect()
+    assert effect is not None
+    for scale in (1, 2):
+        for text in ("Changed", "Second"):
+            label.setText(text)
+            QApplication.processEvents()
+            cached = capture(scroll, scale)
+            assert flow._snapshots
+            effects = list(flow._paint_effects.values())
+            for cached_effect in effects:
+                cached_effect.setEnabled(False)
+            QApplication.processEvents()
+            direct = capture(scroll, scale)
+            for cached_effect in effects:
+                cached_effect.setEnabled(True)
+            assert cached == direct
+    flow.removeWidget(label)
+    QApplication.processEvents()
+    assert label.graphicsEffect() is None
+    assert flow._snapshot_bytes <= flow._snapshot_limit
+    replaced = labels[1]
+    from PySide6.QtWidgets import QGraphicsOpacityEffect
+
+    replacement = QGraphicsOpacityEffect(replaced)
+    replaced.setGraphicsEffect(replacement)
+    flow.removeWidget(replaced)
+    QApplication.processEvents()
+    assert replaced.graphicsEffect() is replacement
+
+
 class _Item(QWidget):
     """提供和字体、主题无关的尺寸建议。"""
 

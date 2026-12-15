@@ -30,8 +30,10 @@ class _SelectionMixin:
                 pass
             else:
                 self._selected_keys = {key}
+                changed_keys = old | {key}
                 for it in self._items:
-                    it.set_selected(it.key() == key)
+                    if it._key in changed_keys or it._is_selected:
+                        it.set_selected(it._key == key)
             if old != self._selected_keys:
                 self.selection_changed.emit(set(self._selected_keys))
         elif self._selection_mode == "multiple":

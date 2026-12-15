@@ -230,8 +230,15 @@ class _PreviewWindow(ui.Window):
         Args:
             count: 新场景的条目数。
         """
-        start = perf_counter()
         mass_case = self._case in MASS_CASES
+        unit = "个条目" if mass_case else "个组件实例"
+        print(f"开始构建 · {self._case} · {count} {unit}", flush=True)
+        if self._case == "Table":
+            print(
+                f"单张表格的行数预览使用 --case table-virtual --count {count}",
+                flush=True,
+            )
+        start = perf_counter()
         label = {
             "listbox": "Listbox",
             "select": "Select",
@@ -266,14 +273,22 @@ def main() -> int:
     Returns:
         QApplication 的退出状态码。
     """
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        epilog=(
+            "单张 1000 行虚拟表格使用 --case table-virtual --count 1000，"
+            "单个 Table 组件夹具使用 --case Table --count 1。"
+        ),
+    )
     parser.add_argument(
         "--case",
         default="listbox",
         help="场景名或组件名，用 --list-cases 查看完整清单",
     )
     parser.add_argument(
-        "--count", type=int, help="构建数量，批量场景默认 1000，组件及内容变体默认 1"
+        "--count",
+        type=int,
+        help="批量场景的条目数默认 1000，组件及内容变体的独立实例数默认 1",
     )
     parser.add_argument("--list-cases", action="store_true", help="列出全部可预览的场景")
     parser.add_argument("--fullscreen", action="store_true", help="占满当前屏幕，按 Esc 关闭")

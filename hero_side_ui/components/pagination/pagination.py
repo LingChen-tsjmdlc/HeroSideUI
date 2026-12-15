@@ -389,19 +389,9 @@ class Pagination(QWidget):
     # ============================================================
 
     def _rebuild_items(self):
-        """根据 active/total/siblings/boundaries 重新生成 item widgets。"""
-        # 删旧 items 前先 clearFocus, 防 Qt 自动把焦点漂移到隔壁组件的 item
-        # (那会触发隔壁 _PaginationItem.focusInEvent 显示焦点环)
-        for it in self._items:
-            if it.hasFocus():
-                it.clearFocus()
-
-        # 清掉旧 items (保留 cursor)
-        for it in self._items:
-            self._items_layout.removeWidget(it)
-            it.hide()
-            it.deleteLater()
-        self._items.clear()
+        """按页码和控制项身份复用按钮，更新变化的可见范围。"""
+        existing = {(it.item_type(), it.page(), it._is_before): it for it in self._items}
+        self._items = []
         self._active_item = None
 
         rng = compute_pagination_range(
@@ -421,7 +411,13 @@ class Pagination(QWidget):
 
         # 创建 items
         for i, v in enumerate(rng):
-            if isinstance(v, int):
+            is_before = v == PaginationItemType.DOTS and (active_idx == -1 or i < active_idx)
+            kind = PaginationItemType.PAGE if isinstance(v, int) else v
+            identity = (kind, v if isinstance(v, int) else None, is_before)
+            item = existing.pop(identity, None)
+            if item is not None:
+                pass
+            elif isinstance(v, int):
                 item = _PaginationItem(
                     PaginationItemType.PAGE,
                     page=v,
@@ -441,28 +437,36 @@ class Pagination(QWidget):
                 item.clicked.connect(lambda _=False: self.go_next())
             elif v == PaginationItemType.DOTS:
                 # 判断这是左侧 dots 还是右侧 dots
-                is_before = active_idx == -1 or i < active_idx
                 item = _PaginationItem(
                     PaginationItemType.DOTS,
                     is_before=is_before,
                     parent=self._wrapper,
                 )
-                jump = self._dots_jump
                 if is_before:
                     item.clicked.connect(
-                        lambda _=False, j=jump: self.set_page(max(1, self._active_page - j))
+                        lambda _=False: self.set_page(max(1, self._active_page - self._dots_jump))
                     )
                 else:
                     item.clicked.connect(
-                        lambda _=False, j=jump: self.set_page(
-                            min(self._total, self._active_page + j)
+                        lambda _=False: self.set_page(
+                            min(self._total, self._active_page + self._dots_jump)
                         )
                     )
             else:
                 continue
 
-            self._items_layout.addWidget(item)
+            if self._items_layout.indexOf(item) != len(self._items):
+                self._items_layout.insertWidget(len(self._items), item)
             self._items.append(item)
+            if kind == PaginationItemType.PAGE and v == self._active_page:
+                self._active_item = item
+
+        for item in existing.values():
+            if item.hasFocus():
+                item.clearFocus()
+            self._items_layout.removeWidget(item)
+            item.hide()
+            item.deleteLater()
 
         # 标记首/末位置 (compact 圆角剪裁)
         if self._items:

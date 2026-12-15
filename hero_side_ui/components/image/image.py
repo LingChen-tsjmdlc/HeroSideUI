@@ -180,6 +180,7 @@ class Image(QWidget):
             fallback 用独立 loader 预加载，不影响主流程；
             src 为 None 时停在 pending 并刷新占位 UI。
         """
+        self._animate_load = not self.visibleRegion().isEmpty()
         # 主图源
         self._loader = ImageLoader(self)
         self._loader.loaded.connect(self._on_loaded)
@@ -270,7 +271,12 @@ class Image(QWidget):
         if self._skeleton is None:
             return
         loading = self._show_skeleton()
-        self._skeleton.set_loaded(not loading)
+        if not loading and not self._animate_load:
+            self._skeleton.set_disable_animation(True)
+            self._skeleton.set_loaded(True)
+            self._skeleton.set_disable_animation(self._disable_animation)
+        else:
+            self._skeleton.set_loaded(not loading)
         if loading:
             self._skeleton.raise_()
         # 加载完成后让出 mouse 与 z 顺序
@@ -286,7 +292,9 @@ class Image(QWidget):
             1.0,
             owner=self,
             duration=300,
-            animated=not self._disable_animation,
+            animated=not self._disable_animation
+            and self._animate_load
+            and not self.visibleRegion().isEmpty(),
         )
 
     # ============================================================
@@ -439,6 +447,7 @@ class Image(QWidget):
             src: 新图源；None 回到 pending 并清空当前图像。
         """
         self._src = src
+        self._animate_load = not self.visibleRegion().isEmpty()
         self._image_status = "loading" if src is not None else "pending"
         self._loaded_pixmap = None
         self._img.set_source_pixmap(None)
@@ -453,6 +462,7 @@ class Image(QWidget):
         Args:
             loading: True 时强制显示 Skeleton。
         """
+        self._animate_load = not self.visibleRegion().isEmpty()
         self._is_loading_prop = loading
         self._refresh_loading_ui()
 

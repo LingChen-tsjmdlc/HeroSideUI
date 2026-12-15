@@ -105,3 +105,18 @@ class TestIdempotent:
         anim = CollapseAnimation(content, wrapper, expanded=False)
         anim.collapse()
         assert anim.is_animating is False
+
+
+def test_height_cache_invalidates_after_content_change(qtbot, wrapper_and_content):
+    """相同宽度复用测量，内容布局变化后读取新的自然高度。"""
+    wrapper, content = wrapper_and_content
+    effect = CollapseAnimation(content, wrapper)
+    effect.expand()
+    assert effect._height_anim.endValue() == 200
+    effect._height_anim.stop()
+    effect._opacity_anim.stop()
+    effect._expanded = False
+    wrapper.setMaximumHeight(0)
+    content.layout().itemAt(0).widget().setFixedHeight(260)
+    effect.expand()
+    assert effect._height_anim.endValue() == 260

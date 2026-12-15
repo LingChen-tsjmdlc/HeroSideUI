@@ -119,4 +119,5 @@ class _KeyboardNavMixin:
         """
         self._focused_index = idx
         if 0 <= idx < len(self._items):
+            self._virtual.ensure(self._items[idx])
             self._items[idx].setFocus(Qt.TabFocusReason)

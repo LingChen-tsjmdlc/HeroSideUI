@@ -1,0 +1,18 @@
+...........................................                              [100%]
+============================== warnings summary ===============================
+tests/components/test_table_virtual.py::test_virtual_viewport_background_follows_table_theme
+  D:\Code\HeroSideUI\hero_side_ui\components\text\text.py:229: UserWarning:
+  ⚠️  HeroSideUI components were created before HeroSideUIProvider.setup().
+  Auto-initializing with defaults. For explicit control, recommended:
+      from hero_side_ui import HeroSideUIProvider
+      HeroSideUIProvider.setup(app)
+  at the start of your application.
+
+  ⚠️  HeroSideUI 组件在 HeroSideUIProvider.setup() 之前被创建。
+  已自动以默认配置初始化。推荐显式调用：
+      from hero_side_ui import HeroSideUIProvider
+      HeroSideUIProvider.setup(app)
+    return ThemeProvider.instance().current_theme
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+43 passed, 1 warning in 46.65s

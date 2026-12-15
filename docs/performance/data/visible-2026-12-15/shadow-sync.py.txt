@@ -1,0 +1,13 @@
+from pathlib import Path
+import os,json,sys
+os.environ['QT_QPA_PLATFORM']='offscreen'
+root=Path(sys.argv[1]);sys.path[:0]=[str(root),str(root/'benchmarks')]
+from PySide6.QtWidgets import QApplication
+import hero_side_ui as ui
+from time import perf_counter
+from metrics import stats_of,discard
+app=QApplication([]);ui.HeroSideUIProvider.setup(app,theme='dark');scroll=ui.ScrollShadow(visibility='both');scroll.resize(420,300);host=scroll.content();host.setMinimumHeight(2000);scroll.show();app.processEvents();values=[]
+for i in range(1020):
+ start=perf_counter();scroll._sync_shadows(True,True);value=(perf_counter()-start)*1000
+ if i>=20:values.append(value)
+result={'stats':stats_of(values),'samples':values};Path(sys.argv[2]).write_text(json.dumps(result),encoding='utf-8');print(result['stats'],flush=True);discard(list(app.topLevelWidgets()))

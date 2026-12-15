@@ -1,0 +1,24 @@
+import json
+import os
+import sys
+from pathlib import Path
+
+os.environ['QT_QPA_PLATFORM'] = 'offscreen'
+root = Path(sys.argv[1])
+sys.path[:0] = [str(root), str(root / 'benchmarks')]
+import run
+from fixtures import Fixture
+from PySide6.QtWidgets import QApplication
+import hero_side_ui as ui
+
+def factory(name, host):
+    widget = ui.Tabs(items=[{'title': f'视图 {index}', 'key': str(index)} for index in range(5)])
+    assert len(widget._tabs) == 5
+    return Fixture(widget, action=lambda index: widget.set_selected((index + 1) % 5), action_name='切换标签页')
+
+app = QApplication([])
+ui.HeroSideUIProvider.setup(app, theme='dark')
+result = run._single('Tabs', 60, factory=factory)
+record = {'root': str(root), 'boundary': 'five real Tabs using supported dictionary input, 60 builds, 900 renders', 'cases': {'Tabs': result}}
+Path(sys.argv[2]).write_text(json.dumps(record), encoding='utf8')
+print('Tabs', result['stats'], flush=True)

@@ -111,6 +111,7 @@ class TabItem(QAbstractButton):
         self._opacity_anim_runner = None
 
         self._size_cfg = TABS_SIZES["md"]
+        self._measured_hint = None
 
         # 关键：监听 toggled 信号触发文字色动画。
         # 用 toggled 而非 override setChecked 的原因：QButtonGroup 在 exclusive 模式
@@ -437,6 +438,7 @@ class TabItem(QAbstractButton):
 
         font = make_text_qfont(cfg["tab_font_size"], "medium")
         self.setFont(font)
+        self._measured_hint = None
 
         h = cfg["tab_height"]
         self.setMinimumHeight(h)
@@ -461,6 +463,7 @@ class TabItem(QAbstractButton):
             icon_w += icon_size + (gap if (self._title or self._start_icon_pixmap) else 0)
         w = text_w + icon_w + 2 * cfg["tab_padding_x"]
         self.setMinimumWidth(w)
+        self._measured_hint = QSize(w, h)
 
     def sizeHint(self) -> QSize:
         """返回按内容与尺寸配置计算的建议尺寸。"""
@@ -471,6 +474,8 @@ class TabItem(QAbstractButton):
                 ch.width() + 2 * cfg["tab_padding_x"],
                 cfg["tab_height"],
             )
+        if self._measured_hint is not None:
+            return QSize(self._measured_hint)
         from ...core import make_text_qfont
 
         font = make_text_qfont(cfg["tab_font_size"], "medium")

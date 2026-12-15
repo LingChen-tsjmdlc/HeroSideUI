@@ -114,12 +114,19 @@ class _ItemSlotsMixin:
             )
             origin = None
             if self.layoutDirection() == Qt.LayoutDirection.LeftToRight and all(
-                bidirectional(char) in ("L", "EN", "WS") for char in text
+                bidirectional(char) in ("L", "EN", "WS", "ON", "CS", "ES", "ET") for char in text
             ):
                 height = QFontMetricsF(self._title_font).height()
                 origin = QPointF(rect.x(), rect.y() + (rect.height() - height) / 2)
-            self._inline_paint_text = (rect, text, origin, {})
-        rect, text, origin, prepared = self._inline_paint_text
+            clip_required = True
+            if origin is not None:
+                metrics = QFontMetricsF(self._title_font)
+                ink = metrics.tightBoundingRect(text).translated(
+                    origin.x(), origin.y() + metrics.ascent()
+                )
+                clip_required = not rect.contains(ink.adjusted(-1, -1, 1, 1).toAlignedRect())
+            self._inline_paint_text = (rect, text, origin, {}, clip_required)
+        rect, text, origin, prepared, clip_required = self._inline_paint_text
         if not text:
             return
         scale = None
@@ -136,7 +143,7 @@ class _ItemSlotsMixin:
                 and transform.dy().is_integer()
             ):
                 scale = x_scale
-        if scale != 1.0:
+        if scale is None or (scale != 1.0 and clip_required):
             painter.setClipRect(rect, Qt.ClipOperation.IntersectClip)
         painter.setFont(self._title_font)
         painter.setPen(self._cur_text)

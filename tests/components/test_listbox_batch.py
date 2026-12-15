@@ -48,6 +48,29 @@ class TestBatchWorkIsLinear:
             lb.add_item(f"项 {i}", key=str(i))
         assert counter["n"] == 60
 
+    def test_single_selection_refreshes_only_changed_rows(self, qtbot, monkeypatch):
+        """选区更新只刷新旧项和新项，重复键仍同步所有对应实例。"""
+        lb = Listbox(selection_mode="single", disable_animation=True)
+        qtbot.addWidget(lb)
+        for i in range(60):
+            lb.add_item(str(i), key=str(i))
+        duplicate = lb.add_item("重复", key="1")
+        lb._on_item_activated("0")
+        counter = _count_calls(monkeypatch, ListboxItem, "set_selected")
+        lb._on_item_activated("1")
+        assert counter["n"] == 3
+        assert not lb.item_by_key("0").is_selected()
+        assert lb.item_by_key("1").is_selected() and duplicate.is_selected()
+        counter["n"] = 0
+        lb._on_item_activated("2")
+        assert counter["n"] == 3 and not duplicate.is_selected()
+        counter["n"] = 0
+        lb.set_selected_keys({"3"})
+        assert counter["n"] == 2
+        lb.item_by_key("4").set_selected(True)
+        lb.set_selected_keys({"3"})
+        assert not lb.item_by_key("4").is_selected()
+
     def test_doubling_items_doubles_calls(self, qtbot, monkeypatch):
         """验证条目数翻倍时调用数线性增长。"""
         counter = _count_calls(monkeypatch, ListboxItem, "apply_style")

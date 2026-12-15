@@ -149,6 +149,7 @@ class Accordion(QWidget):
             分割线由 _update_dividers 统一重算（最后一项隐藏）。
         """
         self._items.append(item)
+        item.setParent(self)
         item._apply_styles(self._theme, self._variant, self._size, self._show_divider, self._radius)
 
         # 监听展开事件，实现单项展开逻辑
@@ -157,7 +158,10 @@ class Accordion(QWidget):
         self._layout.addWidget(item)
 
         # 最后一个元素不要分割线，前面的要
-        self._update_dividers()
+        if len(self._items) > 1:
+            previous = self._items[-2]
+            previous._divider.setVisible(self._show_divider and self._variant != "splitted")
+        item._divider.hide()
 
     def _update_dividers(self):
         """重算所有子项分割线的可见性。

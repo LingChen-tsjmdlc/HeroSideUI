@@ -350,6 +350,43 @@ class TestImageSetters:
 # 组合
 # ============================================================
 class TestImageCombinations:
+    def test_loaded_image_outside_viewport_settles_immediately(self, qtbot):
+        """视口外的加载图像直接显示终态，进入视口后保持完整图源。"""
+        from PySide6.QtWidgets import QWidget
+
+        from hero_side_ui import ScrollShadow
+
+        scroll = ScrollShadow()
+        qtbot.addWidget(scroll)
+        content = QWidget()
+        content.setMinimumHeight(1200)
+        image = Image(width=100, height=60, parent=content)
+        image.move(0, 900)
+        scroll.setWidget(content)
+        scroll.resize(220, 200)
+        scroll.show()
+        qtbot.waitExposed(scroll)
+        assert image.isVisible() and image.visibleRegion().isEmpty()
+        with qtbot.waitSignal(image.loaded):
+            image.set_src(_make_pixmap())
+        assert image._img.fadeOpacity == 1.0
+        assert getattr(image, "_fade_anim", None) is None
+        scroll.verticalScrollBar().setValue(850)
+        assert not image.visibleRegion().isEmpty()
+        assert image._img.fadeOpacity == 1.0
+
+    def test_visible_loaded_image_keeps_fade_duration(self, qtbot):
+        """可见图像加载仍保留 300 ms 淡入和最终透明度。"""
+        image = Image(width=100, height=60)
+        qtbot.addWidget(image)
+        image.show()
+        qtbot.waitExposed(image)
+        with qtbot.waitSignal(image.loaded):
+            image.set_src(_make_pixmap())
+        assert image._fade_anim.duration() == 300
+        qtbot.waitUntil(lambda: image._fade_anim is None)
+        assert image._img.fadeOpacity == 1.0
+
     @pytest.mark.parametrize("radius", ("none", "lg", "full"))
     @pytest.mark.parametrize("shadow", SHADOWS)
     def test_radius_x_shadow_smoke(self, qtbot, radius, shadow):

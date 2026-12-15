@@ -2,10 +2,123 @@
 
 from __future__ import annotations
 
+from collections import OrderedDict
 from collections.abc import Iterable, Iterator
+from weakref import ref
 
-from PySide6.QtCore import QRect, QSize, Qt
-from PySide6.QtWidgets import QLayout, QLayoutItem, QWidget, QWidgetItem
+from PySide6.QtCore import QEvent, QRect, QSize, Qt, QTimer
+from PySide6.QtGui import QPixmapCache
+from PySide6.QtWidgets import (
+    QAbstractScrollArea,
+    QGraphicsEffect,
+    QLayout,
+    QLayoutItem,
+    QWidget,
+    QWidgetItem,
+)
+
+
+class _FlowPaintCache(QGraphicsEffect):
+    """按 Qt 的源失效通知复用长流式区域中的静止子项。"""
+
+    def __init__(self, widget, layout):
+        """将绘制源与滚动布局绑定。
+
+        Args:
+            widget: 此效果负责的子控件。
+            layout: 管理效果生命周期的布局。
+        """
+        super().__init__(widget)
+        self._layout = ref(layout)
+        self._needs_snapshot = True
+        self._snapshot_scale = None
+        widget.installEventFilter(self)
+        for child in widget.findChildren(QWidget):
+            child.installEventFilter(self)
+
+    def eventFilter(self, obj, event):
+        """同步源子树的绘制与尺寸失效。
+
+        Args:
+            obj: 事件来源控件。
+            event: 源子树的 Qt 事件。
+
+        Returns:
+            False，继续处理源控件的事件。
+        """
+        if event.type() in (
+            QEvent.Type.Paint,
+            QEvent.Type.Resize,
+            QEvent.Type.LayoutRequest,
+            QEvent.Type.FontChange,
+            QEvent.Type.StyleChange,
+            QEvent.Type.PaletteChange,
+            QEvent.Type.Show,
+            QEvent.Type.Hide,
+            QEvent.Type.DevicePixelRatioChange,
+        ):
+            self._needs_snapshot = True
+        if event.type() == QEvent.Type.ChildAdded and isinstance(event.child(), QWidget):
+            event.child().installEventFilter(self)
+        return False
+
+    def sourceChanged(self, flags):
+        """内容、几何或源生命周期变化时丢弃对应快照。
+
+        Args:
+            flags: Qt 的绘制源变化标志。
+        """
+        layout = self._layout()
+        if layout is not None:
+            self._needs_snapshot = True
+
+    def draw(self, painter):
+        """在静止整数缩放下绘制源快照。
+
+        Args:
+            painter: Qt 提供的当前绘制器。
+        """
+        layout = self._layout()
+        transform = painter.worldTransform()
+        if (
+            layout is None
+            or not transform.isAffine()
+            or transform.m11() != 1.0
+            or transform.m22() != 1.0
+            or transform.m12() != 0
+            or transform.m21() != 0
+        ):
+            self.drawSource(painter)
+            return
+        scale = painter.device().devicePixelRatioF()
+        if not scale.is_integer():
+            self.drawSource(painter)
+            return
+        if scale != self._snapshot_scale:
+            self._needs_snapshot = True
+            self._snapshot_scale = scale
+            # 导出 DPR 变化时由 Qt 重新取得源位图。
+        bounds = self.sourceBoundingRect(Qt.CoordinateSystem.LogicalCoordinates)
+        if bounds.width() * bounds.height() * scale * scale * 4 > layout._snapshot_limit:
+            layout._discard_snapshot(self)
+            self.drawSource(painter)
+            return
+        snapshot = layout._snapshots.get(self)
+        if not self._needs_snapshot and snapshot is not None:
+            layout._snapshots.move_to_end(self)
+            # 直接绘制当前 QWidget 源，使 update() 后的即时导出读取最新内容。
+            self.drawSource(painter)
+            return
+        pixmap = self.sourcePixmap(
+            Qt.CoordinateSystem.LogicalCoordinates, mode=self.PixmapPadMode.NoPad
+        )
+        self._needs_snapshot = False
+        if pixmap.isNull():
+            self.drawSource(painter)
+            return
+        layout._cache_snapshot(self, pixmap)
+        painter.drawPixmap(0, 0, pixmap)
+
 
 _Row = list[tuple[QLayoutItem, QSize]]
 
@@ -41,6 +154,13 @@ class FlowLayout(QLayout):
             ValueError: 排布模式、对齐、间距或列宽无效。
         """
         self._items: list[QLayoutItem] = []
+        self._measurements = {}
+        self._arrangements = {}
+        self._minimum = None
+        self._paint_effects = {}
+        self._snapshots = OrderedDict()
+        self._snapshot_bytes = 0
+        self._snapshot_limit = 16 * 1024 * 1024
         super().__init__(parent)
         self.setContentsMargins(0, 0, 0, 0)
         self.set_mode(mode)
@@ -53,6 +173,87 @@ class FlowLayout(QLayout):
     def __del__(self) -> None:
         """释放仍由布局持有的布局项。"""
         self._items.clear()
+
+    def invalidate(self) -> None:
+        """在子项或布局约束变化时清除测量和排布缓存。"""
+        self._measurements.clear()
+        self._arrangements.clear()
+        self._minimum = None
+        super().invalidate()
+
+    def _sync_paint_cache(self):
+        """为滚动容器中的长布局复用无嵌套效果的子项绘制。"""
+        parent = self.parentWidget()
+        ancestor = parent
+        while ancestor is not None and not isinstance(ancestor, QAbstractScrollArea):
+            ancestor = ancestor.parentWidget()
+        enabled = len(self._items) >= 300 and ancestor is not None
+        widgets = {item.widget() for item in self._items} if enabled else set()
+        owned = set(self._paint_effects.values())
+        combined = (
+            enabled
+            and (parent.graphicsEffect() is None or parent.graphicsEffect() in owned)
+            and parent.width() * parent.height() * 4 * 4 <= 128 * 1024 * 1024
+            and all(
+                child.isHidden()
+                or child.graphicsEffect() is None
+                or child.graphicsEffect() in owned
+                for child in parent.findChildren(QWidget)
+            )
+        )
+        if combined:
+            widgets = {parent}
+        self._snapshot_limit = (128 if combined else 16) * 1024 * 1024
+        if enabled:
+            cache_limit = self._snapshot_limit // 1024
+            if QPixmapCache.cacheLimit() < cache_limit:
+                QPixmapCache.setCacheLimit(cache_limit)
+        for widget, effect in list(self._paint_effects.items()):
+            if widget not in widgets or widget.graphicsEffect() is not effect:
+                self._discard_snapshot(effect)
+                if widget.graphicsEffect() is effect:
+                    widget.setGraphicsEffect(None)
+                del self._paint_effects[widget]
+        if not enabled:
+            return
+        for widget in widgets:
+            if widget is None or widget.graphicsEffect() is not None:
+                continue
+            if any(
+                not child.isHidden() and child.graphicsEffect() is not None
+                for child in widget.findChildren(QWidget)
+            ):
+                continue
+            effect = _FlowPaintCache(widget, self)
+            self._paint_effects[widget] = effect
+            widget.setGraphicsEffect(effect)
+
+    def _cache_snapshot(self, effect, pixmap):
+        """在当前布局的快照预算内保留最近使用的源位图。
+
+        Args:
+            effect: 位图对应的绘制效果。
+            pixmap: Qt 生成的源位图。
+        """
+        self._discard_snapshot(effect)
+        size = pixmap.width() * pixmap.height() * max(1, pixmap.depth() // 8)
+        limit = self._snapshot_limit
+        if size > limit:
+            return
+        while self._snapshots and self._snapshot_bytes + size > limit:
+            self._discard_snapshot(next(iter(self._snapshots)))
+        self._snapshots[effect] = pixmap
+        self._snapshot_bytes += size
+
+    def _discard_snapshot(self, effect):
+        """释放源位图并同步内存计数。
+
+        Args:
+            effect: 要释放位图的绘制效果。
+        """
+        pixmap = self._snapshots.pop(effect, None)
+        if pixmap is not None:
+            self._snapshot_bytes -= pixmap.width() * pixmap.height() * max(1, pixmap.depth() // 8)
 
     def set_mode(self, mode: str) -> None:
         """切换排布方式并请求 Qt 重排。
@@ -216,9 +417,37 @@ class FlowLayout(QLayout):
         """
         if 0 <= index < len(self._items):
             item = self._items.pop(index)
+            widget = item.widget()
+            effect = self._paint_effects.pop(widget, None)
+            if effect is not None:
+                self._discard_snapshot(effect)
+                if widget.graphicsEffect() is effect:
+                    effect.setEnabled(False)
+                    QTimer.singleShot(0, widget, lambda: self._detach_effect(widget, effect))
             self.invalidate()
             return item
         return None
+
+    def removeWidget(self, widget: QWidget) -> None:
+        """移除控件并在 Python 层保留布局项直到 Qt 操作完成。
+
+        Args:
+            widget: 要从布局中移除的控件。
+        """
+        index = next((i for i, item in enumerate(self._items) if item.widget() is widget), -1)
+        if index >= 0:
+            self.takeAt(index)
+
+    @staticmethod
+    def _detach_effect(widget, effect):
+        """Qt 完成移除布局项后再删除仍属于本布局的效果。
+
+        Args:
+            widget: 已移除的子控件。
+            effect: 要移除的绘制效果。
+        """
+        if widget.graphicsEffect() is effect:
+            widget.setGraphicsEffect(None)
 
     def expandingDirections(self) -> Qt.Orientation:
         """向 Qt 声明布局可扩展的方向。
@@ -255,6 +484,7 @@ class FlowLayout(QLayout):
         """
         super().setGeometry(rect)
         self._arrange(rect, apply=True)
+        self._sync_paint_cache()
 
     def sizeHint(self) -> QSize:
         """向 Qt 提供布局建议尺寸。
@@ -270,6 +500,8 @@ class FlowLayout(QLayout):
         Returns:
             综合可见子项最小尺寸、列宽约束和内容边距的尺寸。
         """
+        if self._minimum is not None:
+            return QSize(self._minimum)
         items = self._visible_items()
         size = QSize(0, 0)
         for item in items:
@@ -277,7 +509,10 @@ class FlowLayout(QLayout):
         if items and self._mode != "flow":
             size.setWidth(max(size.width(), self._min_item_width))
         margins = self.contentsMargins()
-        return size + QSize(margins.left() + margins.right(), margins.top() + margins.bottom())
+        self._minimum = size + QSize(
+            margins.left() + margins.right(), margins.top() + margins.bottom()
+        )
+        return QSize(self._minimum)
 
     def _visible_items(self) -> list[QLayoutItem]:
         """收集参与排版的子项。
@@ -287,8 +522,7 @@ class FlowLayout(QLayout):
         """
         return [item for item in self._items if not item.isEmpty() or item.spacerItem() is not None]
 
-    @staticmethod
-    def _measure(item: QLayoutItem, width: int) -> QSize:
+    def _measure(self, item: QLayoutItem, width: int) -> QSize:
         """按实际能使用的宽度测量子项。
 
         Args:
@@ -298,13 +532,19 @@ class FlowLayout(QLayout):
         Returns:
             应用子项最小和最大尺寸约束后的大小。
         """
+        key = (item, width)
+        cached = self._measurements.get(key)
+        if cached is not None:
+            return cached
         minimum = item.minimumSize()
         maximum = item.maximumSize()
         width = max(minimum.width(), min(width, maximum.width()))
         height = item.heightForWidth(width) if item.hasHeightForWidth() else -1
         if height < 0:
             height = item.sizeHint().height()
-        return QSize(width, max(minimum.height(), min(height, maximum.height())))
+        measured = QSize(width, max(minimum.height(), min(height, maximum.height())))
+        self._measurements[key] = measured
+        return measured
 
     def _flow_rows(self, items: list[QLayoutItem], width: int) -> Iterator[_Row]:
         """按建议宽度收集自然换行的各行。
@@ -474,6 +714,15 @@ class FlowLayout(QLayout):
         margins = self.contentsMargins()
         content = rect.marginsRemoved(margins)
         width = max(0, content.width())
+        parent = self.parentWidget()
+        rtl = parent is not None and parent.layoutDirection() == Qt.LayoutDirection.RightToLeft
+        cached = self._arrangements.get((width, rtl))
+        if cached is not None:
+            height, cells = cached
+            if apply:
+                for item, cell in cells:
+                    item.setGeometry(cell.translated(content.topLeft()))
+            return height + margins.top() + margins.bottom()
         items = self._visible_items()
         if not items:
             return margins.top() + margins.bottom()
@@ -494,14 +743,19 @@ class FlowLayout(QLayout):
             else:
                 cells = self._row_geometry(self._grid_rows(items, widths), width, positions)
 
-        parent = self.parentWidget()
-        rtl = parent is not None and parent.layoutDirection() == Qt.LayoutDirection.RightToLeft
+        arranged = []
         for item, cell in cells:
             height = max(height, cell.y() + cell.height())
+            if rtl:
+                cell.moveLeft(width - cell.x() - cell.width())
+            arranged.append((item, cell))
             if apply:
-                if rtl:
-                    cell.moveLeft(width - cell.x() - cell.width())
                 item.setGeometry(cell.translated(content.topLeft()))
+        # Qt 常交替查询相邻宽度，限制保留的方案数量。
+        if len(self._arrangements) >= 4:
+            self._arrangements.clear()
+            self._measurements.clear()
+        self._arrangements[(width, rtl)] = (height, arranged)
         return height + margins.top() + margins.bottom()
 
 

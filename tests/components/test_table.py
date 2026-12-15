@@ -23,6 +23,52 @@ ROWS = [
 ]
 
 
+def test_virtual_overlap_preserves_editor_and_only_binds_entering_rows(qtbot):
+    """滚动保留编辑器身份，模型替换后同键内容仍重新绑定。"""
+    from PySide6.QtWidgets import QLineEdit
+
+    table = Table(is_virtualized=True, max_height=380, selection_mode="multiple")
+    qtbot.addWidget(table)
+    table.set_columns([{"key": "name", "label": "Name"}])
+    table.set_rows([{"key": str(i), "name": f"Row {i}"} for i in range(100)])
+    calls = []
+
+    def editor(key, column, value):
+        """为单元格创建可编辑内容并记录绑定。
+
+        Args:
+            key: 数据行键。
+            column: 列键。
+            value: 单元格文本。
+
+        Returns:
+            新的行编辑器。
+        """
+        calls.append(key)
+        return QLineEdit(value)
+
+    table.set_render_cell(editor)
+    table._renderer.render_window(10, 8, 100, force=True)
+    table._apply_row_states(animated=False)
+    cell = table._cells["12"]["name"]
+    content = cell.content()
+    content.setText("Edited")
+    calls.clear()
+    changed = table._renderer.render_window(11, 8, 100)
+    assert changed == {"18"} and calls == ["18"]
+    assert table._cells["12"]["name"] is cell
+    assert cell.content() is content and content.text() == "Edited"
+    assert list(table._cells) == [str(i) for i in range(11, 19)]
+    table._renderer.render_window(98, 8, 100)
+    assert list(table._cells) == ["98", "99"]
+    table.set_rows([{"key": str(i), "name": f"Updated {i}"} for i in range(100)])
+    assert all(
+        cell.content().text().startswith("Updated")
+        for row in table._cells.values()
+        for cell in row.values()
+    )
+
+
 def _make(qtbot, **kwargs) -> Table:
     t = Table(**kwargs)
     qtbot.addWidget(t)

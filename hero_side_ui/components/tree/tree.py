@@ -16,9 +16,10 @@ from ._model import TreeModel
 from ._navigation import TreeNavigation
 from ._row import TreeBranch
 from ._state import TreeState
+from ._virtual import TreeVirtual
 
 
-class Tree(TreeNavigation, TreeState, TreeContextMenu, QWidget):
+class Tree(TreeVirtual, TreeNavigation, TreeState, TreeContextMenu, QWidget):
     """展示带有独立展开、选中和勾选状态的多层节点。
 
     Attributes:
@@ -147,6 +148,12 @@ class Tree(TreeNavigation, TreeState, TreeContextMenu, QWidget):
             if name == "checked":
                 self._mixed = mixed
         self._views = {}
+        self._virtual_tree = False
+        self._virtual_transition = None
+        self._virtual_updating = False
+        self._virtual_spacers = []
+        self._virtual_step = 1
+        self._virtual_offsets = None
         self._visible = []
         self._tab_key = None
         self._selection_anchor = None
@@ -168,6 +175,8 @@ class Tree(TreeNavigation, TreeState, TreeContextMenu, QWidget):
             parent=self,
         )
         self._scroll.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._scroll.viewport().installEventFilter(self)
+        self._scroll.verticalScrollBar().valueChanged.connect(self._sync_virtual_window)
         self._scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         bar = self._scroll.verticalScrollBar()
         bar.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -232,6 +241,8 @@ class Tree(TreeNavigation, TreeState, TreeContextMenu, QWidget):
             raise ValueError(f"未知树外观选项：{sorted(unknown)!r}")
         updated = self._appearance | options
         self._validate_appearance(updated)
+        if self._virtual_transition is not None and updated["size"] != self._appearance["size"]:
+            self._finish_virtual_transition()
         if updated["disable_animation"] != self._appearance["disable_animation"]:
             self._reset_default_context_menu()
         self._appearance = updated
@@ -245,6 +256,11 @@ class Tree(TreeNavigation, TreeState, TreeContextMenu, QWidget):
                 and branch.effect.is_animating
             ):
                 branch.finish_transition()
+        if self._virtual_tree:
+            if updated["disable_animation"]:
+                self._finish_virtual_transition()
+            self._virtual_offsets = None
+            self._sync_virtual_window()
         if updated["disable_animation"] and self._scroll_anim is not None:
             self._scroll_anim.setCurrentTime(self._scroll_anim.duration())
         self._schedule_pending_scroll()
@@ -323,6 +339,8 @@ class Tree(TreeNavigation, TreeState, TreeContextMenu, QWidget):
         Returns:
             本次新增的分支控件，等待加入布局。
         """
+        if self._use_virtual(model):
+            return {}
         missing = [key for key in model.visible(expanded) if key not in existing]
         if not missing:
             return {}
@@ -345,11 +363,20 @@ class Tree(TreeNavigation, TreeState, TreeContextMenu, QWidget):
         """按可见树序创建行，恢复焦点并过渡指定分支。"""
         if previous_focus is None:
             previous_focus = self._contains_focus()
+        if self._use_virtual(self._model):
+            if animate_keys:
+                self._start_virtual_transition(animate_keys, previous_focus, old_path)
+                return
+            self._finish_virtual_transition()
+            self._sync_virtual_tree(previous_focus=previous_focus, old_path=old_path)
+            return
         current = self._tab_key
         self._syncing = True
         try:
             self._visible = self._model.visible(self._states["expanded"])
-            if prepared is None:
+            if prepared is None or any(
+                key not in self._views and key not in prepared for key in self._visible
+            ):
                 prepared = self._prepare_branches(
                     self._model, self._states["expanded"], self._views
                 )
@@ -417,7 +444,7 @@ class Tree(TreeNavigation, TreeState, TreeContextMenu, QWidget):
             self._views[self._tab_key].row.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
         self._tab_key = key
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus if key is None else Qt.FocusPolicy.NoFocus)
-        if key is not None:
+        if key in self._views:
             self._views[key].row.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
     def sizeHint(self):
@@ -428,10 +455,17 @@ class Tree(TreeNavigation, TreeState, TreeContextMenu, QWidget):
     def changeEvent(self, event):
         """同步布局方向、样式和滚动条槽位。"""
         super().changeEvent(event)
-        if event.type() in (QEvent.Type.LayoutDirectionChange, QEvent.Type.StyleChange) and hasattr(
-            self, "_column"
-        ):
+        if event.type() in (
+            QEvent.Type.LayoutDirectionChange,
+            QEvent.Type.StyleChange,
+            QEvent.Type.FontChange,
+        ) and hasattr(self, "_column"):
+            if getattr(self, "_virtual_transition", None) is not None:
+                self._finish_virtual_transition()
             self._refresh_metrics()
+            if getattr(self, "_virtual_tree", False):
+                self._virtual_offsets = None
+                self._sync_virtual_window()
         if event.type() == QEvent.Type.LayoutDirectionChange:
             for branch in getattr(self, "_views", {}).values():
                 branch.refresh_spacing()
@@ -480,11 +514,16 @@ class Tree(TreeNavigation, TreeState, TreeContextMenu, QWidget):
         self._cancel_scroll()
         focused = self._contains_focus()
         old_path = tuple(self._model.ancestors(self._tab_key))
+        if self._virtual_tree:
+            self._finish_virtual_transition()
+            self._clear_virtual()
         old_views, self._views = self._views, {}
         self._syncing = True
         try:
             for key in self._model.roots:
-                root = old_views[key]
+                root = old_views.get(key)
+                if root is None:
+                    continue
                 self._column.removeWidget(root)
                 root.hide()
                 root.deleteLater()
@@ -647,6 +686,14 @@ class Tree(TreeNavigation, TreeState, TreeContextMenu, QWidget):
     def _collapsed_scroll_target(self, keys):
         """根据当前可见分支高度估算收起后的滚动上限。"""
         bar = self._scroll.verticalScrollBar()
+        if self._virtual_tree:
+            removed = sum(
+                self._virtual_offsets[index + 1] - self._virtual_offsets[index]
+                for index, key in enumerate(self._visible)
+                if not keys.isdisjoint(self._model.ancestors(key))
+            )
+            target = max(bar.minimum(), bar.maximum() - removed)
+            return target if target < bar.value() else None
         if bar.value() == bar.minimum() or any(
             view.effect and view.effect.is_animating for view in self._views.values()
         ):
@@ -688,6 +735,8 @@ class Tree(TreeNavigation, TreeState, TreeContextMenu, QWidget):
         """分支展开与布局完成后计算滚动目标。"""
         if self._pending_scroll is None:
             return
+        if self._virtual_transition is not None:
+            return
         key, animate, focus = self._pending_scroll
         if key not in self._visible:
             self._pending_scroll = None
@@ -696,9 +745,15 @@ class Tree(TreeNavigation, TreeState, TreeContextMenu, QWidget):
             return
         self._pending_scroll = None
         bar = self._scroll.verticalScrollBar()
-        row = self._views[key].row
-        top = row.mapTo(self._host, QPoint()).y() - 2
-        bottom = top + row.height() + 4
+        if self._virtual_tree:
+            cfg = LISTBOX_SIZES[self._appearance["size"]]
+            index = self._visible.index(key)
+            top = cfg["list_padding"] + self._virtual_offsets[index] - 2
+            bottom = cfg["list_padding"] + self._virtual_offsets[index + 1] - cfg["list_gap"] + 2
+        else:
+            row = self._views[key].row
+            top = row.mapTo(self._host, QPoint()).y() - 2
+            bottom = top + row.height() + 4
         height = self._scroll.viewport().height()
         target = min(top, max(bar.value(), bottom - height))
         tween_property(
@@ -729,6 +784,8 @@ class Tree(TreeNavigation, TreeState, TreeContextMenu, QWidget):
             self.set_expanded_keys(self._states["expanded"] | set(self._model.ancestors(key)))
         if key not in self._visible:
             return False
+        if self._virtual_tree:
+            self._ensure_virtual_key(key)
         self._set_tab_entry(key)
         self._views[key].row.setFocus(Qt.FocusReason.TabFocusReason)
         self.scroll_to_item(key, animate=False)

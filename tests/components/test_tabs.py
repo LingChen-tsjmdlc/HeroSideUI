@@ -42,6 +42,22 @@ class TestTabsInit:
         assert t.tab_at(0).title() == "a"
         assert t.tab_at(2).key() == "c"
 
+    def test_benchmark_fixture_contains_five_interactive_tabs(self, qtbot, monkeypatch):
+        """性能夹具通过支持的输入构造真实标签并执行切换。"""
+        from pathlib import Path
+
+        monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "benchmarks"))
+        from fixtures import make_fixture
+
+        host = QWidget()
+        qtbot.addWidget(host)
+        fixture = make_fixture("Tabs", host)
+        qtbot.addWidget(fixture.primary)
+        assert fixture.primary.count() == 5
+        assert fixture.primary.tab_at(4).title() == "视图 4"
+        fixture.action(3)
+        assert fixture.primary.current_index() == 4
+
     def test_init_with_tuple_items(self, qtbot):
         t = Tabs([("Photos", QLabel("p")), ("Music", QLabel("m"), "music_key")])
         qtbot.addWidget(t)

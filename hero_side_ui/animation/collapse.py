@@ -2,6 +2,7 @@
 
 from PySide6.QtCore import (
     QEasingCurve,
+    QEvent,
     QObject,
     QPropertyAnimation,
     Signal,
@@ -42,6 +43,8 @@ class CollapseAnimation(QObject):
         self._wrapper = wrapper
         self._expanded = expanded
         self._cached_height = 0
+        self._measured_width = None
+        content.installEventFilter(self)
 
         self._opacity_effect = QGraphicsOpacityEffect(content) if fade else None
         if self._opacity_effect is not None:
@@ -90,17 +93,24 @@ class CollapseAnimation(QObject):
         self._expanded = True
 
         # 锁定内容区宽度，防止动画期间文字重排抖动
-        self._content.setFixedWidth(self._wrapper.width())
+        if self._content.minimumWidth() != self._wrapper.width() or (
+            self._content.maximumWidth() != self._wrapper.width()
+        ):
+            self._content.setFixedWidth(self._wrapper.width())
 
-        # 临时取消高度限制来测量真实高度
         old_max = self._wrapper.maximumHeight()
-        self._wrapper.setMaximumHeight(16777215)
-        self._content.adjustSize()
-        target_height = self._content.sizeHint().height()
-        if target_height <= 0:
-            target_height = 100
-        self._cached_height = target_height
-        self._wrapper.setMaximumHeight(old_max)
+        layout = self._content.layout()
+        if layout is not None and layout.activate():
+            self._measured_width = None
+        if self._measured_width != self._wrapper.width():
+            self._wrapper.setMaximumHeight(16777215)
+            self._content.adjustSize()
+            self._cached_height = self._content.sizeHint().height()
+            if self._cached_height <= 0:
+                self._cached_height = 100
+            self._measured_width = self._wrapper.width()
+            self._wrapper.setMaximumHeight(old_max)
+        target_height = self._cached_height
 
         self._height_anim.setStartValue(old_max)
         self._height_anim.setEndValue(target_height)
@@ -125,7 +135,10 @@ class CollapseAnimation(QObject):
             self._opacity_anim.stop()
         self._expanded = False
 
-        self._content.setFixedWidth(self._wrapper.width())
+        if self._content.minimumWidth() != self._wrapper.width() or (
+            self._content.maximumWidth() != self._wrapper.width()
+        ):
+            self._content.setFixedWidth(self._wrapper.width())
 
         current_height = min(self._wrapper.height(), self._wrapper.maximumHeight())
         self._height_anim.setStartValue(current_height)
@@ -147,6 +160,26 @@ class CollapseAnimation(QObject):
             self.collapse()
         else:
             self.expand()
+
+    def eventFilter(self, obj, event):
+        """在内容、字体或宽度变化时使自然高度测量失效。
+
+        Args:
+            obj: 事件来源对象。
+            event: 内容控件的 Qt 事件。
+
+        Returns:
+            基类事件过滤结果。
+        """
+        if obj is self._content and event.type() in (
+            QEvent.Type.LayoutRequest,
+            QEvent.Type.FontChange,
+            QEvent.Type.StyleChange,
+            QEvent.Type.ChildAdded,
+            QEvent.Type.ChildRemoved,
+        ):
+            self._measured_width = None
+        return super().eventFilter(obj, event)
 
     def _on_height_finished(self):
         """恢复自适应尺寸并通知完成。"""

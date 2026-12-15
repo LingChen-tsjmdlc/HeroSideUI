@@ -74,8 +74,12 @@ class InputLayoutMixin:
         # 字号与字重交给 Text 自身管理，全局字体切换时才不会被重置。
         weight = "medium" if progress > 0.5 else "normal"
         label = self._inside_label
-        label.set_size(round(font_size))
-        label.set_weight(weight)
+        pixel_size = round(font_size)
+        resize_label = label._size != pixel_size or label._weight != weight
+        if label._size != pixel_size:
+            label.set_size(pixel_size)
+        if label._weight != weight:
+            label.set_weight(weight)
 
         c1 = self._label_color_resting
         c2 = self._label_color_floated
@@ -98,7 +102,9 @@ class InputLayoutMixin:
             label.setTextFormat(format_)
         if label.text() != text:
             label.setText(text)
-        label.adjustSize()
+            resize_label = True
+        if resize_label or label.size() != label.sizeHint():
+            label.adjustSize()
 
         # ---- 定位 ----
         # wrapper 在 Input 根坐标系中的位置

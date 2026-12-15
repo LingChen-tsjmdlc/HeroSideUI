@@ -29,6 +29,10 @@ class _GridHost(QWidget):
         """
         super().__init__(parent)
         self._owner = owner
+        self.setAttribute(
+            Qt.WidgetAttribute.WA_OpaquePaintEvent,
+            not (owner._remove_wrapper and owner._max_height is None),
+        )
 
     def paintEvent(self, e):
         """按需铺设 content1 实底以避免透明叠加导致的黑底重影。

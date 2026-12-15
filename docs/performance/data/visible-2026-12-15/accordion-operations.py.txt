@@ -1,0 +1,27 @@
+import os,sys,json
+from PySide6.QtCore import QCoreApplication,QEvent
+from pathlib import Path
+os.environ['QT_QPA_PLATFORM']='offscreen'
+root=Path(sys.argv[1]);sys.path[:0]=[str(root),str(root/'benchmarks')]
+from PySide6.QtWidgets import QApplication
+import hero_side_ui as ui
+from metrics import stats_of,discard
+from time import perf_counter
+app=QApplication([]);ui.HeroSideUIProvider.setup(app,theme='dark')
+result={}
+for name in ('Accordion','AccordionItem'):
+ values=[]
+ for rep in range(3):
+  if name=='Accordion':
+   obj=ui.Accordion();items=[ui.AccordionItem(title=str(i),content_text='Content') for i in range(1000)]
+   for item in items[:20]:obj.add_item(item)
+   for item in items[20:]:
+    start=perf_counter();obj.add_item(item);values.append((perf_counter()-start)*1000)
+  else:
+   obj=ui.AccordionItem(title='Title',content_text='Content');obj.resize(400,160)
+   for i in range(1020):
+    effect=obj._collapse_anim;effect._height_anim.stop();effect._opacity_anim.stop();effect._expanded=False;effect._wrapper.setMaximumHeight(0);obj._expanded=False;QCoreApplication.sendPostedEvents(None,QEvent.Type.LayoutRequest);start=perf_counter();obj.expand();elapsed=(perf_counter()-start)*1000
+    if i>=20:values.append(elapsed)
+  discard(list(app.topLevelWidgets()))
+ result[name]={'stats':stats_of(values),'samples':values};print(name,result[name]['stats'],flush=True)
+Path(sys.argv[2]).write_text(json.dumps(result),encoding='utf-8')

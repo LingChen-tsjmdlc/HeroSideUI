@@ -482,7 +482,7 @@ class Input(SuggestedWidthMixin, InputStylingMixin, InputLayoutMixin, QWidget):
             return
 
         should_float = self._filled_within()
-        self._label_anim.set_state(should_float, animate=animate)
+        self._label_anim.set_state(should_float, animate=animate and self.isVisible())
 
     # ============================================================
     # 公共 API

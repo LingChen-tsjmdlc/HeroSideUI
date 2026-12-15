@@ -219,6 +219,7 @@ class Skeleton(QWidget):
 
         clear_layout(self._content_layout)
         self._content_layout.addWidget(child)
+        self._update_content_opacity()
 
     def set_theme(self, theme: str):
         """切换主题模式并按需刷新内置样式。
@@ -303,7 +304,9 @@ class Skeleton(QWidget):
             b"skeletonOpacity",
             target,
             duration=300,
-            animated=not self._disable_animation and abs(self._skeleton_opacity - target) >= 0.01,
+            animated=not self._disable_animation
+            and not self.visibleRegion().isEmpty()
+            and abs(self._skeleton_opacity - target) >= 0.01,
             on_finished=on_done,
         )
 
@@ -318,6 +321,8 @@ class Skeleton(QWidget):
         """
         from PySide6.QtWidgets import QGraphicsOpacityEffect
 
+        if not self._content.findChildren(QWidget):
+            return
         if not self._content.graphicsEffect():
             self._content.setGraphicsEffect(QGraphicsOpacityEffect(self._content))
         self._content.graphicsEffect().setOpacity(self._content_opacity)
@@ -330,6 +335,10 @@ class Skeleton(QWidget):
         Args:
             target: 目标透明度。
         """
+        if not self._content.findChildren(QWidget):
+            stop_tween(self, "_content_fade_anim")
+            self._content_opacity = float(target)
+            return
 
         def apply(value):
             self._content_opacity = float(value)
@@ -342,7 +351,7 @@ class Skeleton(QWidget):
             target,
             apply,
             duration=300,
-            animated=not self._disable_animation,
+            animated=not self._disable_animation and not self.visibleRegion().isEmpty(),
         )
 
     def _cancel_fade_anims(self):

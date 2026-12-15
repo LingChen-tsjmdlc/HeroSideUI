@@ -113,14 +113,14 @@ class AccordionItem(QWidget):
         layout.setSpacing(0)
 
         # ---- Trigger (标题栏) ----
-        self._trigger = QWidget()
+        self._trigger = QWidget(self)
         self._trigger.setCursor(Qt.CursorShape.PointingHandCursor)
         trigger_layout = QHBoxLayout(self._trigger)
         trigger_layout.setContentsMargins(0, 8, 0, 8)
         trigger_layout.setSpacing(8)
 
         # start_icon（标题左侧图标）
-        self._start_icon_label = QLabel()
+        self._start_icon_label = QLabel(self._trigger)
         self._start_icon_label.setFixedSize(20, 20)
         if self._start_icon_name:
             self._start_icon_label.show()
@@ -136,6 +136,7 @@ class AccordionItem(QWidget):
             self._title_text,
             weight="medium",
             selectable=False,
+            parent=self._trigger,
         )
         self._title_label.setWordWrap(True)
         title_wrapper.addWidget(self._title_label)
@@ -144,6 +145,7 @@ class AccordionItem(QWidget):
             self._subtitle_text,
             weight="normal",
             selectable=False,
+            parent=self._trigger,
         )
         self._subtitle_label.setWordWrap(True)
         if not self._subtitle_text:
@@ -154,7 +156,8 @@ class AccordionItem(QWidget):
 
         # 指示器（默认 heroicons--chevron-right-solid 箭头，可通过 end_icon 替换）
         self._indicator = _IndicatorWidget(
-            icon_name=self._end_icon_name or "heroicons--chevron-right-solid"
+            icon_name=self._end_icon_name or "heroicons--chevron-right-solid",
+            parent=self._trigger,
         )
         self._indicator.setFixedSize(18, 18)
         if self._expanded:
@@ -165,10 +168,10 @@ class AccordionItem(QWidget):
 
         # ---- Content (内容区) ----
         # clip_wrapper 负责 overflow 裁剪，内容区在里面
-        self._clip_wrapper = QWidget()
-        self._clip_wrapper.setStyleSheet("background: transparent;")
+        self._clip_wrapper = QWidget(self)
+        self._clip_wrapper.setAutoFillBackground(False)
 
-        self._content_container = QWidget()
+        self._content_container = QWidget(self._clip_wrapper)
         content_layout = QVBoxLayout(self._content_container)
         content_layout.setContentsMargins(0, 0, 0, 4)
         content_layout.setSpacing(0)
@@ -180,6 +183,7 @@ class AccordionItem(QWidget):
                 content_text,
                 weight="normal",
                 selectable=False,
+                parent=self._content_container,
             )
             self._content_label.setWordWrap(True)
             content_layout.addWidget(self._content_label)
@@ -188,6 +192,7 @@ class AccordionItem(QWidget):
                 "",
                 weight="normal",
                 selectable=False,
+                parent=self._content_container,
             )
             self._content_label.setWordWrap(True)
             content_layout.addWidget(self._content_label)
@@ -200,7 +205,7 @@ class AccordionItem(QWidget):
         layout.addWidget(self._clip_wrapper)
 
         # ---- 分割线（在条目最底部，各条目之间分隔） ----
-        self._divider = QFrame()
+        self._divider = QFrame(self)
         self._divider.setFrameShape(QFrame.Shape.HLine)
         self._divider.setFrameShadow(QFrame.Shadow.Plain)
         self._divider.setFixedHeight(1)
@@ -257,6 +262,8 @@ class AccordionItem(QWidget):
         self._size = size
         self._show_divider = show_divider
         self._radius = radius
+        updates_enabled = self.updatesEnabled()
+        self.setUpdatesEnabled(False)
 
         is_dark = theme == "dark"
         dc = HEROUI_COLORS["default"]
@@ -337,6 +344,7 @@ class AccordionItem(QWidget):
         # 禁用态
         if self._is_disabled:
             self.setStyleSheet(self.styleSheet() + "QWidget { opacity: 0.5; }")
+        self.setUpdatesEnabled(updates_enabled)
 
     # ---- 交互 ----
 
@@ -449,6 +457,9 @@ class AccordionItem(QWidget):
             if item.widget():
                 item.widget().deleteLater()
         content_layout.addWidget(widget)
+        self._collapse_anim._measured_width = None
+        if hasattr(self, "_content_label"):
+            del self._content_label
 
     def is_expanded(self) -> bool:
         """返回当前展开状态。

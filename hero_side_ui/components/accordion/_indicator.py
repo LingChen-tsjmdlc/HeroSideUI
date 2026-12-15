@@ -25,6 +25,7 @@ class _IndicatorWidget(QWidget):
         self._color = QColor("#a1a1aa")
         self._icon_name = icon_name
         self._pixmap = None
+        self.setFixedSize(18, 18)
         self._update_pixmap()
 
     # Qt Property: rotation（供 QPropertyAnimation 驱动）
@@ -62,6 +63,8 @@ class _IndicatorWidget(QWidget):
         Args:
             color: 新的 QColor，随主题切换时由宿主调用。
         """
+        if self._color == color:
+            return
         self._color = color
         self._update_pixmap()
         self.update()

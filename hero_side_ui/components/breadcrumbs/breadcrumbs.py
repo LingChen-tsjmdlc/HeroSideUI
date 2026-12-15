@@ -557,8 +557,32 @@ class Breadcrumbs(QWidget):
         # 项级 underline 缺省继承全局（官方 itemProps 下发 color/underline/size）
         if item.underline is None:
             item.underline = self._underline
-        crumb = _Crumb(item, self._color, self._size, self._theme, self._list)
-        crumb.pressed.connect(lambda it, c=crumb: self._on_item_pressed(it, c))
+        signature = (
+            item.key,
+            item.label,
+            item.color,
+            item.size,
+            item.underline,
+            item.is_current,
+            item.is_disabled,
+            item.bordered,
+            item.start_content,
+            item.end_content,
+            item.start_content.sizeHint() if item.start_content is not None else None,
+            item.end_content.sizeHint() if item.end_content is not None else None,
+            self._color,
+            self._size,
+            self._theme,
+            FontProvider.instance().family,
+        )
+        crumb = next((c for c in self._reuse_crumbs if c._signature == signature), None)
+        if crumb is None:
+            crumb = _Crumb(item, self._color, self._size, self._theme, self._list)
+            crumb.pressed.connect(lambda it, c=crumb: self._on_item_pressed(it, c))
+            crumb._signature = signature
+        else:
+            self._reuse_crumbs.remove(crumb)
+            crumb._item = item
         self._crumbs.append(crumb)
         return crumb
 
@@ -609,20 +633,27 @@ class Breadcrumbs(QWidget):
             )
         if radius:
             qss += f" border-radius: {radius}px;"
-        self._list.setStyleSheet(qss)
+        if self._list.styleSheet() != qss:
+            self._list.setStyleSheet(qss)
 
     def _rebuild(self):
         """按官方逻辑重建整条链（含折叠）。"""
+        self._reuse_crumbs = list(self._crumbs)
         self._crumbs = []
+        previous = []
         while self._list_lay.count():
             w = self._list_lay.takeAt(0).widget()
             if w is not None:
-                w.setParent(None)
-                w.deleteLater()
+                previous.append(w)
         self._apply_list_style()
 
         count = len(self._items)
         if count == 0:
+            for widget in previous:
+                widget.hide()
+                widget.setParent(None)
+                widget.deleteLater()
+            self._reuse_crumbs = []
             return
 
         # 官方：isLast 自动推断；isCurrent 显式值优先（cloneElement 中
@@ -663,6 +694,13 @@ class Breadcrumbs(QWidget):
                 self._list_lay.addWidget(self._ellipsis_widget(item, collapsed))
             else:
                 self._list_lay.addWidget(self._crumb_for(item))
+        current = {self._list_lay.itemAt(i).widget() for i in range(self._list_lay.count())}
+        for widget in previous:
+            if widget not in current:
+                widget.hide()
+                widget.setParent(None)
+                widget.deleteLater()
+        self._reuse_crumbs = []
 
     def _on_item_pressed(self, item: BreadcrumbItem, crumb: _Crumb | None = None):
         """处理项点击：转移 focus 下划线并触发回调与信号。

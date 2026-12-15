@@ -54,6 +54,60 @@ class TestSkeletonRadius:
 
 
 class TestSkeletonSetters:
+    def test_shown_content_keeps_loading_transition(self, qtbot):
+        """可见内容仍按 300 ms 过渡，并在两种加载状态正确收尾。"""
+        skeleton = Skeleton(child=QWidget())
+        qtbot.addWidget(skeleton)
+        skeleton.resize(160, 60)
+        skeleton.show()
+        qtbot.waitExposed(skeleton)
+        skeleton.set_loaded(True)
+        assert skeleton._content_fade_anim.duration() == 300
+        assert skeleton._skeleton_fade_anim.duration() == 300
+        qtbot.waitUntil(lambda: skeleton._content_fade_anim is None)
+        assert skeleton._content_opacity == 1.0
+        assert skeleton._content.graphicsEffect().opacity() == 1.0
+        skeleton.set_loaded(False)
+        assert skeleton._content_fade_anim.duration() == 300
+        qtbot.waitUntil(lambda: skeleton._content_fade_anim is None)
+        assert skeleton._content_opacity == 0.0
+        assert skeleton._content.graphicsEffect().opacity() == 0.0
+
+    def test_shown_empty_content_skips_unused_tween(self, qtbot):
+        """空内容加载时保留骨架过渡，内容透明度直接同步。"""
+        skeleton = Skeleton()
+        qtbot.addWidget(skeleton)
+        skeleton.resize(160, 60)
+        skeleton.show()
+        qtbot.waitExposed(skeleton)
+        skeleton.set_loaded(True)
+        assert skeleton._content_fade_anim is None
+        assert skeleton._content_opacity == 1.0
+        assert skeleton._skeleton_fade_anim.duration() == 300
+        qtbot.waitUntil(lambda: skeleton._skeleton_fade_anim is None)
+
+    def test_empty_content_skips_opacity_surface_and_child_restores_it(self, qtbot):
+        """空内容省掉透明表面，追加真实内容后恢复当前透明度。"""
+        skeleton = Skeleton(disable_animation=True)
+        qtbot.addWidget(skeleton)
+        assert skeleton._content.graphicsEffect() is None
+        skeleton.set_loaded(True)
+        assert skeleton._content.graphicsEffect() is None
+        child = QWidget()
+        skeleton.set_child(child)
+        assert skeleton._content.graphicsEffect().opacity() == 1.0
+        skeleton.set_loaded(False)
+        assert skeleton._content.graphicsEffect().opacity() == 0.0
+
+    def test_hidden_loaded_state_settles_before_show(self, qtbot):
+        """隐藏期间加载完成时直接就位，首次显示保留最终透明度。"""
+        skeleton = Skeleton(child=QWidget())
+        qtbot.addWidget(skeleton)
+        skeleton.set_loaded(True)
+        assert skeleton._skeleton_opacity == 0.0
+        assert skeleton._content_opacity == 1.0
+        assert skeleton._content_fade_anim is None
+
     def test_set_loaded_true(self, qtbot):
         s = Skeleton()
         qtbot.addWidget(s)

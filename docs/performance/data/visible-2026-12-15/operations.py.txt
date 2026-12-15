@@ -1,0 +1,45 @@
+import os,sys,json
+from time import perf_counter
+from pathlib import Path
+os.environ['QT_QPA_PLATFORM']='offscreen'
+root=Path(sys.argv[1])
+sys.path[:0]=[str(root),str(root/'benchmarks')]
+from PySide6.QtWidgets import QApplication,QLabel,QWidget
+from PySide6.QtCore import QCoreApplication
+import hero_side_ui as ui
+from metrics import stats_of,discard
+app=QApplication([])
+ui.HeroSideUIProvider.setup(app,theme='dark')
+results={}
+def measure(name,operation,count=200):
+    values=[]
+    for i in range(20):operation(i)
+    QCoreApplication.processEvents()
+    for i in range(count):
+        start=perf_counter();operation(i);values.append((perf_counter()-start)*1000)
+    results[name]={'stats':stats_of(values),'samples':values}
+accordion=ui.Accordion()
+items=[ui.AccordionItem(title=str(i),content_text='Content') for i in range(100)]
+pending=iter(items)
+measure('Accordion',lambda i:accordion.add_item(next(pending)),count=80)
+item=ui.AccordionItem(title='Title',content_text='Content')
+item.resize(400,160)
+def toggle(i):
+    item._collapse_anim.set_expanded_immediately(False)
+    item._expanded=False
+    item.expand()
+measure('AccordionItem',toggle,100)
+tab=ui.TabItem('Title')
+measure('TabItem',lambda i:tab.sizeHint(),1000)
+tabs=ui.Tabs([str(i) for i in range(300)],disable_animation=True)
+measure('Tabs',lambda i:tabs.set_selected(i%300,animate=False),300)
+pagination=ui.Pagination(total=100,initial_page=40,disable_animation=True)
+measure('Pagination',lambda i:pagination.set_page(40+i%5),200)
+crumbs=ui.Breadcrumbs(items=[ui.BreadcrumbItem('Root',key='root',is_current=False),ui.BreadcrumbItem('Middle',key='middle',is_current=False),ui.BreadcrumbItem('Leaf',key='leaf')])
+measure('Breadcrumbs',lambda i:crumbs.set_items([ui.BreadcrumbItem('Root',key='root',is_current=False),ui.BreadcrumbItem('Middle',key='middle',is_current=False),ui.BreadcrumbItem(str(i),key='leaf')]),200)
+listbox=ui.Listbox(selection_mode='single',disable_animation=True)
+for i in range(3000):listbox.add_item(str(i),key=str(i))
+measure('Listbox',lambda i:listbox._on_item_activated(str(i%3000)),200)
+Path(sys.argv[2]).write_text(json.dumps(results),encoding='utf-8')
+print({name:result['stats'] for name,result in results.items()},flush=True)
+discard(list(app.topLevelWidgets()))

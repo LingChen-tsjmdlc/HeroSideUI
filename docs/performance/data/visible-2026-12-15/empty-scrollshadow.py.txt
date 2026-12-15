@@ -1,0 +1,33 @@
+import json
+import os
+import sys
+from pathlib import Path
+from time import perf_counter
+
+os.environ['QT_QPA_PLATFORM'] = 'offscreen'
+root = Path(sys.argv[1]).resolve()
+output = Path(sys.argv[2]).resolve()
+sys.path[:0] = [str(root), str(root / 'benchmarks')]
+
+from PySide6.QtWidgets import QApplication
+import hero_side_ui as ui
+from environment import collect
+from metrics import discard, stats_of
+
+app = QApplication([])
+ui.HeroSideUIProvider.setup(app, theme='dark')
+values = []
+for rep in range(120):
+    start = perf_counter()
+    widget = ui.ScrollShadow()
+    values.append((perf_counter() - start) * 1000)
+    discard([widget])
+
+result = {
+    'environment': collect(app, ui),
+    'boundary': 'public ScrollShadow() constructor, empty content, 120 independent samples',
+    'stats': stats_of(values),
+    'samples': values,
+}
+output.write_text(json.dumps(result, ensure_ascii=False), encoding='utf8')
+print(result['stats'], flush=True)

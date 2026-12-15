@@ -1,0 +1,17 @@
+import os,sys,json
+from pathlib import Path
+os.environ['QT_QPA_PLATFORM']='windows'
+root=Path(sys.argv[1]);sys.path[:0]=[str(root),str(root/'benchmarks')]
+from PySide6.QtWidgets import QApplication,QWidget
+from PySide6.QtCore import Qt
+import hero_side_ui as ui
+from fixtures import mass_widget
+from metrics import host_window,drain,native_step,render,stats_of,discard
+from environment import collect
+app=QApplication([]);ui.HeroSideUIProvider.setup(app,theme='dark');rounds=[]
+for index in range(5):
+ host=host_window();host.setAttribute(Qt.WA_TransparentForMouseEvents);pane=mass_widget('listbox',3000);host.layout().addWidget(pane);host.resize(1280,760);host.show();drain()
+ scroll=native_step(host,400)[0];paint=render(host,100,2)
+ row={'scroll_ms':scroll,'render2_ms':paint,'scroll':stats_of(scroll),'render2':stats_of(paint)};rounds.append(row);print(index,row['scroll'],row['render2'],flush=True);discard(list(app.topLevelWidgets()))
+result={'environment':collect(app,ui),'case':'listbox:3000','rounds':rounds,'scroll':stats_of([v for r in rounds for v in r['scroll_ms']]),'render2':stats_of([v for r in rounds for v in r['render2_ms']])}
+Path(sys.argv[2]).write_text(json.dumps(result),encoding='utf8')

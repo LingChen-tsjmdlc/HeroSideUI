@@ -20,6 +20,7 @@ from ...utils import safe_delete
 from ._empty import _EmptyContentMixin
 from ._keyboard import _KeyboardNavMixin
 from ._selection import _SelectionMixin
+from ._virtual import ListboxVirtual, VirtualListboxItem
 from .item import ListboxItem
 from .section import ListboxSection
 
@@ -149,6 +150,7 @@ class Listbox(_KeyboardNavMixin, _SelectionMixin, _EmptyContentMixin, QWidget):
         self._sections: list[ListboxSection] = []
 
         self._focused_index = -1  # 键盘导航焦点
+        self._virtual = ListboxVirtual(self)
 
         self.setFocusPolicy(Qt.StrongFocus)
 
@@ -260,7 +262,7 @@ class Listbox(_KeyboardNavMixin, _SelectionMixin, _EmptyContentMixin, QWidget):
         if isinstance(item_or_title, ListboxItem):
             it = item_or_title
         else:
-            it = ListboxItem(
+            it = VirtualListboxItem(
                 item_or_title,
                 key=key,
                 description=description,
@@ -270,6 +272,7 @@ class Listbox(_KeyboardNavMixin, _SelectionMixin, _EmptyContentMixin, QWidget):
                 is_disabled=is_disabled,
                 show_divider=show_divider,
                 _inline_title=True,
+                parent=self._list,
             )
         self._append_item(it)
         self._refresh_empty()
@@ -283,13 +286,10 @@ class Listbox(_KeyboardNavMixin, _SelectionMixin, _EmptyContentMixin, QWidget):
         """
         self._attach_item(it)
         # 插到 _empty_widget 之前；_empty_label 是 _empty_widget 内部子项 indexOf 永远 -1
-        idx = self._list_v.indexOf(self._empty_widget)
-        if idx < 0:
-            self._list_v.insertWidget(self._list_v.count() - 1, it)  # stretch 之前
-        else:
-            self._list_v.insertWidget(idx, it)
+        self._list_v.insertWidget(self._list_v.count() - 2, it)
         self._items.append(it)
         it.apply_style(**self._style_kwargs())
+        self._virtual.observe(it)
 
     def add_section(self, sec_or_title, *, show_divider: bool = False) -> ListboxSection:
         """追加一个分组（ListboxSection）。
@@ -305,6 +305,7 @@ class Listbox(_KeyboardNavMixin, _SelectionMixin, _EmptyContentMixin, QWidget):
             sec = sec_or_title
         else:
             sec = ListboxSection(sec_or_title, show_divider=show_divider)
+        self._virtual.restore()
         for it in sec.items():
             self._attach_item(it)
             self._items.append(it)
@@ -321,6 +322,7 @@ class Listbox(_KeyboardNavMixin, _SelectionMixin, _EmptyContentMixin, QWidget):
 
     def clear(self):
         """清空所有 item 与 section，并重置选中集合。"""
+        self._virtual.restore()
         for it in list(self._items):
             safe_delete(it)
         self._items.clear()
@@ -328,6 +330,7 @@ class Listbox(_KeyboardNavMixin, _SelectionMixin, _EmptyContentMixin, QWidget):
             safe_delete(sec)
         self._sections.clear()
         self._selected_keys.clear()
+        self._virtual.invalidate()
         self._refresh_empty()
 
     def replace_items(self, items: Iterable[ListboxItem]) -> None:
@@ -337,6 +340,7 @@ class Listbox(_KeyboardNavMixin, _SelectionMixin, _EmptyContentMixin, QWidget):
             items: 按新顺序提供的列表项。
         """
         items = list(items)
+        self._virtual.restore()
         if self._items or self._sections:
             keep = set(items)
             for item in self._items:
@@ -355,6 +359,7 @@ class Listbox(_KeyboardNavMixin, _SelectionMixin, _EmptyContentMixin, QWidget):
         for item in items:
             self._append_item(item)
         self._refresh_empty()
+        self._virtual.invalidate()
 
     def items(self) -> list[ListboxItem]:
         """返回所有顶层 item 列表副本。
@@ -372,6 +377,14 @@ class Listbox(_KeyboardNavMixin, _SelectionMixin, _EmptyContentMixin, QWidget):
         """
 
         def measure(layout, nested=None):
+            if layout is self._list_v and self._virtual.active:
+                rows = [item for item in self._items if item not in self._virtual.hidden]
+                if not rows:
+                    return self._empty_widget.sizeHint().height()
+                return sum(
+                    max(item.minimumHeight(), min(item.maximumHeight(), item.sizeHint().height()))
+                    for item in rows
+                ) + max(0, len(rows) - 1) * max(0, layout.spacing())
             margins = layout.contentsMargins()
             widgets = [layout.itemAt(i).widget() for i in range(layout.count())]
             widgets = [w for w in widgets if w is not None and not w.isHidden()]
@@ -477,9 +490,8 @@ class Listbox(_KeyboardNavMixin, _SelectionMixin, _EmptyContentMixin, QWidget):
         self._selected_keys = keys
 
         for it in self._items:
-            want = it.key() in keys
-            if it.is_selected() != want:
-                it.set_selected(want)
+            if it._key in keys or it._is_selected:
+                it.set_selected(it._key in keys)
         if old != keys:
             self.selection_changed.emit(set(self._selected_keys))
 
@@ -518,6 +530,7 @@ class Listbox(_KeyboardNavMixin, _SelectionMixin, _EmptyContentMixin, QWidget):
         self.setGraphicsEffect(self._disabled_effect if self._is_disabled else None)
         for it in self._items:
             it.setEnabled(not self._is_disabled and it.key() not in self._disabled_keys)
+        self._virtual.invalidate()
 
     # ------------------------------------------------------------
     # 动态属性 setter
@@ -639,6 +652,7 @@ class Listbox(_KeyboardNavMixin, _SelectionMixin, _EmptyContentMixin, QWidget):
 
         # empty 占位主题/尺寸跟随
         self._rebuild_empty_widget()
+        self._virtual.invalidate()
 
 
 __all__ = ["Listbox", "ListboxItem", "ListboxSection"]

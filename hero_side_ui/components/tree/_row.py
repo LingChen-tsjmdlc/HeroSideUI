@@ -33,7 +33,13 @@ class TreeRow(ListboxItem):
             depth: 从零开始的层级。
             parent: 行所属的分支容器。
         """
-        super().__init__(node.title, key=node.key, description=node.description, parent=parent)
+        super().__init__(
+            node.title,
+            key=node.key,
+            description=node.description,
+            parent=parent,
+            _inline_title=tree._use_virtual(tree._model),
+        )
         self.tree = tree
         self.node = node
         self.depth = depth

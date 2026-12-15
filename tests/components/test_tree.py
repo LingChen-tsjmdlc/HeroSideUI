@@ -81,10 +81,10 @@ def test_faded_selection_indicator_is_opt_in(make_tree):
     tree = make_tree(show_checkboxes=True, default_selected_keys={"src"})
     entry = row(tree, "src")
     assert entry._variant == "faded"
-    assert entry.is_selected() and entry._check_slot.isHidden()
+    assert entry.is_selected() and entry._check_slot is None
     assert not entry.checkbox.isChecked()
     tree.set_appearance(hide_selected_icon=False)
-    assert entry._check_slot.isVisible() and not entry.checkbox.isChecked()
+    assert entry._check_slot is not None and not entry.checkbox.isChecked()
 
 
 def test_empty_branch_rotates_without_adding_a_row(make_tree, qtbot):

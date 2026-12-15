@@ -14,6 +14,7 @@ from ...utils import safe_delete
 from ...utils.color_utils import aligned_color_pair
 from ..text import Text
 from . import _palette as pal
+from ._cell_text import CellText
 from ._constants import VALID_ALIGNS
 
 _TRANSPARENT = QColor(0, 0, 0, 0)
@@ -109,6 +110,7 @@ class _TableCell(QWidget):
             竖直策略用 Preferred 而非 Fixed，避免选中条左右高度不齐；align 非法值回退到 start。
         """
         super().__init__(parent)
+        self._cache_text = getattr(parent, "renderer", None) is not None
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         # 竖直 Preferred（非 Fixed）：让本格被 QGridLayout 拉伸填满整行高度。
         # 否则纯文本格停在 sizeHint 高度居中，而含按钮的格更高撑高整行，
@@ -168,16 +170,17 @@ class _TableCell(QWidget):
         if isinstance(content, QWidget):
             self._content = content
         else:
-            self._content = Text(str(content), theme="auto")
+            self._content = CellText(str(content), theme="auto")
         self._content.setParent(self)
         self._layout.addWidget(self._content)
         self._refresh_content_style()
 
     def update_content(self, content):
         """行复用：Text→纯文本只 set_text，其余回退 set_content 重建。"""
+        if isinstance(content, QWidget) and content is self._content:
+            return
         if isinstance(self._content, Text) and not isinstance(content, QWidget):
             self._content.setText(str(content) if content is not None else "")
-            self._refresh_content_style()
             return
         self.set_content(content)
 
@@ -302,6 +305,7 @@ class _TableCell(QWidget):
         py = cfg["compact_padding_y"] if is_compact else cfg["cell_padding_y"]
         px = cfg["cell_padding_x"]
         self._layout.setContentsMargins(px, py, px, py)
+        self._refresh_content_style()
         # 行高由内容撑开：最小高度取 (token 行高) 与 (内容 sizeHint + 上下 padding) 的较大者，
         # 不再钉死 token 值，否则头像/多行文字等高内容会被截断。
         content_h = 0
@@ -309,7 +313,6 @@ class _TableCell(QWidget):
             content_h = self._content.sizeHint().height() + 2 * py
         floor_h = 0 if is_compact else cfg["row_min_height"]
         self.setMinimumHeight(max(floor_h, content_h))
-        self._refresh_content_style()
         self._refresh_before(animated=False)
 
     def set_position(
@@ -323,6 +326,14 @@ class _TableCell(QWidget):
             is_first_col: 是否首列。
             is_last_col: 是否末列。
         """
+        position = (is_first_row, is_last_row, is_first_col, is_last_col)
+        if position == (
+            self._is_first_row,
+            self._is_last_row,
+            self._is_first_col,
+            self._is_last_col,
+        ):
+            return
         self._is_first_row = is_first_row
         self._is_last_row = is_last_row
         self._is_first_col = is_first_col
@@ -412,7 +423,10 @@ class _TableCell(QWidget):
         Args:
             animated: 是否启用过渡动画。
         """
-        start, end = aligned_color_pair(self._cur_before, self._target_before())
+        target = self._target_before()
+        if target == self._cur_before and getattr(self, "_before_anim_runner", None) is None:
+            return
+        start, end = aligned_color_pair(self._cur_before, target)
         tween_value(
             self,
             "_before_anim_runner",

@@ -205,6 +205,10 @@ class Table(_SelectionMixin, _SortingMixin, _VirtualMixin, _PropsMixin, _DataMix
 
     def _sync_shadow(self) -> None:
         """把档位、圆角、主题同步给 Table 自己的阴影层（内部 Card 不再画阴影）。"""
+        if self._scroll is not None:
+            color = pal.wrapper_bg(self._theme).name()
+            if self._scroll._fade_color_user != color:
+                self._scroll.set_fade_color(color)
         if self._card is None:
             self._shadow_ctl.set_style("none", 0.0, self._theme)
             return
@@ -243,6 +247,7 @@ class Table(_SelectionMixin, _SortingMixin, _VirtualMixin, _PropsMixin, _DataMix
                 full_width=self._full_width,
                 theme="auto" if self._theme_mode == "auto" else self._theme_mode,
             )
+            self._card._content.removeEventFilter(self._card)
             self._card_host = self._card
             body = CardBody()
             body.set_padding(cfg["wrapper_padding"])
@@ -427,6 +432,7 @@ class Table(_SelectionMixin, _SortingMixin, _VirtualMixin, _PropsMixin, _DataMix
                 color=self._color,
                 size=self._size,
                 theme="auto",
+                disable_animation=self._disable_animation,
                 parent=self._grid_host,
             )
             self._select_all_cb.clicked.connect(lambda *_: self._on_select_all_clicked())
@@ -496,6 +502,17 @@ class Table(_SelectionMixin, _SortingMixin, _VirtualMixin, _PropsMixin, _DataMix
         """把当前样式维度下发到表头与各数据单元格。"""
         cfg = TABLE_SIZES.get(self._size, TABLE_SIZES["md"])
         self._inside_v.setSpacing(cfg["wrapper_gap"])
+        if self._select_all_cb is not None:
+            self._select_all_cb.set_size(self._size)
+            self._select_all_cb.parentWidget().setFixedWidth(
+                CHECKBOX_SIZES[self._size]["box"] + 2 * cfg["cell_padding_x"]
+            )
+        for slot in self._renderer._pool:
+            if slot.checkbox is not None:
+                slot.checkbox.set_size(self._size)
+                slot.checkbox_holder.setFixedWidth(
+                    CHECKBOX_SIZES[self._size]["box"] + 2 * cfg["cell_padding_x"]
+                )
 
         n_cols = len(self._columns)
         for ci, col in enumerate(self._columns):
@@ -514,7 +531,15 @@ class Table(_SelectionMixin, _SortingMixin, _VirtualMixin, _PropsMixin, _DataMix
         n_rows = len(self._row_order)
         is_multi = self._selection_mode == "multiple"
         col_index = {col["key"]: ci for ci, col in enumerate(self._columns)}
-        index_of = {k: i for i, k in enumerate(self._row_order)}
+        index_of = (
+            {
+                slot.row_key: self._renderer._first_visible + i
+                for i, slot in enumerate(self._renderer._pool)
+                if slot.row_key is not None
+            }
+            if self._is_virtualized
+            else {k: i for i, k in enumerate(self._row_order)}
+        )
         # 只遍历当前已渲染的行（虚拟化下 _cells 仅含可视行），开销与可视行数成正比
         for row_key, row_cells in self._cells.items():
             ri = index_of.get(row_key, 0)
@@ -540,6 +565,10 @@ class Table(_SelectionMixin, _SortingMixin, _VirtualMixin, _PropsMixin, _DataMix
                     is_last_col=(ci == n_cols - 1),
                 )
 
+        if self._is_virtualized and self._scroll is not None:
+            self._virtual_window = None
+            self._render_virtual(force=True)
+
     def _apply_row_states(self, *, animated: bool = True, only_rows=None):
         """重绘行的 hover/selected/striped 视觉。
 
@@ -552,7 +581,15 @@ class Table(_SelectionMixin, _SortingMixin, _VirtualMixin, _PropsMixin, _DataMix
             可视行数成正比。
         """
         # 行下标用于斑马纹奇偶；虚拟化时按全量数据下标算，保证滚动时条纹连续
-        index_of = {k: i for i, k in enumerate(self._row_order)}
+        index_of = (
+            {
+                slot.row_key: self._renderer._first_visible + i
+                for i, slot in enumerate(self._renderer._pool)
+                if slot.row_key is not None
+            }
+            if self._is_virtualized
+            else {k: i for i, k in enumerate(self._row_order)}
+        )
         target_keys = self._cells.keys() if only_rows is None else only_rows
         for row_key in list(target_keys):
             cells = self._cells.get(row_key)

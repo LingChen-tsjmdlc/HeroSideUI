@@ -1,0 +1,86 @@
+table-virtual {'n': 400, 'p50': 3.962, 'p95': 5.388, 'p99': 6.602, 'max': 15.878}
+         1252523 function calls in 1.671 seconds
+
+   Ordered by: cumulative time
+   List reduced from 171 to 35 due to restriction <35>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.003    0.003    1.671    1.671 D:\Code/HeroSideUI/benchmarks\metrics.py:237(native_step)
+      401    0.745    0.002    1.630    0.004 {built-in method processEvents}
+    20442    0.240    0.000    0.539    0.000 D:\Code/HeroSideUI\hero_side_ui\components\table\_cell_text.py:21(paintEvent)
+    20442    0.144    0.000    0.144    0.000 {method 'drawStaticText' of 'PySide6.QtGui.QPainter' objects}
+      401    0.002    0.000    0.141    0.000 D:\Code/HeroSideUI\hero_side_ui\components\table\_virtual.py:72(_do_virtual_scroll)
+      401    0.004    0.000    0.139    0.000 D:\Code/HeroSideUI\hero_side_ui\components\table\_virtual.py:41(_render_virtual)
+      321    0.011    0.000    0.109    0.000 D:\Code/HeroSideUI\hero_side_ui\components\table\_engine.py:229(render_window)
+    55378    0.028    0.000    0.090    0.000 D:\Code/HeroSideUI\hero_side_ui\core\_app_events.py:23(eventFilter)
+    57792    0.026    0.000    0.060    0.000 {method 'type' of 'PySide6.QtCore.QEvent' objects}
+    98997    0.032    0.000    0.057    0.000 C:\Users\lcjerrylu\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\enum.py:688(__call__)
+      401    0.003    0.000    0.055    0.000 D:\Code/HeroSideUI\hero_side_ui\core\shadow_paint.py:471(paintEvent)
+      337    0.018    0.000    0.055    0.000 D:\Code/HeroSideUI\hero_side_ui\components\table\_engine.py:348(_fill_slot)
+      401    0.004    0.000    0.039    0.000 D:\Code/HeroSideUI\hero_side_ui\components\table\_hosts.py:37(paintEvent)
+      401    0.028    0.000    0.036    0.000 {method 'setValue' of 'PySide6.QtWidgets.QAbstractSlider' objects}
+      401    0.033    0.000    0.033    0.000 {method 'fillRect' of 'PySide6.QtGui.QPainter' objects}
+      401    0.002    0.000    0.028    0.000 D:\Code/HeroSideUI\hero_side_ui\core\shadow_paint.py:206(paint_shadow)
+    98997    0.024    0.000    0.024    0.000 C:\Users\lcjerrylu\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\enum.py:1095(__new__)
+      401    0.009    0.000    0.024    0.000 D:\Code/HeroSideUI\hero_side_ui\core\shadow_paint.py:161(_paint_nine)
+      321    0.007    0.000    0.022    0.000 D:\Code/HeroSideUI\hero_side_ui\components\table\_engine.py:317(_position_virtual_cells)
+      321    0.003    0.000    0.021    0.000 D:\Code/HeroSideUI\hero_side_ui\components\table\table.py:568(_apply_row_states)
+      401    0.005    0.000    0.021    0.000 D:\Code/HeroSideUI\hero_side_ui\core\shadow_paint.py:222(paint_inset)
+    20763    0.009    0.000    0.020    0.000 {method 'layoutDirection' of 'PySide6.QtWidgets.QWidget' objects}
+    20442    0.008    0.000    0.018    0.000 {method 'alignment' of 'PySide6.QtWidgets.QLabel' objects}
+     2022    0.004    0.000    0.017    0.000 D:\Code/HeroSideUI\hero_side_ui\components\table\_cell.py:343(set_row_state)
+    21894    0.012    0.000    0.016    0.000 D:\Code/HeroSideUI\hero_side_ui\components\table\_cell.py:452(paintEvent)
+     2022    0.016    0.000    0.016    0.000 {method 'horizontalAdvance' of 'PySide6.QtGui.QFontMetrics' objects}
+    66070    0.015    0.000    0.015    0.000 {built-in method builtins.getattr}
+     1920    0.002    0.000    0.013    0.000 D:\Code/HeroSideUI\hero_side_ui\components\table\_cell.py:420(_refresh_before)
+     6578    0.006    0.000    0.013    0.000 {built-in method builtins.max}
+    22464    0.012    0.000    0.012    0.000 {method 'text' of 'PySide6.QtWidgets.QLabel' objects}
+     2022    0.003    0.000    0.011    0.000 D:\Code/HeroSideUI\hero_side_ui\components\table\_cell.py:178(update_content)
+     2022    0.007    0.000    0.011    0.000 {method 'setGeometry' of 'PySide6.QtWidgets.QWidget' objects}
+      401    0.010    0.000    0.010    0.000 {method 'drawRoundedRect' of 'PySide6.QtGui.QPainter' objects}
+    20442    0.009    0.000    0.009    0.000 {method 'contentsRect' of 'PySide6.QtWidgets.QWidget' objects}
+    20442    0.009    0.000    0.009    0.000 {method 'deviceTransform' of 'PySide6.QtGui.QPainter' objects}
+
+
+mixed {'n': 400, 'p50': 4.805, 'p95': 6.935, 'p99': 7.63, 'max': 11.35}
+         623886 function calls in 2.054 seconds
+
+   Ordered by: cumulative time
+   List reduced from 215 to 35 due to restriction <35>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.005    0.005    2.054    2.054 D:\Code/HeroSideUI/benchmarks\metrics.py:237(native_step)
+      401    1.058    0.003    1.850    0.005 {built-in method processEvents}
+      401    0.133    0.000    0.193    0.000 {method 'setValue' of 'PySide6.QtWidgets.QAbstractSlider' objects}
+     1174    0.037    0.000    0.150    0.000 D:\Code/HeroSideUI\hero_side_ui\components\slider\_paint.py:89(paintEvent)
+     1013    0.041    0.000    0.126    0.000 D:\Code/HeroSideUI\hero_side_ui\components\checkbox\checkbox.py:484(paintEvent)
+     1265    0.025    0.000    0.107    0.000 D:\Code/HeroSideUI\hero_side_ui\components\image\_rounded_image.py:103(paintEvent)
+     1013    0.038    0.000    0.102    0.000 D:\Code/HeroSideUI\hero_side_ui\components\switch\switch.py:366(paintEvent)
+    38009    0.026    0.000    0.084    0.000 D:\Code/HeroSideUI\hero_side_ui\core\_app_events.py:23(eventFilter)
+     1013    0.003    0.000    0.078    0.000 D:\Code/HeroSideUI\hero_side_ui\components\button\_visual.py:181(event)
+     1013    0.003    0.000    0.072    0.000 {function ButtonVisualMixin.event at 0x00000270F9440860}
+    53586    0.030    0.000    0.071    0.000 {method 'type' of 'PySide6.QtCore.QEvent' objects}
+     1013    0.004    0.000    0.070    0.000 D:\Code/HeroSideUI\hero_side_ui\components\button\_visual.py:101(paintEvent)
+     1013    0.058    0.000    0.058    0.000 {function ButtonVisualMixin.paintEvent at 0x00000270F9440540}
+     3919    0.056    0.000    0.056    0.000 {method 'drawPixmap' of 'PySide6.QtGui.QPainter' objects}
+      401    0.001    0.000    0.054    0.000 D:\Code/HeroSideUI\hero_side_ui\components\scroll_shadow\scroll_shadow.py:522(_on_scroll)
+      401    0.004    0.000    0.053    0.000 D:\Code/HeroSideUI\hero_side_ui\components\scroll_shadow\scroll_shadow.py:503(_refresh_shadow)
+     8748    0.047    0.000    0.047    0.000 {method 'drawRoundedRect' of 'PySide6.QtGui.QPainter' objects}
+      401    0.010    0.000    0.045    0.000 D:\Code/HeroSideUI\hero_side_ui\components\scroll_shadow\scroll_shadow.py:355(_sync_shadows)
+     2026    0.045    0.000    0.045    0.000 {method 'drawText' of 'PySide6.QtGui.QPainter' objects}
+     1174    0.015    0.000    0.043    0.000 D:\Code/HeroSideUI\hero_side_ui\components\slider\_paint.py:308(_paint_thumb)
+    55682    0.023    0.000    0.043    0.000 C:\Users\lcjerrylu\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\enum.py:688(__call__)
+     2609    0.022    0.000    0.038    0.000 D:\Code/HeroSideUI\hero_side_ui\_shared\fields\wrapper.py:166(paintEvent)
+      802    0.007    0.000    0.032    0.000 D:\Code/HeroSideUI\hero_side_ui\components\scroll_shadow\scroll_shadow.py:90(paintEvent)
+     6655    0.014    0.000    0.026    0.000 D:\Code/HeroSideUI\hero_side_ui\components\input\input.py:332(eventFilter)
+     1092    0.002    0.000    0.024    0.000 D:\Code/HeroSideUI\hero_side_ui\_shared\selection\trigger_paint.py:75(draw)
+      802    0.022    0.000    0.022    0.000 {method 'fillRect' of 'PySide6.QtGui.QPainter' objects}
+      802    0.007    0.000    0.020    0.000 D:\Code/HeroSideUI\hero_side_ui\components\scroll_shadow\scroll_shadow.py:34(sync)
+    55682    0.019    0.000    0.019    0.000 C:\Users\lcjerrylu\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\enum.py:1095(__new__)
+     3265    0.006    0.000    0.018    0.000 D:\Code/HeroSideUI\hero_side_ui\components\number_input\number_input.py:386(eventFilter)
+     9732    0.013    0.000    0.018    0.000 {method 'setRenderHint' of 'PySide6.QtGui.QPainter' objects}
+       20    0.011    0.001    0.016    0.001 {method 'sourcePixmap' of 'PySide6.QtWidgets.QGraphicsEffect' objects}
+     1174    0.009    0.000    0.015    0.000 D:\Code/HeroSideUI\hero_side_ui\components\slider\_paint.py:398(_make_track_path)
+     1013    0.009    0.000    0.014    0.000 D:\Code/HeroSideUI\hero_side_ui\components\checkbox\checkbox.py:415(_palette)
+     1265    0.013    0.000    0.013    0.000 {method 'setClipPath' of 'PySide6.QtGui.QPainter' objects}
+     7438    0.007    0.000    0.010    0.000 {method 'setPen' of 'PySide6.QtGui.QPainter' objects}

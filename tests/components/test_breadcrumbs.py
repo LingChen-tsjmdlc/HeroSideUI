@@ -6,6 +6,31 @@ from hero_side_ui import BreadcrumbItem, Breadcrumbs, Spacer
 from hero_side_ui.components.spacer.spacer import get_margin
 
 
+def test_path_update_preserves_unchanged_crumb_and_custom_content(qtbot):
+    """路径末段变化时保留前段及其插槽控件。"""
+    from PySide6.QtWidgets import QLabel
+
+    custom = QLabel("图标")
+    breadcrumbs = Breadcrumbs(
+        items=[
+            BreadcrumbItem("根", key="root", start_content=custom, is_current=False),
+            BreadcrumbItem("旧", key="old"),
+        ]
+    )
+    qtbot.addWidget(breadcrumbs)
+    root = breadcrumbs._crumbs[0]
+    breadcrumbs.set_items(
+        [
+            BreadcrumbItem("根", key="root", start_content=custom, is_current=False),
+            BreadcrumbItem("新", key="new"),
+        ]
+    )
+    assert breadcrumbs._crumbs[0] is root and custom.parentWidget() is root
+    breadcrumbs.set_theme("dark")
+    assert custom.parentWidget() is breadcrumbs._crumbs[0]
+    assert breadcrumbs._crumbs[0]._theme == "dark"
+
+
 class TestBreadcrumbsInit:
     """构造与默认值"""
 

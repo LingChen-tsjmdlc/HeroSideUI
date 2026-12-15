@@ -10,6 +10,26 @@ from hero_side_ui.components.pagination._palette import (
 )
 from hero_side_ui.components.pagination._range import compute_pagination_range
 
+
+def test_page_range_reuses_overlapping_buttons_and_refreshes_dots_jump(qtbot):
+    """翻页保留原按钮，省略号使用当前跳转步长。"""
+    pagination = Pagination(total=100, initial_page=40, show_controls=True)
+    qtbot.addWidget(pagination)
+    original = {item.page(): item for item in pagination._items if item.page() is not None}
+    pagination.set_page(41)
+    for item in pagination._items:
+        if item.page() in original:
+            assert item is original[item.page()]
+    dots = next(
+        item
+        for item in pagination._items
+        if item.item_type() == PaginationItemType.DOTS and not item._is_before
+    )
+    pagination._dots_jump = 13
+    dots.click()
+    assert pagination._active_page == 54
+
+
 # ============================================================
 # range 计算 (纯函数,不依赖 qtbot)
 # ============================================================

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QTimer
+from PySide6.QtGui import QFontMetrics
 
+from ...core import make_text_qfont
 from ...themes import TABLE_SIZES
 
 _VIRTUAL_BUFFER = 4  # 可视区上下各多渲染的缓冲行数
@@ -15,7 +17,12 @@ class _VirtualMixin:
     def _virtual_row_height(self) -> int:
         """返回虚拟化使用的统一行高。"""
         cfg = TABLE_SIZES.get(self._size, TABLE_SIZES["md"])
-        h = cfg["compact_padding_y"] * 2 if self._is_compact else cfg["row_min_height"]
+        h = cfg["row_min_height"]
+        if self._is_compact:
+            h = (
+                QFontMetrics(make_text_qfont(cfg["font_size"])).height()
+                + cfg["compact_padding_y"] * 2
+            )
         return max(1, int(h))
 
     def _virtual_viewport_height(self) -> int:
@@ -44,9 +51,8 @@ class _VirtualMixin:
         if not force and window == getattr(self, "_virtual_window", None):
             return
         self._virtual_window = window
-        self._renderer.render_window(first, count, total)
-        self._apply_row_states(animated=False)
-        self._sync_header_sort_state()
+        changed = self._renderer.render_window(first, count, total, force=force)
+        self._apply_row_states(animated=False, only_rows=changed)
 
     def _on_virtual_scroll(self, _value: int):
         """把连续滚动节流到下一帧再重填窗口。

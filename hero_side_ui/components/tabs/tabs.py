@@ -308,12 +308,18 @@ class Tabs(QWidget):
         # - 带动画：用 setChecked，QButtonGroup 排他自动反选其他 tab，toggled 信号驱动文字色动画
         # - 不带动画：用 set_checked_silent，block toggled 信号 + 直接刷颜色，避免开屏闪
         if do_animate:
-            for i, t in enumerate(self._tabs):
+            for i in (prev, index):
+                if not 0 <= i < len(self._tabs):
+                    continue
+                t = self._tabs[i]
                 checked = i == index
                 if t.isChecked() != checked:
                     t.setChecked(checked)
         else:
-            for i, t in enumerate(self._tabs):
+            for i in (prev, index):
+                if not 0 <= i < len(self._tabs):
+                    continue
+                t = self._tabs[i]
                 checked = i == index
                 if t.isChecked() != checked:
                     t.set_checked_silent(checked)

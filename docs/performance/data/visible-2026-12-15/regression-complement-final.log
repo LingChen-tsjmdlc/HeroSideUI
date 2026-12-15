@@ -1,0 +1,21 @@
+....................................................s................... [ 11%]
+........................................................................ [ 22%]
+........................................................................ [ 34%]
+........................................................................ [ 45%]
+........................................................................ [ 57%]
+........................................................................ [ 68%]
+........................................................................ [ 80%]
+........................................................................ [ 91%]
+...................................................                      [100%]
+============================== warnings summary ===============================
+tests/components/test_scroll_shadow.py::TestScrollShadowInit::test_default_params
+  D:\\Code\\HeroSideUI\\hero_side_ui\\components\\scroll_shadow\\scroll_shadow.py:710: UserWarning: \n  \u26a0\ufe0f  HeroSideUI components were created before HeroSideUIProvider.setup().\n  Auto-initializing with defaults. For explicit control, recommended:\n      from hero_side_ui import HeroSideUIProvider\n      HeroSideUIProvider.setup(app)\n  at the start of your application.\n  \n  \u26a0\ufe0f  HeroSideUI \u7ec4\u4ef6\u5728 HeroSideUIProvider.setup() \u4e4b\u524d\u88ab\u521b\u5efa\u3002\n  \u5df2\u81ea\u52a8\u4ee5\u9ed8\u8ba4\u914d\u7f6e\u521d\u59cb\u5316\u3002\u63a8\u8350\u663e\u5f0f\u8c03\u7528\uff1a\n      from hero_side_ui import HeroSideUIProvider\n      HeroSideUIProvider.setup(app)\n    return ThemeProvider.instance().current_theme
+
+tests/components/test_accordion.py::TestAccordionExpandCollapse::test_press_dims_the_icons_without_changing_title_text
+tests/components/test_accordion.py::TestAccordionExpandCollapse::test_disable_press_feedback_keeps_toggle_animation
+tests/components/test_accordion.py::TestAccordionExpandCollapse::test_disable_press_feedback_keeps_toggle_animation
+  D:\Code\HeroSideUI\hero_side_ui\components\accordion\item.py:360: DeprecationWarning: Function: 'QMouseEvent.pos() const' is marked as deprecated, please check the documentation for more information.
+    if not self._is_disabled and self._trigger.geometry().contains(event.pos()):
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+626 passed, 1 skipped, 4 warnings in 632.08s (0:10:32)
