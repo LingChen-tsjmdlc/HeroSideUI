@@ -20,9 +20,8 @@ from PySide6.QtWidgets import (
 )
 
 from ...animation import stop_tween, tween_value
-from ...core import FontProvider
+from ...core import FontProvider, ThemeProvider
 from ...themes import HEROUI_COLORS, TABS_SIZES
-from ...themes.theme_values import get_foreground
 from ...utils import load_svg_icon
 from ._helpers import _resolve_selected_text, _resolve_unselected_text
 
@@ -92,15 +91,18 @@ class TabItem(QAbstractButton):
         self._custom_layout: QHBoxLayout | None = None
         self._custom_opacity_effect = None
 
-        # 由父 Tabs 注入
+        # 独立使用时跟随全局主题，父 Tabs 可以注入样式。
+        provider = ThemeProvider.peek()
+        self._has_tabs_style = False
+        self._tracks_standalone_theme = False
         self._variant = "solid"
         self._color = "default"
         self._size = "md"
-        self._theme = "light"
+        self._theme = provider.current_theme if provider is not None else "light"
         self._disable_animation = False
 
         self._unselected_color = QColor(HEROUI_COLORS["default"][500])
-        self._selected_color = QColor(get_foreground("light"))
+        self._selected_color = _resolve_selected_text(self._variant, self._color, self._theme)
         # 当前实际渲染色（动画驱动）—— 同时驱动 icon 着色
         self._current_text_color = QColor(self._unselected_color)
         # 透明度 0.0 ~ 1.0（hover-unselected -> 0.5）
@@ -283,6 +285,7 @@ class TabItem(QAbstractButton):
             disable_animation: 是否禁用动画。
             full_width: 是否让按钮水平拉伸。
         """
+        self._has_tabs_style = True
         self._variant = variant
         self._color = color
         self._size = size
@@ -297,6 +300,9 @@ class TabItem(QAbstractButton):
         target = self._selected_color if self.isChecked() else self._unselected_color
         stop_tween(self, "_color_anim_runner")
         self._current_text_color = QColor(target)
+        stop_tween(self, "_opacity_anim_runner")
+        self._current_opacity = 0.5 if self._is_hover and not self.isChecked() else 1.0
+        self._sync_custom_opacity()
 
         # 颜色变了 → icon 也要重新着色
         self._refresh_icons()
@@ -328,10 +334,15 @@ class TabItem(QAbstractButton):
         target = self._selected_color if checked else self._unselected_color
         stop_tween(self, "_color_anim_runner")
         self._current_text_color = QColor(target)
+        stop_tween(self, "_opacity_anim_runner")
+        self._current_opacity = 0.5 if self._is_hover and not checked else 1.0
+        self._sync_custom_opacity()
+        self._refresh_icons()
         self.update()
 
     def _on_toggled(self, checked: bool):
         """选中态变化时把文字色过渡到目标色。"""
+        self._animate_opacity(0.5 if self._is_hover and not checked else 1.0)
         target = self._selected_color if checked else self._unselected_color
         tween_value(
             self,
@@ -385,6 +396,37 @@ class TabItem(QAbstractButton):
             self._custom_opacity_effect = None
 
     # -------------------- Hover --------------------
+
+    def showEvent(self, event):
+        """独立显示时开始跟随全局主题。
+
+        Args:
+            event: Qt 显示事件。
+        """
+        super().showEvent(event)
+        if self._has_tabs_style or self._tracks_standalone_theme:
+            return
+        provider = ThemeProvider.instance()
+        provider.theme_changed.connect(self._apply_standalone_theme)
+        self._tracks_standalone_theme = True
+        self._apply_standalone_theme(provider.current_theme)
+
+    def _apply_standalone_theme(self, theme):
+        """同步独立标签的主题并结束旧文字色过渡。
+
+        Args:
+            theme: 当前全局主题。
+        """
+        if self._has_tabs_style or self._theme == theme:
+            return
+        self._theme = theme
+        self._unselected_color = _resolve_unselected_text(theme)
+        self._selected_color = _resolve_selected_text(self._variant, self._color, theme)
+        stop_tween(self, "_color_anim_runner")
+        target = self._selected_color if self.isChecked() else self._unselected_color
+        self._current_text_color = QColor(target)
+        self._refresh_icons()
+        self.update()
 
     def enterEvent(self, ev):
         """鼠标进入时记录 hover 态并降低未选中项透明度。"""

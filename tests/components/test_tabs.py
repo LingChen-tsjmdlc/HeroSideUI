@@ -11,9 +11,13 @@
 """
 
 import pytest
+from PySide6.QtCore import QEvent, QPointF, Qt
+from PySide6.QtGui import QColor, QEnterEvent, QImage
 from PySide6.QtWidgets import QLabel, QWidget
 
 from hero_side_ui import TabItem, Tabs
+from hero_side_ui.core import ThemeProvider
+from hero_side_ui.themes.theme_values import get_foreground
 
 # ============================================================
 # 构造与默认值
@@ -331,6 +335,72 @@ class TestDynamicSetters:
 
 
 class TestTabItem:
+    def test_standalone_click_keeps_dark_theme_text_visible(self, qtbot):
+        """独立标签点击后使用当前主题文字色并恢复选中透明度。"""
+        provider = ThemeProvider.instance()
+        previous_mode = provider.mode
+        item = None
+        try:
+            provider.set_mode("dark")
+            item = TabItem("素材预览")
+            qtbot.addWidget(item)
+            item.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+            item.resize(item.sizeHint())
+            item.show()
+            qtbot.waitExposed(item)
+            point = QPointF()
+            item.enterEvent(QEnterEvent(point, point, point))
+            qtbot.waitUntil(lambda: item._current_opacity == 0.5)
+            qtbot.mouseClick(item, Qt.MouseButton.LeftButton)
+            expected = QColor(get_foreground("dark"))
+            qtbot.waitUntil(lambda: item._color_anim_runner is None)
+            assert item.isChecked()
+            assert item._current_text_color == expected
+            qtbot.waitUntil(lambda: item._current_opacity == 1.0)
+            image = QImage(item.size(), QImage.Format.Format_ARGB32_Premultiplied)
+            image.fill(0)
+            item.render(image)
+            assert any(
+                image.pixelColor(x, y).alpha() > 200 and image.pixelColor(x, y).lightness() > 150
+                for y in range(image.height())
+                for x in range(image.width())
+            )
+            for theme in ("light", "dark"):
+                provider.set_mode(theme)
+                assert item._current_text_color == QColor(get_foreground(theme))
+        finally:
+            if item is not None:
+                item.close()
+            provider.set_mode(previous_mode)
+
+    def test_parent_tabs_theme_overrides_standalone_theme(self, qtbot):
+        """父 Tabs 明确主题持续控制标签，选中项透明度完整恢复。"""
+        provider = ThemeProvider.instance()
+        previous_mode = provider.mode
+        try:
+            provider.set_mode("dark")
+            tabs = Tabs(["First", "Second"], theme="light", disable_animation=True)
+            qtbot.addWidget(tabs)
+            tabs.show()
+            qtbot.waitExposed(tabs)
+            item = tabs.tab_at(1)
+            point = QPointF()
+            item.enterEvent(QEnterEvent(point, point, point))
+            assert item._current_opacity == 0.5
+            tabs.set_selected(1)
+            assert item._current_opacity == 1.0
+            provider.set_mode("light")
+            provider.set_mode("dark")
+            assert item._theme == "light"
+            assert item._current_text_color == QColor(get_foreground("light"))
+            tabs.set_selected(0)
+            assert item._current_opacity == 0.5
+            tabs.set_selected(1, animate=False)
+            assert item._current_opacity == 1.0
+            item.leaveEvent(QEvent(QEvent.Type.Leave))
+        finally:
+            provider.set_mode(previous_mode)
+
     def test_set_title(self, qtbot):
         t = Tabs()
         qtbot.addWidget(t)
