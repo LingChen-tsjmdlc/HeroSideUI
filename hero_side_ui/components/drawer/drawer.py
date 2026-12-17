@@ -350,14 +350,18 @@ class Drawer(QWidget):
         """跟随宿主客户区尺寸铺满整个 Drawer。"""
         if self._host is None:
             return
-        self.setGeometry(self._host.rect())
+        geometry = self._host.rect()
+        if self.geometry() != geometry:
+            self.setGeometry(geometry)
 
     def _reposition(self):
         """规格 / 宿主尺寸变化后把面板摆回贴边位（不动画）。"""
         if not self._is_open or self._host is None:
             return
         stop_tween(self, "_slide_anim")
-        self._panel.setGeometry(self._panel_rect())
+        geometry = self._panel_rect()
+        if self._panel.geometry() != geometry:
+            self._panel.setGeometry(geometry)
 
     # ============================================================
     # 开合
@@ -820,6 +824,8 @@ class Drawer(QWidget):
         Note:
             广播入口只改色，不重复注册、不改 _theme_mode。
         """
+        if self._theme == theme:
+            return
         self._theme = theme
         self._panel.apply_provider_theme(theme)
 

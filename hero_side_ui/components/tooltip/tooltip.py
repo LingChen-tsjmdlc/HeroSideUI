@@ -203,7 +203,7 @@ class Tooltip(
     # ============================================================
     def _set_empty_content(self):
         """设置空内容占位控件。"""
-        empty = QWidget()
+        empty = QWidget(self)
         empty.setLayout(QVBoxLayout())
         pad = TOOLTIP_SIZES.get(self._size, TOOLTIP_SIZES["md"])["padding"]
         empty.layout().setContentsMargins(pad, pad, pad, pad)
@@ -215,7 +215,7 @@ class Tooltip(
         pad = TOOLTIP_SIZES.get(self._size, TOOLTIP_SIZES["md"])["padding"]
         font_size = TOOLTIP_SIZES.get(self._size, TOOLTIP_SIZES["md"])["font_size"]
 
-        container = QWidget()
+        container = QWidget(self)
         layout = QVBoxLayout(container)
         layout.setContentsMargins(pad, pad, pad, pad)
         layout.setSpacing(0)
@@ -225,6 +225,8 @@ class Tooltip(
             size=font_size,
             color=self._text_color().name(),
             selectable=False,
+            theme=self._theme,
+            parent=container,
         )
         layout.addWidget(label)
 
@@ -250,14 +252,23 @@ class Tooltip(
             self._set_widget_content(content)
         # 如果正在显示，延迟到下一帧刷新（等 trigger 布局更新完）
         if self._is_open and self._trigger is not None:
-            QTimer.singleShot(0, self, self._refresh_geometry)
+            timer = getattr(self, "_geometry_timer", None)
+            if timer is None:
+                timer = QTimer(self)
+                timer.setSingleShot(True)
+                timer.timeout.connect(self._refresh_geometry)
+                self._geometry_timer = timer
+            if not timer.isActive():
+                timer.start(0)
 
     def _refresh_geometry(self):
         """刷新 tooltip 尺寸和位置（在下一帧调用，确保 trigger 布局已更新）。"""
         if not self._is_open or self._trigger is None:
             return
-        self.adjustSize()
-        self.resize(self.sizeHint())
+        self._outer.activate()
+        size = self.sizeHint()
+        if self.size() != size:
+            self.resize(size)
         pos = self._calc_position(self._trigger)
         self.move(pos)
 
@@ -609,6 +620,8 @@ class Tooltip(
 
     def _apply_provider_theme(self, theme: str):
         """ThemeProvider 广播专用。"""
+        if self._theme == theme:
+            return
         self._theme = theme
         # 同 set_theme:必须刷新 QLabel 文字色以匹配新主题。
         self._apply_content_text_color()

@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import (
     QGraphicsDropShadowEffect,
     QGraphicsOpacityEffect,
@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 
 from ..._shared.colors import build_chip_styles
 from ...core import ThemeProvider
+from ...core.style_apply import apply_palette, apply_stylesheet
 from ...themes import CHIP_DOT_SIZE, CHIP_SIZES, RADIUS
 from ..button import Button
 from ..text import Text
@@ -66,7 +67,10 @@ class Chip(QWidget):
         """
         super().__init__(parent)
         self.setObjectName("HeroChip")
-        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self._surface = QWidget(self)
+        self._surface.setObjectName("HeroChipSurface")
+        self._surface.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self._surface.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
 
         self._text = text
         self._color = color
@@ -183,13 +187,14 @@ class Chip(QWidget):
 
     # ---- styles ----
 
-    def _apply_styles(self):
+    def _apply_styles(self, *, theme_only: bool = False):
         """按当前尺寸、圆角与配色刷新 QSS 和布局约束。
 
-        单字符方块走 setFixedSize 并清零边距；普通模式必须解除上一轮设下的
-        固定尺寸与最大宽度，否则从方块切回长文本时尺寸会锁死。
+        Args:
+            theme_only: 只更新配色，保留已配置的布局与启用状态。
 
         Note:
+            单字符方块走 setFixedSize 并清零边距，普通模式解除方块尺寸约束。
             Qt 的 border-radius 超过短边一半会渲染异常，所以非 full 档也要
             用 min(token_px, box_h // 2) 截断。
         """
@@ -198,30 +203,30 @@ class Chip(QWidget):
         h = size_cfg["height"]
         pad_x = size_cfg["padding_x"]
 
-        # 布局边距 + 尺寸；box_h 记实际盒子的「短边」，供圆角参照
-        if self._is_one_char:
-            side = size_cfg["one_char_size"]
-            box_h = side
-            self.setFixedSize(side, side)
-            self._layout.setContentsMargins(0, 0, 0, 0)
-            self._label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            # 单字符方块：label 撑满方块并居中，layout cell 也整体居中
-            self._label.setFixedSize(side, side)
-            self._layout.setAlignment(self._label, Qt.AlignmentFlag.AlignCenter)
-        else:
-            box_h = h
-            self.setFixedHeight(h)
-            self.setMinimumWidth(0)
-            self.setMaximumWidth(16777215)
-            # avatar/dot 贴左，左侧留小边距；右侧关闭按钮时收紧
-            left = pad_x // 2 if (self._avatar or self._variant == "dot") else pad_x
-            right = pad_x // 2 if (self._is_closable or self._on_close) else pad_x
-            self._layout.setContentsMargins(left, 0, right, 0)
-            self._label.setAlignment(Qt.AlignmentFlag.AlignVCenter)
-            # 还原普通模式：解除方块固定尺寸
-            self._label.setMinimumSize(0, 0)
-            self._label.setMaximumSize(16777215, 16777215)
-            self._layout.setAlignment(self._label, Qt.AlignmentFlag.AlignVCenter)
+        box_h = size_cfg["one_char_size"] if self._is_one_char else h
+        if not theme_only:
+            # 布局边距 + 尺寸；box_h 记实际盒子的「短边」，供圆角参照
+            if self._is_one_char:
+                side = size_cfg["one_char_size"]
+                self.setFixedSize(side, side)
+                self._layout.setContentsMargins(0, 0, 0, 0)
+                self._label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                # 单字符方块：label 撑满方块并居中，layout cell 也整体居中
+                self._label.setFixedSize(side, side)
+                self._layout.setAlignment(self._label, Qt.AlignmentFlag.AlignCenter)
+            else:
+                self.setFixedHeight(h)
+                self.setMinimumWidth(0)
+                self.setMaximumWidth(16777215)
+                # avatar/dot 贴左，左侧留小边距；右侧关闭按钮时收紧
+                left = pad_x // 2 if (self._avatar or self._variant == "dot") else pad_x
+                right = pad_x // 2 if (self._is_closable or self._on_close) else pad_x
+                self._layout.setContentsMargins(left, 0, right, 0)
+                self._label.setAlignment(Qt.AlignmentFlag.AlignVCenter)
+                # 还原普通模式：解除方块固定尺寸
+                self._label.setMinimumSize(0, 0)
+                self._label.setMaximumSize(16777215, 16777215)
+                self._layout.setAlignment(self._label, Qt.AlignmentFlag.AlignVCenter)
 
         # 圆角：full 取短边一半；其余取 token，但绝不超过短边一半
         # （Qt border-radius 超过短边一半会渲染异常，不像 CSS 那样裁圆）
@@ -231,24 +236,43 @@ class Chip(QWidget):
             token_px = int(RADIUS.get(self._radius, RADIUS["md"]).rstrip("px"))
             r_px = f"{min(token_px, box_h // 2)}px"
 
-        self.setStyleSheet(
-            f"QWidget#HeroChip {{ "
+        apply_stylesheet(
+            self._surface,
+            f"QWidget#HeroChipSurface {{ "
             f"background-color: {s['bg']}; "
             f"border: {s['border']}; "
             f"border-radius: {r_px}; "
-            f"}}"
+            f"}}",
         )
-        self._dot.setStyleSheet(
+        palette = self.palette()
+        background = QColor(s["bg"]) if s["bg"].startswith("#") else QColor(0, 0, 0, 0)
+        palette.setColor(QPalette.ColorRole.Window, background)
+        apply_palette(self, palette)
+        apply_stylesheet(
+            self._dot,
             f"QWidget#HeroChipDot {{ "
             f"background-color: {s['dot_color']}; "
             f"border-radius: {CHIP_DOT_SIZE // 2}px; "
-            f"}}"
+            f"}}",
         )
         self._label.set_color(s["fg"])
-        self._close_btn.set_icon_color(s["close_color"])
+        if not theme_only:
+            self._close_btn.set_icon_color(s["close_color"])
 
-        self._apply_effect(s)
-        self.setEnabled(not self._is_disabled)
+        if not theme_only or s["has_shadow"]:
+            self._apply_effect(s)
+        if not theme_only:
+            self.setEnabled(not self._is_disabled)
+
+    def resizeEvent(self, event):
+        """同步背景面尺寸。
+
+        Args:
+            event: Qt 尺寸变化事件。
+        """
+        super().resizeEvent(event)
+        self._surface.setGeometry(self.rect())
+        self._surface.lower()
 
     def _apply_effect(self, s: dict):
         """应用单个图形效果：disabled 半透明优先于 shadow 投影。
@@ -262,15 +286,19 @@ class Chip(QWidget):
         """
         # 单效果约束：disabled 优先用半透明，否则 shadow variant 用投影
         if self._is_disabled:
-            eff = QGraphicsOpacityEffect(self)
+            eff = self.graphicsEffect()
+            if not isinstance(eff, QGraphicsOpacityEffect):
+                eff = QGraphicsOpacityEffect(self)
+                self.setGraphicsEffect(eff)
             eff.setOpacity(0.5)
-            self.setGraphicsEffect(eff)
         elif s["has_shadow"] and s["shadow_color"]:
-            shadow = QGraphicsDropShadowEffect(self)
+            shadow = self.graphicsEffect()
+            if not isinstance(shadow, QGraphicsDropShadowEffect):
+                shadow = QGraphicsDropShadowEffect(self)
+                self.setGraphicsEffect(shadow)
             shadow.setBlurRadius(18)
             shadow.setColor(self._shadow_qcolor(s["shadow_color"]))
             shadow.setOffset(0, 4)
-            self.setGraphicsEffect(shadow)
         else:
             self.setGraphicsEffect(None)
 
@@ -421,7 +449,12 @@ class Chip(QWidget):
         Note:
             不重新 register/unregister，也不改 _theme_mode。
         """
+        if self._theme == theme:
+            return
         self._theme = theme
-        self._label.set_theme(theme)
-        self._close_btn.set_theme(theme)
-        self._apply_styles()
+        self._label._theme = theme
+        self._close_btn._icon_color_override = build_chip_styles(self._variant, self._color, theme)[
+            "close_color"
+        ]
+        self._close_btn._apply_provider_theme(theme)
+        self._apply_styles(theme_only=True)

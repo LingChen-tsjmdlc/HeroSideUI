@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 
 from ...core import ThemeProvider
 from ...core.shadow_paint import ShadowController
+from ...core.style_apply import apply_stylesheet
 from ...themes import (
     HEROUI_COLORS,
     KBD_SIZE_TABLE,
@@ -317,9 +318,10 @@ class Kbd(QFrame):
         )
 
         # 壳：仅背景 + 圆角；文字 / icon 各自承担颜色
-        self.setStyleSheet(
+        apply_stylesheet(
+            self,
             f"#heroKbd {{ background-color: {bg}; "
-            f"border: none; border-radius: {self._radius_px()}; }}"
+            f"border: none; border-radius: {self._radius_px()}; }}",
         )
         # 推送色：Text 走 set_color；icon 走 set_color 重渲染
         for w in self._slots:
@@ -559,6 +561,8 @@ class Kbd(QFrame):
         Args:
             theme: 广播下发的实际主题（light/dark）。
         """
+        if self._theme == theme:
+            return
         self._theme = theme
         # 子 Text 用固定主题，必须 Kbd 推送
         for w in self._slots:

@@ -31,6 +31,17 @@ def reset_provider():
     ThemeProvider._reset_for_test()
 
 
+@pytest.mark.parametrize("fill_background", [False, True])
+def test_set_widget_preserves_explicit_background_filling(qtbot, fill_background):
+    """替换内容保持调用方配置，透明内容透出宿主底色。"""
+    scroll = ScrollShadow()
+    qtbot.addWidget(scroll)
+    content = QWidget()
+    content.setAutoFillBackground(fill_background)
+    scroll.setWidget(content)
+    assert content.autoFillBackground() == fill_background
+
+
 def _make_long_content(rows: int = 50) -> QWidget:
     """造一个比 viewport 高的内容 widget，用来触发可滚动状态"""
     w = QWidget()

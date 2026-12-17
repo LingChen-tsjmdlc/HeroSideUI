@@ -251,10 +251,11 @@ class ButtonGroup(QWidget):
             for button in buttons:
                 button.set_group_context(self, self._options)
             visible = [button for button in buttons if not button.isHidden()]
+            positions = {button: index for index, button in enumerate(visible)}
             for button in buttons:
                 position = "only"
-                if button in visible and len(visible) > 1:
-                    index = visible.index(button)
+                if button in positions and len(visible) > 1:
+                    index = positions[button]
                     position = (
                         "first" if index == 0 else "last" if index == len(visible) - 1 else "middle"
                     )

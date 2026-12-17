@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QGraphicsOpacityEffect, QSizePolicy
 from ..._shared.fields import InputStylingMixin, release_width_floor
 from ..._shared.fields.fg_override import input_fg_overrides
 from ...core import make_text_qfont
+from ...core.style_apply import apply_font
 from ...themes import DATE_INPUT_SIZES, HEROUI_COLORS, RADIUS
 from ...themes.width import SUGGESTED_WIDTH
 from ..text import Text
@@ -97,12 +98,16 @@ class _DateInputStylingMixin(InputStylingMixin):
         # ---- 禁用态 ----
         if self._is_disabled:
             self._wrapper.setEnabled(False)
-            op = QGraphicsOpacityEffect(self)
-            op.setOpacity(0.5)
-            self.setGraphicsEffect(op)
+            op = self.graphicsEffect()
+            if not isinstance(op, QGraphicsOpacityEffect):
+                op = QGraphicsOpacityEffect(self)
+                self.setGraphicsEffect(op)
+            if op.opacity() != 0.5:
+                op.setOpacity(0.5)
         else:
             self._wrapper.setEnabled(True)
-            self.setGraphicsEffect(None)
+            if self.graphicsEffect() is not None:
+                self.setGraphicsEffect(None)
 
         # ---- label 配色 ----
         fg_ov = self._fg_overrides(is_dark)
@@ -270,7 +275,7 @@ class _DateInputStylingMixin(InputStylingMixin):
 
         for seg in self._segment_widgets:
             if seg.font() != font:
-                seg.setFont(font)
+                apply_font(seg, font)
             focused = seg.hasFocus()
             if seg.seg_type == "timeZone":
                 # 时区是只读元信息，恒定用弱化色，不参与聚焦态
@@ -291,7 +296,7 @@ class _DateInputStylingMixin(InputStylingMixin):
 
         for lit in self._literal_widgets:
             if lit.font() != font:
-                lit.setFont(font)
+                apply_font(lit, font)
             # 分隔符在 HeroUI 里也走 segment slot，但没有 data-editable，
             # 因此恒定取 text-foreground-500（弱化色），不随填写状态变亮。
             lit.apply_visual(text_color=placeholder_color)

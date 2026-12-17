@@ -101,6 +101,23 @@ def test_stepper_visible_by_default_and_hidden_when_hide(qtbot):
     assert ni2._stepper.isHidden()
 
 
+def test_stepper_opacity_effect_only_runs_for_translucent_states(qtbot):
+    """透明度为一时直接绘制，悬停和按压继续使用效果。"""
+    ni = _make(qtbot)
+    effect = ni._stepper._up_btn._opacity_effect
+    assert not effect.isEnabled()
+    for opacity in (0.7, 0.5, 0.7):
+        effect.setOpacity(opacity)
+        assert effect.isEnabled()
+        assert effect.opacity() == opacity
+    effect.setOpacity(1.0)
+    assert not effect.isEnabled()
+    effect.setOpacity(0.7)
+    ni.set_is_disabled(True)
+    assert effect.opacity() == 1.0
+    assert not effect.isEnabled()
+
+
 def test_construct_all_variants(qtbot):
     for variant in ("flat", "faded", "bordered", "underlined"):
         assert _make(qtbot, label="x", variant=variant) is not None

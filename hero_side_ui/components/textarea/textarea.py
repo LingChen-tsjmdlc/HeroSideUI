@@ -146,8 +146,7 @@ class Textarea(
         self._cached_row_height = 0
 
         self._setup_ui()
-        self._bind_events()
-        self._apply_styles()
+        self._apply_styles(update_height=False)
 
         # 初始值（先设值，再算高度）
         if value:
@@ -156,6 +155,7 @@ class Textarea(
         self._update_label_animation(animate=False)
         # 初始计算一次高度
         self._update_textarea_height()
+        self._bind_events()
 
         if self._theme_mode == "auto":
             ThemeProvider.instance().register(self)
@@ -206,23 +206,40 @@ class Textarea(
         self._root.setSpacing(4)
 
         # --- outside-top label ---
-        self._outside_label = Text(self._label_text, weight="medium", selectable=False)
+        from ...themes import TEXTAREA_SIZES
+
+        cfg = TEXTAREA_SIZES.get(self._size, TEXTAREA_SIZES["md"])
+        self._outside_label = Text(
+            self._label_text,
+            size=cfg["outside_label_font_size"],
+            weight="medium",
+            selectable=False,
+            rich_text=True,
+            theme=self._theme_mode,
+            parent=self,
+        )
         self._outside_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self._outside_label.setContentsMargins(0, 0, 0, 0)
         self._outside_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-        self._outside_label.setTextFormat(Qt.TextFormat.RichText)
         self._root.addWidget(self._outside_label, 0, Qt.AlignmentFlag.AlignLeft)
 
         # --- outside-left 行 ---
-        self._outside_left_row = QWidget()
+        self._outside_left_row = QWidget(self)
         _row = QHBoxLayout(self._outside_left_row)
         _row.setContentsMargins(0, 0, 0, 0)
         _row.setSpacing(8)
 
-        self._outside_left_label = Text(self._label_text, weight="medium", selectable=False)
+        self._outside_left_label = Text(
+            self._label_text,
+            size=cfg["outside_label_font_size"],
+            weight="medium",
+            selectable=False,
+            rich_text=True,
+            theme=self._theme_mode,
+            parent=self._outside_left_row,
+        )
         self._outside_left_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self._outside_left_label.setContentsMargins(0, 0, 0, 0)
-        self._outside_left_label.setTextFormat(Qt.TextFormat.RichText)
         # outside-left 时，label 与 textarea 顶部对齐（多行场景）
         _row.addWidget(
             self._outside_left_label,
@@ -231,7 +248,7 @@ class Textarea(
         )
 
         # --- inputWrapper ---
-        self._wrapper = InputWrapper()
+        self._wrapper = InputWrapper(self._outside_left_row)
         self._wrapper.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
         wrap_layout = QHBoxLayout(self._wrapper)
@@ -239,21 +256,29 @@ class Textarea(
         wrap_layout.setSpacing(8)
 
         # innerWrapper
-        self._inner = QWidget()
+        self._inner = QWidget(self._wrapper)
         self._inner_layout = QVBoxLayout(self._inner)
         self._inner_layout.setContentsMargins(0, 0, 0, 0)
         self._inner_layout.setSpacing(0)
 
         # 浮动 label —— parent 是 self（Input 根），手动定位
         # 颜色由动画插值后用 RichText <span> 覆写，同 input/_layout 策略。
-        self._inside_label = Text(self._label_text, parent=self, selectable=False)
+        self._inside_label = Text(
+            self._label_text,
+            size=cfg["label_float_font_size"],
+            weight="medium",
+            parent=self,
+            selectable=False,
+            rich_text=True,
+            theme=self._theme_mode,
+        )
         self._inside_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self._inside_label.setContentsMargins(0, 0, 0, 0)
         self._inside_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
         self._inside_label.raise_()
 
         # 真正的多行输入控件
-        self.text_edit = _TextEdit()
+        self.text_edit = _TextEdit(self._inner)
         self.text_edit.setPlaceholderText(self._placeholder)
         if self._is_readonly:
             self.text_edit.setReadOnly(True)
@@ -266,7 +291,7 @@ class Textarea(
         # 让出右侧空间，避免文字 wrap 时撞到按钮
         # 宽度由 _apply_styles → _refresh_abs_spacer_width() 动态计算
         # ============================================================
-        self._abs_spacer = QWidget()
+        self._abs_spacer = QWidget(self._wrapper)
         self._abs_spacer.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self._abs_spacer.setFixedWidth(0)  # 默认 0，无内容时不占位
         wrap_layout.addWidget(self._abs_spacer, 0)
@@ -276,7 +301,7 @@ class Textarea(
         # ============================================================
         # top_right_slot：wrapper 右上角（layout 内 AlignTop）
         # 典型用途：清除/关闭按钮、字数计数器、字符数徽章
-        self._top_right_slot = QWidget()
+        self._top_right_slot = QWidget(self._wrapper)
         self._top_right_slot_layout = QHBoxLayout(self._top_right_slot)
         self._top_right_slot_layout.setContentsMargins(0, 0, 0, 0)
         self._top_right_slot_layout.setSpacing(4)
@@ -284,7 +309,7 @@ class Textarea(
         wrap_layout.addWidget(self._top_right_slot, 0, Qt.AlignmentFlag.AlignTop)
 
         # clear 按钮：始终在 top_right_slot **之后**（外侧），便于和 top_right_content 共存
-        self._clear_btn = ClearButton()
+        self._clear_btn = ClearButton(self._wrapper)
         self._clear_btn.hide()
         wrap_layout.addWidget(self._clear_btn, 0, Qt.AlignmentFlag.AlignTop)
 
@@ -332,7 +357,9 @@ class Textarea(
         self._root.addWidget(self._outside_left_row)
 
         # --- helper ---
-        self._helper_label = Text("", weight="normal", selectable=False)
+        self._helper_label = Text(
+            "", weight="normal", selectable=False, theme=self._theme_mode, parent=self
+        )
         self._helper_label.setWordWrap(True)
         self._helper_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self._helper_label.hide()
@@ -347,8 +374,6 @@ class Textarea(
         # label 颜色（动画插值起止）
         self._label_color_resting = QColor(HEROUI_COLORS["default"][400])
         self._label_color_floated = QColor(HEROUI_COLORS["default"][500])
-
-        self._relayout_for_label_placement()
 
     # ============================================================
     # 事件绑定
@@ -575,6 +600,8 @@ class Textarea(
 
     def _apply_provider_theme(self, theme: str):
         """响应 ThemeProvider 的主题广播并刷新样式。"""
+        if self._theme == theme:
+            return
         self._theme = theme
         self._apply_styles()
 

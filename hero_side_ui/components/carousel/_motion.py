@@ -120,8 +120,11 @@ class _CarouselMotion:
             y = (height - size.height()) // 2 + (0 if self._horizontal else offset)
             host = self._page_hosts[page]
             host.apply(self._page_visuals.get(page, _CLEAR), radius)
-            host.setGeometry(QRect(x, y, size.width(), size.height()))
-            page.setGeometry(host.rect())
+            geometry = QRect(x, y, size.width(), size.height())
+            if host.geometry() != geometry:
+                host.setGeometry(geometry)
+            if page.geometry() != host.rect():
+                page.setGeometry(host.rect())
             # 页面自己的 resizeEvent 和 showEvent 也可能请求切页。
             if not isValid(self) or positions is not self._positions:
                 return

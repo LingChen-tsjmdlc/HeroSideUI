@@ -138,17 +138,16 @@ class Input(SuggestedWidthMixin, InputStylingMixin, InputLayoutMixin, QWidget):
         self._wrapper_border_colors = None
 
         self._setup_ui()
-        self._bind_events()
         self._apply_styles()
 
         # 初始值
         if value:
             self.line_edit.setText(value)
-        else:
-            self._update_filled_state()
+        self._update_filled_state()
         # 初始化 label 浮起状态（瞬切，不走动画）——避免有 placeholder 时
         # 组件显示瞬间 label 还在中心和 placeholder 文字挤在一起
         self._update_label_animation(animate=False)
+        self._bind_events()
 
         # 自动主题与全局字体变更时同步更新。
         if self._theme_mode == "auto":
@@ -229,9 +228,6 @@ class Input(SuggestedWidthMixin, InputStylingMixin, InputLayoutMixin, QWidget):
         # --- 静态 label 颜色（动画时插值需要记住起止色）---
         self._label_color_resting = QColor(HEROUI_COLORS["default"][400])
         self._label_color_floated = QColor(HEROUI_COLORS["default"][500])
-
-        # 适配不同 label placement 的显示/隐藏
-        self._relayout_for_label_placement()
 
     def _ensure_optional_widgets(self) -> None:
         """在标签位置、帮助文字、清除按钮或下划线首次启用时创建控件。"""
@@ -662,8 +658,10 @@ class Input(SuggestedWidthMixin, InputStylingMixin, InputLayoutMixin, QWidget):
         Note:
             只更新实际主题，不改 _theme_mode 注册状态。
         """
+        if self._theme == theme:
+            return
         self._theme = theme
-        self._apply_styles()
+        self._apply_styles(theme_only=True)
 
     @staticmethod
     def _resolve_theme(mode: str) -> str:

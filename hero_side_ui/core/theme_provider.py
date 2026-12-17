@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QApplication
 
 from ..themes.theme_values import get_background, get_foreground
 from ._registry import WidgetRegistry
+from ._theme_update import DeferredThemeUpdates
 
 VALID_MODES = ("auto", "light", "dark")
 VALID_THEMES = ("light", "dark")
@@ -46,6 +47,8 @@ class ThemeProvider(QObject):
 
         # 弱引用登记簿：组件销毁后自动剔除，C++ 已删对象广播时自动注销
         self._widgets = WidgetRegistry("ThemeProvider")
+        self._broadcast_theme: str | None = None
+        self._deferred = DeferredThemeUpdates(self)
 
         # 是否在主题变化时自动同步 QApplication 全局 palette
         # 默认开启 → 用户写普通 QWidget/QMainWindow 也能开箱即用
@@ -173,6 +176,7 @@ class ThemeProvider(QObject):
     def unregister(self, widget) -> None:
         """从主题管理器中移除组件"""
         self._widgets.discard(widget)
+        self._deferred.discard(widget)
 
     def is_registered(self, widget) -> bool:
         """检查组件是否已注册"""
@@ -254,9 +258,32 @@ class ThemeProvider(QObject):
             self._sync_app_palette()
 
         # 广播给所有已注册组件
-        self._widgets.broadcast(lambda w: self._push_theme_to_widget(w, new_theme))
+        previous = self._broadcast_theme
+        self._broadcast_theme = new_theme
+        self._deferred.begin()
+        try:
+            self._widgets.broadcast(lambda w: self._schedule_theme(w, new_theme))
+        finally:
+            self._broadcast_theme = previous
+            self._deferred.end()
 
-        self.theme_changed.emit(new_theme)
+        if self._current_theme == new_theme:
+            self.theme_changed.emit(new_theme)
+
+    def _schedule_theme(self, widget, theme: str) -> None:
+        """可见组件同步写入，滚动视口外的组件分批更新。
+
+        Args:
+            widget: 已注册的目标组件。
+            theme: 当前有效主题。
+        """
+        if theme != self._current_theme:
+            return
+        if not self._theme_pending(widget):
+            self._deferred.discard(widget)
+        elif not self._deferred.defer(widget):
+            self._deferred.discard(widget)
+            self._push_theme_to_widget(widget, theme)
 
     def _sync_app_palette(self) -> None:
         """把当前主题同步到 QApplication 全局 palette（仅 Window/WindowText）。
@@ -326,9 +353,15 @@ class ThemeProvider(QObject):
         if self._auto_app_palette:
             self._sync_app_palette()
 
-    @staticmethod
-    def _push_theme_to_widget(widget, theme: str) -> None:
-        """向组件推送主题——优先用内部方法，避免触发注册逻辑"""
+    def _push_theme_to_widget(self, widget, theme: str) -> None:
+        """推送主题，父容器已同步的子件跳过本轮重复通知。
+
+        Args:
+            widget: 已注册的目标组件。
+            theme: 当前有效主题。
+        """
+        if self._broadcast_theme == theme and getattr(widget, "_theme", None) == theme:
+            return
         if hasattr(widget, "_apply_provider_theme"):
             widget._apply_provider_theme(theme)
         else:
@@ -342,6 +375,7 @@ class ThemeProvider(QObject):
     def _reset_for_test(cls) -> None:
         """重置单例。仅供测试使用。"""
         if cls._instance is not None:
+            cls._instance._deferred.clear()
             cls._instance._widgets.clear()
             cls._instance.deleteLater()
         cls._instance = None

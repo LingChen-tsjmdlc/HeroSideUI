@@ -5,6 +5,7 @@ from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QTextEdit, QWidget
 
 from ...core import ContextMenuProvider
+from ...core.style_apply import apply_palette
 
 
 # ============================================================
@@ -30,14 +31,14 @@ class _TextEdit(QTextEdit):
         # 主体调色板
         pal = self.palette()
         pal.setColor(QPalette.ColorRole.Base, QColor(0, 0, 0, 0))
-        self.setPalette(pal)
+        apply_palette(self, pal)
 
         # viewport 也要透明，否则会画白底
         vp = self.viewport()
         vp.setAutoFillBackground(False)
         vp_pal = vp.palette()
         vp_pal.setColor(QPalette.ColorRole.Base, QColor(0, 0, 0, 0))
-        vp.setPalette(vp_pal)
+        apply_palette(vp, vp_pal)
 
         # 滚动策略
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)

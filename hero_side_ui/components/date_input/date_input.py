@@ -816,6 +816,8 @@ class DateInput(SuggestedWidthMixin, _DateInputStylingMixin, InputLayoutMixin, Q
         Note:
             广播入口不重新 register/unregister，也不改 _theme_mode。
         """
+        if self._theme == theme:
+            return
         self._theme = theme
         self._apply_styles()
 

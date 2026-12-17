@@ -427,6 +427,8 @@ class RadioBase(QAbstractButton):
         Note:
             由 Provider 回调触发，不走 set_theme 以免重复注册。
         """
+        if self._theme == theme:
+            return
         self._theme = theme
         self.update()
 

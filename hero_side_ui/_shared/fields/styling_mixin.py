@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ...core.style_apply import apply_font, apply_stylesheet
 from ...themes import HEROUI_COLORS, RADIUS
 from ...themes.width import SUGGESTED_WIDTH
 from ...utils import hex_to_rgba, load_svg_icon
@@ -25,75 +26,81 @@ class InputStylingMixin:
         from ...core import make_text_qfont
 
         size_config = self._size_config()
-        self.line_edit.setFont(make_text_qfont(size_config["input_font_size"], "normal"))
-        self.updateGeometry()
+        if apply_font(self.line_edit, make_text_qfont(size_config["input_font_size"], "normal")):
+            self.updateGeometry()
 
     # ============================================================
     # 样式应用
     # ============================================================
-    def _apply_styles(self):
-        """计算并应用全部样式：外框、line_edit、label、图标、clear、helper。
+    def _apply_styles(self, *, theme_only: bool = False):
+        """同步输入框、标签与辅助内容的样式。
+
+        Args:
+            theme_only: 只同步配色与图标，保留已配置的几何与字体。
 
         Note:
             宽度：全库统一的建议宽度只当 sizeHint，外框不守任何下限，
             用户 setFixedWidth 等直接生效。首次应用不走颜色补间，避免从全透明淡入。
         """
-        self._ensure_optional_widgets()
+        if not theme_only:
+            self._ensure_optional_widgets()
         is_dark = self._theme == "dark"
         size_config = self._size_config()
         colors = HEROUI_COLORS.get(self._color, HEROUI_COLORS["default"])
         dc = HEROUI_COLORS["default"]
 
-        # ---- 根控件 ----
-        if self._full_width:
-            self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        if not theme_only:
+            # ---- 根控件 ----
+            if self._full_width:
+                self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
-        # 禁用整体半透明
-        if self._is_disabled:
-            self.setGraphicsEffect(None)  # 清除
-            self.setStyleSheet(f"QWidget#{self.objectName()} {{ color: palette(disabled); }}")
-        else:
-            self.setStyleSheet("")
+            # 禁用整体半透明
+            if self._is_disabled:
+                apply_stylesheet(
+                    self, f"QWidget#{self.objectName()} {{ color: palette(disabled); }}"
+                )
+            else:
+                apply_stylesheet(self, "")
 
-        # ---- inputWrapper 高度 ----
-        is_inside = self._label_placement == "inside" and self._has_label()
-        is_outside_float = self._label_placement == "outside" and self._has_label()
-        height = size_config["inside_height"] if is_inside else size_config["height"]
-        self._wrapper.setFixedHeight(height)
+            # ---- inputWrapper 高度 ----
+            is_inside = self._label_placement == "inside" and self._has_label()
+            is_outside_float = self._label_placement == "outside" and self._has_label()
+            height = size_config["inside_height"] if is_inside else size_config["height"]
+            self._wrapper.setFixedHeight(height)
 
-        # ---- 宽度：建议宽度只当 sizeHint，外框不守下限 ----
-        self.set_suggested_width(SUGGESTED_WIDTH)
-        release_width_floor(self._wrapper)
+            # ---- 宽度：建议宽度只当 sizeHint，外框不守下限 ----
+            self.set_suggested_width(SUGGESTED_WIDTH)
+            release_width_floor(self._wrapper)
 
-        # ---- Input 根容器: outside 模式下给顶部预留空间作为浮出 label 的落脚处 ----
-        if is_outside_float:
-            top_reserve = size_config["label_float_font_size"] + 6
-            self._root.setContentsMargins(0, top_reserve, 0, 0)
-        else:
-            self._root.setContentsMargins(0, 0, 0, 0)
+            # ---- Input 根容器: outside 模式下给顶部预留空间作为浮出 label 的落脚处 ----
+            if is_outside_float:
+                top_reserve = size_config["label_float_font_size"] + 6
+                self._root.setContentsMargins(0, top_reserve, 0, 0)
+            else:
+                self._root.setContentsMargins(0, 0, 0, 0)
 
-        # ---- inputWrapper padding ----
-        pad_x = size_config["padding_x"]
-        pad_y = size_config["padding_y"] if not is_inside else size_config["inside_padding_y"]
-        if self._radius == "full":
-            pad_x += 4
-        # underlined 特殊 padding
-        if self._variant == "underlined":
-            self._wrapper.layout().setContentsMargins(4, 0, 4, 0)
-        else:
-            self._wrapper.layout().setContentsMargins(pad_x, pad_y, pad_x, pad_y)
+            # ---- inputWrapper padding ----
+            pad_x = size_config["padding_x"]
+            pad_y = size_config["padding_y"] if not is_inside else size_config["inside_padding_y"]
+            if self._radius == "full":
+                pad_x += 4
+            # underlined 特殊 padding
+            if self._variant == "underlined":
+                self._wrapper.layout().setContentsMargins(4, 0, 4, 0)
+            else:
+                self._wrapper.layout().setContentsMargins(pad_x, pad_y, pad_x, pad_y)
 
-        # ---- innerWrapper: inside 模式下给输入文字上方留出浮起 label 的空间 ----
-        # 这样输入的文字会被挤到下半部分，与浮起的 label 有视觉呼吸感
-        # outside 模式下 label 浮到 wrapper 外部，不占 wrapper 内部空间，无需预留
-        top_space = size_config["inside_input_top_space"] if is_inside else 0
-        self._inner_layout.setContentsMargins(0, top_space, 0, 0)
-        if self._start_slot_layout is not None:
-            self._start_slot_layout.setContentsMargins(0, top_space, 0, 0)
-        if self._end_slot_layout is not None:
-            self._end_slot_layout.setContentsMargins(0, top_space, 0, 0)
-        if self._clear_btn is not None:
-            self._clear_btn.setContentsMargins(0, top_space, 0, 0)
+            # ---- innerWrapper: inside 模式下给输入文字上方留出浮起 label 的空间 ----
+            # 这样输入的文字会被挤到下半部分，与浮起的 label 有视觉呼吸感
+            # outside 模式下 label 浮到 wrapper 外部，不占 wrapper 内部空间，无需预留
+            top_space = size_config["inside_input_top_space"] if is_inside else 0
+            self._inner_layout.setContentsMargins(0, top_space, 0, 0)
+            if self._start_slot_layout is not None:
+                self._start_slot_layout.setContentsMargins(0, top_space, 0, 0)
+            if self._end_slot_layout is not None:
+                self._end_slot_layout.setContentsMargins(0, top_space, 0, 0)
+            if self._clear_btn is not None:
+                self._clear_btn.setContentsMargins(0, top_space, 0, 0)
 
         # ---- inputWrapper 背景/边框/圆角 (手绘 + 150ms 过渡) ----
         (
@@ -119,6 +126,8 @@ class InputStylingMixin:
 
         # 首次应用（构造期）不要用动画，避免从全透明淡入
         animate = getattr(self, "_styles_applied_once", False)
+        if theme_only and self.visibleRegion().isEmpty():
+            animate = False
 
         if self._variant == "underlined":
             # underlined: 透明背景 + 底部 2px 分割线
@@ -191,24 +200,27 @@ class InputStylingMixin:
         self.line_edit._set_field_palette(
             self._qcolor(fg_color), self._qcolor(placeholder_color), sel_bg, sel_fg
         )
-        self._apply_font()
+        if not theme_only:
+            self._apply_font()
 
-        # ---- 禁用态 ----
-        if self._is_disabled:
-            self.line_edit.setEnabled(False)
-            self._wrapper.setEnabled(False)
-            op = QGraphicsOpacityEffect(self)
-            op.setOpacity(0.5)
-            self.setGraphicsEffect(op)
-        else:
-            self.line_edit.setEnabled(True)
-            self._wrapper.setEnabled(True)
-            if not getattr(self, "_cache_trigger_paint", False):
-                self.setGraphicsEffect(None)
-            elif isinstance(self.graphicsEffect(), QGraphicsOpacityEffect):
-                from ..selection.trigger_paint import _TriggerPaintCache
+            # ---- 禁用态 ----
+            if self._is_disabled:
+                self.line_edit.setEnabled(False)
+                self._wrapper.setEnabled(False)
+                op = self.graphicsEffect()
+                if not isinstance(op, QGraphicsOpacityEffect):
+                    op = QGraphicsOpacityEffect(self)
+                    self.setGraphicsEffect(op)
+                op.setOpacity(0.5)
+            else:
+                self.line_edit.setEnabled(True)
+                self._wrapper.setEnabled(True)
+                if not getattr(self, "_cache_trigger_paint", False):
+                    self.setGraphicsEffect(None)
+                elif isinstance(self.graphicsEffect(), QGraphicsOpacityEffect):
+                    from ..selection.trigger_paint import _TriggerPaintCache
 
-                self.setGraphicsEffect(_TriggerPaintCache(self))
+                    self.setGraphicsEffect(_TriggerPaintCache(self))
 
         # ---- Label 配色 ----
         self._label_color_resting = QColor(
@@ -228,12 +240,13 @@ class InputStylingMixin:
         for lbl in (self._outside_label, self._outside_left_label):
             if lbl is None:
                 continue
-            lbl.setText(display_label)
-            lbl.set_size(outside_label_font)
+            if not theme_only:
+                lbl.setText(display_label)
+                lbl.set_size(outside_label_font)
             lbl.set_color(self._label_color_floated.name())
 
         # ---- start/end icon ----
-        self._render_adornment_icons(is_dark, colors, dc, size_config)
+        self._render_adornment_icons(is_dark, colors, dc, size_config, theme_only=theme_only)
 
         # ---- clear button icon ----
         if self._is_clearable:
@@ -241,32 +254,44 @@ class InputStylingMixin:
             ic_color = QColor(dc[400] if is_dark else dc[500])
             pix = load_svg_icon("heroicons--x-circle-solid", size=ic_size, color=ic_color)
             self._clear_btn.setIcon(pix)
-            self._clear_btn.setIconSize(QSize(ic_size, ic_size))
-            self._clear_btn.setFixedSize(ic_size + 4, ic_size + 4)
-            self._clear_btn.setVisible(True)  # 仅控制 opacity，不 hide widget
+            if not theme_only:
+                self._clear_btn.setIconSize(QSize(ic_size, ic_size))
+                self._clear_btn.setFixedSize(ic_size + 4, ic_size + 4)
+                self._clear_btn.setVisible(True)  # 仅控制 opacity，不 hide widget
         elif self._clear_btn is not None:
             self._clear_btn.hide()
 
         # ---- helper ----
         helper_font = size_config["helper_font_size"]
         if self._is_invalid and self._error_message:
-            self._helper_label.setText(self._error_message)
-            self._helper_label.set_size(helper_font)
+            if not theme_only:
+                self._helper_label.setText(self._error_message)
+                self._helper_label.set_size(helper_font)
             self._helper_label.set_color(HEROUI_COLORS["danger"][500])
-            self._helper_label.show()
+            if not theme_only:
+                self._helper_label.show()
         elif self._description:
-            self._helper_label.setText(self._description)
+            if not theme_only:
+                self._helper_label.setText(self._description)
             desc_color = fg_ov["description"] or (dc[400] if is_dark else dc[500])
-            self._helper_label.set_size(helper_font)
+            if not theme_only:
+                self._helper_label.set_size(helper_font)
             self._helper_label.set_color(desc_color)
-            self._helper_label.show()
+            if not theme_only:
+                self._helper_label.show()
         elif self._helper_label is not None:
             self._helper_label.hide()
 
         # ---- 重新摆放 label 位置 ----
-        self._relayout_for_label_placement()
-        self._reposition_inside_label()
-        self._reposition_underline()
+        if not theme_only:
+            self._relayout_for_label_placement()
+        if theme_only:
+            if self._has_label() and self._label_placement in ("inside", "outside"):
+                self._apply_label_progress(self._label_anim.progress_value(), theme_only=True)
+        else:
+            self._reposition_inside_label()
+        if not theme_only:
+            self._reposition_underline()
 
     # ------------------------------------------------------------
     # 颜色决策
@@ -534,7 +559,7 @@ class InputStylingMixin:
     # ------------------------------------------------------------
     # start / end content (图标 or 自定义 widget)
     # ------------------------------------------------------------
-    def _render_adornment_icons(self, is_dark, colors, dc, size_config):
+    def _render_adornment_icons(self, is_dark, colors, dc, size_config, *, theme_only=False):
         """渲染 start / end_content 到槽位。
 
         Args:
@@ -542,6 +567,7 @@ class InputStylingMixin:
             colors: 当前语义色阶字典。
             dc: default 色阶字典。
             size_config: 尺寸 token（start/end_icon_size）。
+            theme_only: 保留槽内控件，只刷新内置图标。
 
         Note:
             content 规则：None 隐藏；str 图标名（带 on_click 时包按钮）；
@@ -556,6 +582,7 @@ class InputStylingMixin:
                 icon_size=size_config["start_icon_size"],
                 is_dark=is_dark,
                 dc=dc,
+                theme_only=theme_only,
             )
         if self._end_slot is not None:
             self._fill_slot(
@@ -566,14 +593,30 @@ class InputStylingMixin:
                 icon_size=size_config["end_icon_size"],
                 is_dark=is_dark,
                 dc=dc,
+                theme_only=theme_only,
             )
 
-    def _fill_slot(self, slot, slot_layout, content, on_click, icon_size, is_dark, dc):
-        """把 content 填充到槽位，实现见模块函数 fill_slot。"""
-        fill_slot(slot, slot_layout, content, on_click, icon_size, is_dark, dc)
+    def _fill_slot(
+        self, slot, slot_layout, content, on_click, icon_size, is_dark, dc, *, theme_only=False
+    ):
+        """把内容填充到输入框槽位。
+
+        Args:
+            slot: 槽位控件。
+            slot_layout: 槽位内部布局。
+            content: 图标名、控件或空内容。
+            on_click: 图标点击回调。
+            icon_size: 图标边长。
+            is_dark: 是否使用深色主题。
+            dc: 默认色阶字典。
+            theme_only: 保留已装配的内置图标控件。
+        """
+        fill_slot(
+            slot, slot_layout, content, on_click, icon_size, is_dark, dc, theme_only=theme_only
+        )
 
 
-def fill_slot(slot, slot_layout, content, on_click, icon_size, is_dark, dc):
+def fill_slot(slot, slot_layout, content, on_click, icon_size, is_dark, dc, *, theme_only=False):
     """把 content 填充到槽位，输入类组件的前后内容槽共用。
 
     Args:
@@ -584,6 +627,7 @@ def fill_slot(slot, slot_layout, content, on_click, icon_size, is_dark, dc):
         icon_size: 图标边长（像素）。
         is_dark: 是否深色主题。
         dc: default 色阶字典。
+        theme_only: 保留已装配的内置图标控件。
 
     Note:
         库自建的图标带 _hs_internal 标记，替换时销毁；调用方的控件只摘下
@@ -596,6 +640,17 @@ def fill_slot(slot, slot_layout, content, on_click, icon_size, is_dark, dc):
     ):
         slot.show()
         return
+
+    if theme_only and isinstance(content, str) and slot_layout.count() == 1:
+        existing = slot_layout.itemAt(0).widget()
+        if existing is not None and existing.property("_hs_internal") is True:
+            icon_color = QColor(dc[400] if is_dark else dc[500])
+            pix = load_svg_icon(content, size=icon_size, color=icon_color)
+            if isinstance(existing, QPushButton):
+                existing.setIcon(pix)
+            else:
+                existing.setPixmap(pix)
+            return
 
     while slot_layout.count():
         item = slot_layout.takeAt(0)
@@ -629,7 +684,7 @@ def fill_slot(slot, slot_layout, content, on_click, icon_size, is_dark, dc):
         btn.setIcon(pix)
         btn.setIconSize(QSize(icon_size, icon_size))
         btn.setFixedSize(icon_size + 4, icon_size + 4)
-        btn.setStyleSheet("QPushButton { background: transparent; border: none; padding: 0; }")
+        apply_stylesheet(btn, "QPushButton { background: transparent; border: none; padding: 0; }")
         btn.clicked.connect(on_click)
         slot_layout.addWidget(btn, 0, Qt.AlignmentFlag.AlignVCenter)
     else:

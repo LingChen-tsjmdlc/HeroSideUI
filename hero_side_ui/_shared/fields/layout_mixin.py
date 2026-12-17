@@ -48,11 +48,12 @@ class InputLayoutMixin:
         progress = self._label_anim.progress_value()
         self._apply_label_progress(progress)
 
-    def _apply_label_progress(self, progress: float):
+    def _apply_label_progress(self, progress: float, *, theme_only: bool = False):
         """按进度插值 label 的 geometry / 字号 / 颜色。
 
         Args:
             progress: 0 为 resting（wrapper 中线），1 为 floated（浮起终点）。
+            theme_only: 只同步当前进度的颜色，保留标签几何与字体。
 
         Note:
             进程退出 / 组件销毁时动画可能还剩一帧，底层 C++ 对象已析构，
@@ -76,9 +77,9 @@ class InputLayoutMixin:
         label = self._inside_label
         pixel_size = round(font_size)
         resize_label = label._size != pixel_size or label._weight != weight
-        if label._size != pixel_size:
+        if not theme_only and label._size != pixel_size:
             label.set_size(pixel_size)
-        if label._weight != weight:
+        if not theme_only and label._weight != weight:
             label.set_weight(weight)
 
         c1 = self._label_color_resting
@@ -103,6 +104,8 @@ class InputLayoutMixin:
         if label.text() != text:
             label.setText(text)
             resize_label = True
+        if theme_only:
+            return
         if resize_label or label.size() != label.sizeHint():
             label.adjustSize()
 

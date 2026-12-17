@@ -32,6 +32,34 @@ class TestCardHeaderInit:
         assert h.layout().count() == 1
 
 
+def test_enabling_card_press_after_assembly_installs_forwarding(qtbot):
+    """后置开启按压后，已装配和新加入的子件都继续转发一次点击。"""
+    host = QWidget()
+    qtbot.addWidget(host)
+    layout = QHBoxLayout(host)
+    card = Card()
+    body = CardBody()
+    label = Text("现有内容", selectable=False)
+    body.layout().addWidget(label)
+    card.add_body(body)
+    layout.addWidget(card)
+    host.show()
+    card.set_is_pressable(True)
+    late = Text("新内容", selectable=False)
+    body.layout().addWidget(late)
+    fired = []
+    card.pressed.connect(lambda: fired.append(True))
+    flush(qtbot)
+    for child in (label, late):
+        fired.clear()
+        QTest.mouseClick(child, Qt.MouseButton.LeftButton)
+        assert fired == [True]
+    card.set_is_pressable(False)
+    fired.clear()
+    QTest.mouseClick(label, Qt.MouseButton.LeftButton)
+    assert fired == []
+
+
 # ============================================================
 # CardBody 测试
 # ============================================================

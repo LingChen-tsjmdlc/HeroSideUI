@@ -6,6 +6,7 @@ from PySide6.QtCore import (
 from PySide6.QtWidgets import QGraphicsOpacityEffect, QPushButton, QWidget
 
 from ...animation import tween_property
+from ...core.style_apply import apply_stylesheet
 
 
 # ============================================================
@@ -27,7 +28,7 @@ class ClearButton(QPushButton):
         super().__init__(parent)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFlat(True)
-        self.setStyleSheet("QPushButton { background: transparent; border: none; padding: 0; }")
+        apply_stylesheet(self, "QPushButton { background: transparent; border: none; padding: 0; }")
         # 透明度效果：0=隐藏，0.7=正常，1.0=hover
         self._opacity_effect = QGraphicsOpacityEffect(self)
         self._opacity_effect.setOpacity(0.0)

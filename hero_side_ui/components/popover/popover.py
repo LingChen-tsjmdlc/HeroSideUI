@@ -28,6 +28,7 @@ from ...animation import (
     PixmapScaleProxy,
 )
 from ...core import ThemeProvider
+from ...core.style_apply import apply_stylesheet
 from ._api import _PopoverApiMixin
 from ._click_catcher import _GlobalClickCatcher
 from ._constants import DEFAULT_PADDING, VALID_PLACEMENTS
@@ -305,7 +306,7 @@ class Popover(
 
         text_hex = self._text_color().name()
         # 清除 _content 上可能残留的级联 QSS
-        self._content.setStyleSheet("")
+        apply_stylesheet(self._content, "")
 
         layout = self._content.layout()
         if layout is None:
@@ -383,9 +384,6 @@ class Popover(
 
         # 2) 布局 + 位置：严格按内容 sizeHint 撅开，不受 trigger 宽度限制
         # reopening 时也要重算 trigger 位置（可能因滚动而变）
-        self.adjustSize()
-        # adjustSize 在某些平台上仅采用当前可用宽度，这里显式 resize 到 sizeHint
-        self.resize(self.sizeHint())
         pos = self._calc_position(target)
         self.move(pos)
         # 记录 popover 相对 trigger 全局坐标的偏移量。后续滚动跟随

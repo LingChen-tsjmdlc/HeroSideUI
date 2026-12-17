@@ -3,6 +3,7 @@
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QPainter
 
+from ...core.style_apply import apply_palette
 from .text import Text
 
 
@@ -16,7 +17,7 @@ class _ElidedText(Text):
             self._paint_color = color
             palette = self.palette()
             palette.setColor(self.foregroundRole(), color)
-            self.setPalette(palette)
+            apply_palette(self, palette)
             self.update()
 
     def minimumSizeHint(self) -> QSize:

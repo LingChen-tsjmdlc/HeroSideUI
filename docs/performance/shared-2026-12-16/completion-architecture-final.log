@@ -1,0 +1,87 @@
+....FF..........................F.........                               [100%]
+================================== FAILURES ===================================
+______ test_components_do_not_import_private_modules_of_other_components ______
+
+    def test_components_do_not_import_private_modules_of_other_components():
+        violations = []
+        for path in sorted(COMPONENTS.rglob("*.py")):
+            parts = path.relative_to(COMPONENTS).parts
+            if len(parts) < 2:
+                continue
+            owner = parts[0]
+            for node, module in _imports(path):
+                if module[:2] != ["hero_side_ui", "components"] or len(module) < 3:
+                    continue
+                target, rest = module[2], module[3:]
+                if target == owner:
+                    continue
+                private = any(p.startswith("_") for p in rest) or (
+                    not rest and any(a.name.startswith("_") for a in node.names)
+                )
+                rel = path.relative_to(ROOT).as_posix()
+                if private and (rel, ".".join(module)) not in ALLOWED_PRIVATE_IMPORTS:
+                    violations.append(f"{rel}:{node.lineno} -> {'.'.join(module)}")
+>       assert not violations, "Move the capability to _shared/ or use a public entry: " + ", ".join(
+            violations
+        )
+E       AssertionError: Move the capability to _shared/ or use a public entry: components/context_menu/item.py:18 -> hero_side_ui.components.text._elided, components/listbox/_empty.py:9 -> hero_side_ui.components.text._elided, components/listbox/_item_slots.py:13 -> hero_side_ui.components.text._elided, components/listbox/item.py:31 -> hero_side_ui.components.text._elided
+E       assert not ['components/context_menu/item.py:18 -> hero_side_ui.components.text._elided', 'components/listbox/_empty.py:9 -> hero...y:13 -> hero_side_ui.components.text._elided', 'components/listbox/item.py:31 -> hero_side_ui.components.text._elided']
+
+tests\shared\test_import_boundaries.py:60: AssertionError
+__________ test_shared_layer_has_no_runtime_dependency_on_components __________
+
+    def test_shared_layer_has_no_runtime_dependency_on_components():
+        violations = []
+        for path in sorted((ROOT / "_shared").rglob("*.py")):
+            tree = ast.parse(path.read_text(encoding="utf-8-sig"))
+            type_only = {
+                id(child)
+                for node in ast.walk(tree)
+                if isinstance(node, ast.If) and "TYPE_CHECKING" in ast.unparse(node.test)
+                for child in ast.walk(node)
+            }
+            for node, module in _imports(path, tree):
+                if id(node) in type_only:
+                    continue
+                if module[:2] == ["hero_side_ui", "components"]:
+                    violations.append(f"{path.relative_to(ROOT).as_posix()}:{node.lineno}")
+>       assert not violations, "_shared must not import components at runtime: " + ", ".join(violations)
+E       AssertionError: _shared must not import components at runtime: _shared/selection/trigger_paint.py:29
+E       assert not ['_shared/selection/trigger_paint.py:29']
+
+tests\shared\test_import_boundaries.py:80: AssertionError
+______ test_every_component_that_sets_a_font_registers_for_font_changes _______
+
+    def test_every_component_that_sets_a_font_registers_for_font_changes():
+        import re
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[2] / "hero_side_ui" / "components"
+        uses = re.compile(r"make_text_qfont\(|make_qfont\(|\.setFont\(|mono_qfont\(")
+        registers = re.compile(r"FontProvider\.instance\(\)\.register|def _apply_font")
+        state: dict[str, list[bool]] = {}
+        for path in root.rglob("*.py"):
+            text = path.read_text(encoding="utf-8")
+            flags = state.setdefault(path.relative_to(root).parts[0], [False, False])
+            flags[0] = flags[0] or bool(uses.search(text))
+            flags[1] = flags[1] or bool(registers.search(text))
+        missing = sorted(
+            name
+            for name, (sets_font, registered) in state.items()
+            if sets_font and not registered and name not in FONT_REGISTRATION_EXCEPTIONS
+        )
+>       assert not missing, f"Add _apply_font() and register with FontProvider: {missing}"
+E       AssertionError: Add _apply_font() and register with FontProvider: ['table']
+E       assert not ['table']
+
+tests\shared\test_font_contract.py:224: AssertionError
+============================== warnings summary ===============================
+tests/shared/test_font_contract.py::test_font_family_change_reaches_the_component[button]
+  D:\\Code\\HeroSideUI\\hero_side_ui\\components\\button\\button.py:739: UserWarning: \n  \u26a0\ufe0f  HeroSideUI components were created before HeroSideUIProvider.setup().\n  Auto-initializing with defaults. For explicit control, recommended:\n      from hero_side_ui import HeroSideUIProvider\n      HeroSideUIProvider.setup(app)\n  at the start of your application.\n  \n  \u26a0\ufe0f  HeroSideUI \u7ec4\u4ef6\u5728 HeroSideUIProvider.setup() \u4e4b\u524d\u88ab\u521b\u5efa\u3002\n  \u5df2\u81ea\u52a8\u4ee5\u9ed8\u8ba4\u914d\u7f6e\u521d\u59cb\u5316\u3002\u63a8\u8350\u663e\u5f0f\u8c03\u7528\uff1a\n      from hero_side_ui import HeroSideUIProvider\n      HeroSideUIProvider.setup(app)\n    return ThemeProvider.instance().current_theme
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/shared/test_import_boundaries.py::test_components_do_not_import_private_modules_of_other_components
+FAILED tests/shared/test_import_boundaries.py::test_shared_layer_has_no_runtime_dependency_on_components
+FAILED tests/shared/test_font_contract.py::test_every_component_that_sets_a_font_registers_for_font_changes
+3 failed, 39 passed, 1 warning in 38.58s

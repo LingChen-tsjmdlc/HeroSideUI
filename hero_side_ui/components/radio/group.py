@@ -357,6 +357,8 @@ class RadioGroup(QWidget):
 
     def _apply_provider_theme(self, theme: str):
         """响应 ThemeProvider 广播，向子项下发主题并重绘样式。"""
+        if self._theme == theme:
+            return
         self._theme = theme
         self._broadcast(lambda r: r._apply_provider_theme(theme))
         self._apply_styles()

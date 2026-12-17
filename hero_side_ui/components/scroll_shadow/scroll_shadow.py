@@ -195,6 +195,7 @@ class ScrollShadow(QScrollArea):
         # 让 parent 容器的底色透上来。用户传 fade_color 时 _apply_user_bg 会
         # 重新打开 autoFillBackground + 设 palette.Window,覆盖这里的默认。
         self.viewport().setAutoFillBackground(False)
+        self.viewport().setAttribute(Qt.WidgetAttribute.WA_StaticContents, True)
         self.viewport().setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self._content.setAutoFillBackground(False)
         self._content.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
@@ -265,15 +266,20 @@ class ScrollShadow(QScrollArea):
 
         Args:
             widget: 新的内容控件；调用后 add_widget/layout/content 不再指向原容器。
+
+        Note:
+            保留内容控件自身的背景填充配置，避免 QScrollArea 自动开启填充。
         """
         previous = self.widget()
         if previous is not None:
             previous.removeEventFilter(self)
         self._detach_shadows()
         self._shadow_geometry = None
+        fill_background = widget.autoFillBackground() if widget is not None else False
         super().setWidget(widget)
         self._content = widget
         if widget is not None:
+            widget.setAutoFillBackground(fill_background)
             widget.installEventFilter(self)
         # 传入 widget 如果自带 layout,继续暴露;否则保持原引用
         lay = widget.layout() if widget is not None else None

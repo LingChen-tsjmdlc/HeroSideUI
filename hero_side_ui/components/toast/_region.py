@@ -114,6 +114,12 @@ class ToastRegion(QWidget):
         self._collapse_timer.setSingleShot(True)
         self._collapse_timer.setInterval(TOAST_SPEC["collapse_delay"])
         self._collapse_timer.timeout.connect(self._collapse_now)
+        self._content_layout_timer = QTimer(self)
+        self._content_layout_timer.setSingleShot(True)
+        self._content_layout_timer.timeout.connect(
+            lambda: self._relayout(animate=True, content_only=True)
+        )
+        self._changed_cards = set()
 
         if parent is not None:
             parent.installEventFilter(self)
@@ -301,12 +307,28 @@ class ToastRegion(QWidget):
             return TOAST_SPEC["margin"] + off - card.pad_top
         return self.height() - TOAST_SPEC["margin"] - off - card.content_height() - card.pad_top
 
-    def _target_geometry(self, item: _ToastItem, index: int, total: int, heights: list) -> QRect:
-        """按 heights（布局开始时统一采集的可见主体高度）定位，避免与
-        偏移量用的高度表不是同一份数据、导致相邻卡间距偏离 stack_gap。"""
-        width = self._card_width()
-        x = self._x_for(width)
-        offset = self._edge_offset(index, total, heights)
+    def _target_geometry(
+        self, item: _ToastItem, index: int, total: int, heights: list, edge_offset=None, frame=None
+    ) -> QRect:
+        """按同一份主体高度表计算卡片目标位置。
+
+        Args:
+            item: 当前队列项。
+            index: 从最旧消息开始的索引。
+            total: 队列中的消息数。
+            heights: 布局开始时采集的可见主体高度。
+            edge_offset: 已计算的边缘偏移，None 时按高度表求和。
+            frame: 本次布局共用的宽度与横坐标，None 时独立计算。
+
+        Returns:
+            包含阴影留白的目标矩形。
+        """
+        if frame is None:
+            width = self._card_width()
+            x = self._x_for(width)
+        else:
+            width, x = frame
+        offset = self._edge_offset(index, total, heights) if edge_offset is None else edge_offset
         card_h = item.card.height()
         if self._placement.startswith("top"):
             content_y = TOAST_SPEC["margin"] + offset
@@ -315,17 +337,25 @@ class ToastRegion(QWidget):
         y = content_y - item.card.pad_top
         return QRect(x, y, width, card_h)
 
-    def _relayout(self, animate: bool):
+    def _relayout(self, animate: bool, *, content_only=False):
         """按当前折叠/展开态重排卡片的位置、可见性与层级。
+
+        Args:
+            animate: 是否播放几何过渡。
+            content_only: 是否只同步内容变化的卡片及受影响的目标位置。
 
         Note:
             先完成可见性等状态操作再统一采集高度表，否则定位高度与卡片实际高度不一致，展开态相邻卡间距会偏离 stack_gap。
         """
+        changed_cards = self._changed_cards
+        self._changed_cards = set()
         items = self._active_items()
         total = len(items)
         if total == 0:
             return
         self._sync_pads()  # 阴影档位变过 / 有卡片退出后，统一留白可能变了
+        width = self._card_width()
+        frame = (width, self._x_for(width))
 
         # region 抬到宿主内容之上；卡片是宿主子件，随后逐个 raise 叠更上层
         self.raise_()
@@ -340,6 +370,11 @@ class ToastRegion(QWidget):
         revealed = []
         for index, item in enumerate(items):
             card = item.card
+            if content_only:
+                if card in changed_cards:
+                    card.sync_height()
+                revealed.append(False)
+                continue
             card.sync_height()
             if index < visible_from:
                 item.visible = False
@@ -357,9 +392,9 @@ class ToastRegion(QWidget):
                     self._animate_move(
                         item,
                         QRect(
-                            self._x_for(self._card_width()),
+                            frame[1],
                             self._folded_y(index, total, card),
-                            self._card_width(),
+                            width,
                             card.height(),
                         ),
                     )
@@ -392,11 +427,20 @@ class ToastRegion(QWidget):
 
         # ---- 第二遍：按统一采集的高度表定位 ----
         heights = [it.card.content_height() for it in items]
+        edge_offsets = [0] * total
+        offset = self._toast_offset + TOAST_SPEC["stack_gap"]
+        for index in range(total - 1, -1, -1):
+            edge_offsets[index] = (
+                offset
+                if self._expanded
+                else (total - 1 - index) * TOAST_SPEC["collapsed_step"] + self._toast_offset
+            )
+            offset += heights[index] + TOAST_SPEC["stack_gap"]
         for index, item in enumerate(items):
             if index < visible_from:
                 continue
             card = item.card
-            target = self._target_geometry(item, index, total, heights)
+            target = self._target_geometry(item, index, total, heights, edge_offsets[index], frame)
             item.base_geom = target
 
             # 折叠态隐藏的卡被展开揭示时不能瞬跳满透明度（突兀弹出）：
@@ -410,7 +454,7 @@ class ToastRegion(QWidget):
                 )
                 card.set_opacity(0.0)
                 self._animate_opacity(item, 1.0)
-            elif not item.entering:
+            elif not content_only and not item.entering:
                 tween_property(card, "fade_anim", b"paint_opacity", 1.0, owner=item, duration=0)
 
             if item.drag_dx or item.drag_dy:
@@ -418,14 +462,19 @@ class ToastRegion(QWidget):
 
             if animate and not self._disable_animation:
                 self._animate_move(item, target)
-            else:
+            elif item.geo_anim is not None or card.geometry() != target:
                 tween_property(card, "geo_anim", b"geometry", target, owner=item, duration=0)
 
             # 越新的越靠上层
-            card.raise_()
+            if not content_only:
+                card.raise_()
 
     def _animate_move(self, item: _ToastItem, target: QRect):
         """把卡片几何动画过渡到目标矩形。"""
+        if item.geo_anim is not None and item.geo_anim.endValue() == target:
+            return
+        if item.geo_anim is None and item.card.geometry() == target:
+            return
         tween_property(
             item.card,
             "geo_anim",
@@ -575,7 +624,9 @@ class ToastRegion(QWidget):
     def _on_card_changed(self, item: _ToastItem):
         """卡片文案/内容变化导致高度改变，重排堆叠。"""
         if item in self._items and not item.exiting:
-            self._relayout(animate=True)
+            self._changed_cards.add(item.card)
+            if not self._content_layout_timer.isActive():
+                self._content_layout_timer.start(0)
 
     def _on_drag_started(self, item: _ToastItem):
         """拖拽开始：抓取鼠标、展开堆叠并暂停全部计时。"""
@@ -622,7 +673,9 @@ class ToastRegion(QWidget):
         parent = self.parent()
         if parent is None:
             return
-        self.setGeometry(parent.rect())
+        geometry = parent.rect()
+        if self.geometry() != geometry:
+            self.setGeometry(geometry)
 
     def showEvent(self, event):
         """在 Qt 原生样式处理后保留独立堆叠区的透明留白。

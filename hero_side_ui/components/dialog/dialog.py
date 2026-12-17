@@ -224,12 +224,21 @@ class Dialog(_QuickMixin, _ResultMixin, _GeometryMixin, Window):
 
     def _build(self, theme: str, heading, message, selectable: bool, icon_size: int):
         """搭内容：可滚动的 body（内置内容或自定义控件）+ 底部按钮区。"""
-        self._body = _Body(theme=theme, selectable=selectable, icon_size=icon_size)
+        root = QWidget(self.content_widget())
+        lay = QVBoxLayout(root)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(0)
+        self._scroll = ScrollShadow(theme=theme, parent=root)
+        self._body = _Body(
+            theme=theme,
+            selectable=selectable,
+            icon_size=icon_size,
+            parent=self._scroll.widget(),
+        )
         self._body.set_heading(heading)
         self._body.set_message(message)
         self._body.set_icon(self._icon, self._accent())
 
-        self._scroll = ScrollShadow(theme=theme)
         self._scroll.layout().setContentsMargins(
             DIALOG_SPEC["padding_x"],
             DIALOG_SPEC["padding_top"],
@@ -241,13 +250,9 @@ class Dialog(_QuickMixin, _ResultMixin, _GeometryMixin, Window):
         self._body.setHidden(self._body.is_empty())
         self._scroll.add_stretch(1)
 
-        self._footer = _Footer()
+        self._footer = _Footer(root)
         self._footer.activated.connect(self._on_footer_activated)
 
-        root = QWidget()
-        lay = QVBoxLayout(root)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(0)
         lay.addWidget(self._scroll, 1)
         lay.addWidget(self._footer)
         self.set_content(root)

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 
-from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtCore import QRectF, QSize, Qt, Signal
 from PySide6.QtWidgets import (
     QGraphicsOpacityEffect,
     QHBoxLayout,
@@ -262,9 +262,23 @@ class Slider(_SliderAPIMixin, _SliderTooltipMixin, QWidget):
         row = QVBoxLayout(self._label_row_widget) if is_v else QHBoxLayout(self._label_row_widget)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(4)
-        self._label = Text("", selectable=False, theme=self._theme_mode)
+        cfg = self._cfg()
+        self._label = Text(
+            "",
+            size=cfg["label_font_size"],
+            weight="medium",
+            selectable=False,
+            theme=self._theme_mode,
+            parent=self._label_row_widget,
+        )
         self._label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        self._value_label = Text("", selectable=False, theme=self._theme_mode)
+        self._value_label = Text(
+            "",
+            size=cfg["value_font_size"],
+            selectable=False,
+            theme=self._theme_mode,
+            parent=self._label_row_widget,
+        )
         self._value_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         if is_v:
             row.addWidget(self._label, 0, Qt.AlignmentFlag.AlignHCenter)
@@ -331,7 +345,6 @@ class Slider(_SliderAPIMixin, _SliderTooltipMixin, QWidget):
                 )
                 self._bottom_start_content_widget.show()
 
-        self._apply_text_styles()
         self._update_size_policy()
 
     def _apply_text_styles(self):
@@ -424,7 +437,17 @@ class Slider(_SliderAPIMixin, _SliderTooltipMixin, QWidget):
     def _on_press_step(self, idx: int, v):
         """写入按压缩放进度并触发画布重绘。"""
         self._drag_press_t[idx] = float(v)
-        self._canvas.update()
+        cfg = self._cfg()
+        track = track_geom(
+            cfg, self._orientation, self._canvas.width(), self._canvas.height(), bool(self._marks)
+        )
+        center = thumb_centers(
+            track, self._orientation, self._min, self._max, self._value, self._is_range
+        )[idx]
+        radius = cfg["thumb"] / 2 + 10
+        self._canvas.update(
+            QRectF(center.x() - radius, center.y() - radius, radius * 2, radius * 2).toAlignedRect()
+        )
 
     # ============================================================
     # 写入 thumb 值（拖拽/键盘/滚轮 共享入口）
@@ -686,6 +709,8 @@ class Slider(_SliderAPIMixin, _SliderTooltipMixin, QWidget):
         Args:
             theme: ThemeProvider 下发的当前主题名。
         """
+        if self._theme == theme:
+            return
         self._theme = theme
         self._apply_text_styles()
         self._tooltip_apply_theme(theme)

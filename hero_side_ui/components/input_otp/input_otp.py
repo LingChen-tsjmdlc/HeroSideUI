@@ -521,6 +521,8 @@ class InputOtp(QWidget):
         Note:
             不重新 register/unregister，仅刷新主题相关样式。
         """
+        if self._theme == theme:
+            return
         self._theme = theme
         self._helper_label.set_theme(self._theme)
         self._sync_helper()

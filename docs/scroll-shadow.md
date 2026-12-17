@@ -52,6 +52,8 @@ grid.addWidget(...)
 sc.setWidget(custom)    # 覆盖插槽,add_widget 不再指向原容器
 ```
 
+`setWidget()` 保留传入内容的 `autoFillBackground` 设置。默认透明内容透出宿主底色，需要独立背景时可在内容控件上开启填充并设置调色板。
+
 ## Props
 
 | 参数             | 类型                                                                               | 默认         | 说明                                                                                                                                                                       |

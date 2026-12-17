@@ -8,6 +8,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
 from ...core import ThemeProvider
+from ...core.style_apply import apply_stylesheet
 from ...themes import RADIUS
 from ...themes.colors import HEROUI_COLORS
 from ...utils import load_svg_icon, safe_delete
@@ -133,8 +134,7 @@ class Alert(QWidget):
         self._icon_wrapper.setFixedSize(_ICO_WRAPPER, _ICO_WRAPPER)
         self._icon_wrapper.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
 
-        self._icon_label = Text(size="md")
-        self._icon_label.setParent(self._icon_wrapper)
+        self._icon_label = Text(size="md", theme=self._theme, parent=self._icon_wrapper)
         self._icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._icon_label.setFixedSize(_ICO_WRAPPER, _ICO_WRAPPER)
 
@@ -146,11 +146,15 @@ class Alert(QWidget):
         m_layout.setContentsMargins(0, 0, 0, 0)
         m_layout.setSpacing(0)
 
-        self._title_label = Text(title, size="sm", weight="medium", theme=self._theme)
+        self._title_label = Text(
+            title, size="sm", weight="medium", theme=self._theme, parent=self._main
+        )
         self._title_label.setWordWrap(True)
         m_layout.addWidget(self._title_label)
 
-        self._desc_label = Text(description, size="sm", weight="normal", theme=self._theme)
+        self._desc_label = Text(
+            description, size="sm", weight="normal", theme=self._theme, parent=self._main
+        )
         self._desc_label.setWordWrap(True)
         m_layout.addWidget(self._desc_label)
 
@@ -166,13 +170,14 @@ class Alert(QWidget):
             radius="full",
             size="md",
             theme=self._theme,
+            parent=self,
         )
         self._close_btn.clicked.connect(self._handle_close)
         self._close_btn.setVisible(bool(self._is_closable or self._on_close))
         self._layout.addWidget(self._close_btn)
 
         # icon visibility
-        self._apply_icon_visibility()
+        self._apply_icon_visibility(update_styles=False)
 
     # ---- styles ----
 
@@ -198,21 +203,23 @@ class Alert(QWidget):
         else:
             r_px = RADIUS.get(r, RADIUS["md"])
 
-        self.setStyleSheet(
+        apply_stylesheet(
+            self,
             f"QWidget#HeroAlert {{ "
             f"background-color: {s['base_bg']}; "
             f"border: {s['base_border']}; "
             f"border-radius: {r_px}; "
-            f"}}"
+            f"}}",
         )
         # hide_icon_wrapper 时去掉圆形底色
         iwr_bg = "transparent" if self._hide_icon_wrapper else s["icon_wrapper_bg"]
-        self._icon_wrapper.setStyleSheet(
+        apply_stylesheet(
+            self._icon_wrapper,
             f"QWidget#HeroAlertIconWrapper {{ "
             f"background-color: {iwr_bg}; "
             f"border: none; "
             f"border-radius: {_ICO_WRAPPER // 2}px; "
-            f"}}"
+            f"}}",
         )
         self._icon_color = s["icon_color"]
         self._title_label.set_color(s["title_color"])
@@ -355,6 +362,8 @@ class Alert(QWidget):
             与 set_theme 的区别是不改 _theme_mode、不触碰注册状态；
             _custom_styled 时同样跳过 QSS 重写。
         """
+        if self._theme == theme:
+            return
         self._theme = theme
         self._title_label.set_theme(theme)
         self._desc_label.set_theme(theme)
@@ -418,11 +427,14 @@ class Alert(QWidget):
         self._hide_icon_wrapper = hide
         self._apply_icon_visibility()
 
-    def _apply_icon_visibility(self):
-        """按 hide_icon / hide_icon_wrapper 同步图标与布局间距。
+    def _apply_icon_visibility(self, *, update_styles=True):
+        """同步图标显隐与布局间距。
 
         三个分支语义互斥：完全隐藏时连容器一起 hide 并把 spacing 归零；
         只去底色时保留容器与图标、重算 QSS；默认态两者都显示并恢复间距。
+
+        Args:
+            update_styles: 构造期间等待子控件和插槽就绪后统一应用样式。
 
         Note:
             后两个分支会调用 _apply_styles，因此只能在所有子控件创建完成后
@@ -437,12 +449,14 @@ class Alert(QWidget):
             self._icon_label.setVisible(True)
             self._icon_wrapper.show()
             self._layout.setSpacing(_GAP)
-            self._apply_styles()
+            if update_styles:
+                self._apply_styles()
         else:
             self._icon_wrapper.show()
             self._icon_label.setVisible(True)
             self._layout.setSpacing(_GAP)
-            self._apply_styles()
+            if update_styles:
+                self._apply_styles()
 
     def set_visible(self, visible: bool):
         """转发可见性到 QWidget.setVisible。

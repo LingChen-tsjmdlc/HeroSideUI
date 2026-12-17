@@ -1,16 +1,50 @@
 """提供可见性感知的公共循环进度驱动。"""
 
 import weakref
+from time import perf_counter
 
 from PySide6.QtCore import (
     Property,
     QEasingCurve,
     QEvent,
     QObject,
-    QPropertyAnimation,
+    QVariantAnimation,
     Slot,
 )
 from shiboken6 import isValid
+
+from ._clock import AnimationClock
+
+
+class _LoopVisibility(QObject):
+    """每个宿主共用一个循环可见性过滤器。"""
+
+    def __init__(self, owner, drivers):
+        """监听宿主显隐变化。
+
+        Args:
+            owner: 循环效果所属的宿主。
+            drivers: 由宿主持有的循环驱动列表。
+        """
+        super().__init__(owner)
+        self._drivers = drivers
+        owner.installEventFilter(self)
+
+    def eventFilter(self, watched, event):
+        """把宿主显隐变化同步到全部循环。
+
+        Args:
+            watched: 事件接收对象。
+            event: Qt 事件。
+
+        Returns:
+            False，继续正常 Qt 事件处理。
+        """
+        if event.type() in (QEvent.Type.Show, QEvent.Type.Hide):
+            for driver in list(self._drivers):
+                if isValid(driver):
+                    driver._sync()
+        return False
 
 
 class LoopDriver(QObject):
@@ -36,17 +70,22 @@ class LoopDriver(QObject):
         self._owner_ref = weakref.ref(owner)
         self._phase = 0.0
         self._requested = False
-        self._anim = QPropertyAnimation(self, b"phase", self)
+        self._clock = None
+        self._running = False
+        self._started_at = 0.0
+        self._anim = QVariantAnimation(self)
         self._anim.setStartValue(0.0)
         self._anim.setEndValue(1.0)
         self._anim.setDuration(duration)
         self._anim.setEasingCurve(easing)
         self._anim.setLoopCount(-1)
+        self._anim.valueChanged.connect(self._set_phase)
 
         drivers = getattr(owner, "_hs_loop_drivers", None)
         if drivers is None:
             drivers = []
             owner._hs_loop_drivers = drivers
+            owner._hs_loop_visibility = _LoopVisibility(owner, drivers)
         drivers.append(self)
 
         def release_wrapper():
@@ -54,7 +93,6 @@ class LoopDriver(QObject):
                 drivers.remove(self)
 
         self.destroyed.connect(release_wrapper)
-        owner.installEventFilter(self)
         owner.destroyed.connect(self.stop)
 
     def _get_phase(self):
@@ -64,6 +102,8 @@ class LoopDriver(QObject):
     def _set_phase(self, value):
         """设置循环进度并请求宿主重绘。"""
         self._phase = float(value)
+        if self._clock is not None and self._clock.updating:
+            return
         owner = self._owner_ref()
         if owner is not None and isValid(owner):
             owner.update()
@@ -81,7 +121,7 @@ class LoopDriver(QObject):
             ms: 新的周期毫秒数。
         """
         running = self.is_running()
-        self._anim.stop()
+        self._stop_clock()
         self._anim.setDuration(ms)
         if running:
             self._sync()
@@ -95,24 +135,48 @@ class LoopDriver(QObject):
     def stop(self):
         """停止循环并取消运行请求，保留当前进度。"""
         self._requested = False
-        self._anim.stop()
+        self._stop_clock()
 
     def is_running(self):
         """返回当前是否正在推进进度。"""
-        return self._anim.state() == self._anim.State.Running
+        return self._running
+
+    def _stop_clock(self):
+        """停止共享调度并保留当前循环进度。"""
+        self._running = False
+        if self._clock is not None and isValid(self._clock):
+            self._clock.discard(self)
+
+    def _advance(self, now):
+        """按实际经过时间推进循环，返回需要重绘的宿主。
+
+        Args:
+            now: 本轮共享的单调时间。
+
+        Returns:
+            有效宿主，宿主销毁时返回 None。
+        """
+        owner = self._owner_ref()
+        if owner is None or not isValid(owner):
+            self._stop_clock()
+            return None
+        self._anim.setCurrentTime(max(0, round((now - self._started_at) * 1000)))
+        return owner
 
     def _sync(self):
         """按请求与宿主可见性启动或停止循环。"""
         owner = self._owner_ref()
         if self._requested and owner is not None and isValid(owner) and owner.isVisible():
+            if self._anim.duration() == 0:
+                self._set_phase(1.0)
+                self._stop_clock()
+                return
             if not self.is_running():
                 self._set_phase(0.0)
-                self._anim.start()
+                self._anim.setCurrentTime(0)
+                self._started_at = perf_counter()
+                self._running = True
+                self._clock = AnimationClock.instance()
+                self._clock.add(self)
         else:
-            self._anim.stop()
-
-    def eventFilter(self, watched, event):
-        """在宿主显示或隐藏时同步循环状态。"""
-        if event.type() in (QEvent.Type.Show, QEvent.Type.Hide):
-            self._sync()
-        return super().eventFilter(watched, event)
+            self._stop_clock()

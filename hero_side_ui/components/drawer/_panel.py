@@ -5,6 +5,7 @@ from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from ...core import ThemeProvider
+from ...core.style_apply import apply_palette, apply_stylesheet
 from ...themes import DRAWER_SPEC, HEROUI_COLORS, RADIUS
 from ...themes.theme_values import get_content_background
 from ...utils import clear_layout, safe_delete
@@ -162,7 +163,8 @@ class _DrawerPanel(QWidget):
         border = f"border: 1px solid {dc[800]};" if is_dark else "border: none;"
         fg = dc[100] if is_dark else dc[900]
 
-        self.setStyleSheet(
+        apply_stylesheet(
+            self,
             f"""
             #heroDrawer {{
                 background-color: rgba({bg.red()}, {bg.green()}, {bg.blue()}, {bg.alpha()});
@@ -172,16 +174,16 @@ class _DrawerPanel(QWidget):
                 border-bottom-right-radius: {br}px;
                 {border}
             }}
-            """
+            """,
         )
-        self._content.setStyleSheet(
-            f"#heroDrawerContent {{ background: transparent; color: {fg}; }}"
+        apply_stylesheet(
+            self._content, f"#heroDrawerContent {{ background: transparent; color: {fg}; }}"
         )
 
         # 同步 palette，让子孙 widget 能读到面板实际底色
         pal = self.palette()
         pal.setColor(QPalette.ColorRole.Window, QColor(bg))
-        self.setPalette(pal)
+        apply_palette(self, pal)
         self.update()
 
     def _bg(self) -> QColor:

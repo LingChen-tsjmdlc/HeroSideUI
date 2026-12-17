@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+import weakref
+
 from PySide6.QtCore import QEasingCurve, QEvent, QObject
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QApplication, QScrollBar
@@ -14,6 +16,7 @@ from ..animation.tween import stop_tween, tween_value
 from ..themes import HEROUI_COLORS
 from ..themes.shadow import SHADOW_COLOR
 from ._app_events import register_app_events, unregister_app_events
+from .style_apply import apply_stylesheet
 from .theme_provider import ThemeProvider
 
 VALID_COLORS = (
@@ -25,6 +28,7 @@ VALID_COLORS = (
     "danger",
 )
 _HOVER_EVENTS = (QEvent.Type.Enter, QEvent.Type.Leave)
+_BAR_EVENTS = (*_HOVER_EVENTS, QEvent.Type.Polish)
 _QSS_START = "/* HEROSIDEUI_SCROLLSTYLE_BEGIN */"
 _QSS_END = "/* HEROSIDEUI_SCROLLSTYLE_END */"
 
@@ -102,6 +106,9 @@ class ScrollStyle(QObject):
 
         self._applied: bool = False
         self._app_filter_installed: bool = False
+        self._styled_bars = weakref.WeakSet()
+        self._known_bars = weakref.WeakSet()
+        self._static_theme: str | None = None
 
         # 订阅主题变化
         try:
@@ -207,7 +214,7 @@ class ScrollStyle(QObject):
         # 立刻重设 stylesheet 让新色当前进度可见（不带动画）
         if self._applied:
             cur = float(getattr(bar, "_hs_scroll_progress", 0.0) or 0.0)
-            self._reapply_bar_style(bar, cur)
+            self._reapply_bar_style(bar, cur, use_static=True)
 
     def _resolve_bar_color(self, bar: QScrollBar) -> str:
         """查 bar 上注册的颜色意图，没有则返回全局色"""
@@ -223,20 +230,28 @@ class ScrollStyle(QObject):
         c = bar.property("_hs_scroll_color")
         return c is not None and c != "" and c in VALID_COLORS and c != self._color
 
-    def _reapply_bar_style(self, bar: QScrollBar, progress: float):
-        """根据当前进度重新画该 bar（用其专属或全局色）"""
+    def _reapply_bar_style(self, bar: QScrollBar, progress: float, *, use_static: bool = False):
+        """按当前进度应用局部颜色，初始化可沿用有效的全局样式。
+
+        Args:
+            bar: 目标滚动条。
+            progress: 当前悬停进度。
+            use_static: 允许初始化沿用同主题的全局样式。
+        """
+        self._known_bars.add(bar)
+        if (
+            use_static
+            and progress == 0.0
+            and self._static_theme == ThemeProvider.instance().current_theme
+            and not self._bar_uses_custom_color(bar)
+            and getattr(bar, "_hs_scroll_stylesheet", None) is None
+        ):
+            bar._hs_scroll_progress = 0.0
+            return
         is_dark = self._is_dark()
         color = self._resolve_bar_color(bar)
         normal, hover = self._resolve_handle_colors(color, is_dark)
-        if progress <= 0.0 and not self._bar_uses_custom_color(bar):
-            # 进度 0 + 全局色 → 直接清局部 stylesheet 让全局静态层接管
-            try:
-                bar.setStyleSheet("")
-            except RuntimeError:
-                pass
-            bar._hs_scroll_progress = 0.0
-            return
-        # 自定义色 或 进度>0 → setStyleSheet 让其生效
+        # 每条滚动条持有当前主题的局部颜色，主题切换只刷新滚动条。
         self._apply_progress_to_bar(bar, progress, normal, hover)
         bar._hs_scroll_progress = progress
 
@@ -398,18 +413,23 @@ QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {{
             border_color=static_border,
         )
         block = f"\n{_QSS_START}\n{static_qss}\n{_QSS_END}\n"
-        app.setStyleSheet((cleaned + block).lstrip())
+        stylesheet = (cleaned + block).lstrip()
+        if app.styleSheet() != stylesheet:
+            app.setStyleSheet(stylesheet)
+        self._static_theme = ThemeProvider.instance().current_theme
 
         # ---- 动画层：装 eventFilter（仅装一次）----
         if not self._app_filter_installed:
-            register_app_events(app, _HOVER_EVENTS, self.eventFilter)
+            register_app_events(app, _BAR_EVENTS, self.eventFilter)
             self._app_filter_installed = True
 
         self._applied = True
 
-        # 主题/配置变化后，已经被 hover 过的 bar 上还残留旧 stylesheet，要清掉让其回到全局静态值
-        # 但有自定义色（_hs_scroll_color）的 bar 要按其自定义色重新 reapply 当前进度
-        for bar in app.findChildren(QScrollBar):
+        # 配置变化时同步已有滚动条，保留每条滚动条的自定义色和当前进度。
+        for bar in app.allWidgets():
+            if not isinstance(bar, QScrollBar):
+                continue
+            self._known_bars.add(bar)
             cur = float(getattr(bar, "_hs_scroll_progress", 0.0) or 0.0)
             self._reapply_bar_style(bar, cur)
 
@@ -423,8 +443,17 @@ QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {{
         if cleaned != existing:
             app.setStyleSheet(cleaned.strip())
         if self._app_filter_installed:
-            unregister_app_events(app, _HOVER_EVENTS)
+            unregister_app_events(app, _BAR_EVENTS)
             self._app_filter_installed = False
+        from shiboken6 import isValid
+
+        for bar in list(self._styled_bars):
+            if isValid(bar):
+                stop_tween(bar, "_hs_scroll_anim_runner")
+                if bar.styleSheet() == getattr(bar, "_hs_scroll_stylesheet", None):
+                    bar.setStyleSheet(getattr(bar, "_hs_scroll_original_stylesheet", ""))
+                bar._hs_scroll_stylesheet = None
+        self._styled_bars.clear()
         self._applied = False
 
     # ============================================================
@@ -433,6 +462,11 @@ QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {{
     def eventFilter(self, obj, event):
         """拦截 QScrollBar 的 Enter/Leave 以驱动 hover 动画。"""
         kind = event.type()
+        if kind == QEvent.Type.Polish and isinstance(obj, QScrollBar):
+            self._known_bars.add(obj)
+            self._reapply_bar_style(
+                obj, float(getattr(obj, "_hs_scroll_progress", 0.0) or 0.0), use_static=True
+            )
         if kind in _HOVER_EVENTS and isinstance(obj, QScrollBar):
             self._animate_bar(obj, to_hover=(kind == QEvent.Type.Enter))
         return False
@@ -498,21 +532,29 @@ QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {{
             border_alpha = round(max_alpha * (1.0 - progress))
             border_color = self._border_color(border_alpha)
 
-        bar.setStyleSheet(
-            self._build_bar_qss(
-                thickness=round(thickness_now),
-                handle_color=c,
-                border_color=border_color,
-            )
+        if getattr(bar, "_hs_scroll_stylesheet", None) is None:
+            bar._hs_scroll_original_stylesheet = bar.styleSheet()
+        stylesheet = self._build_bar_qss(
+            thickness=round(thickness_now),
+            handle_color=c,
+            border_color=border_color,
         )
+        apply_stylesheet(bar, stylesheet)
+        bar._hs_scroll_stylesheet = stylesheet
+        self._styled_bars.add(bar)
 
     def _reset_bar_to_normal(self, bar: QScrollBar, *, animate: bool):
-        """把单条 bar 重置回 normal 状态（清除局部 stylesheet 让全局生效）"""
+        """停止单条滚动条过渡并应用当前主题的默认进度。
+
+        Args:
+            bar: 要恢复默认进度的滚动条。
+            animate: 保留的兼容参数，恢复操作同步完成。
+        """
         # 停掉它身上的动画
         stop_tween(bar, "_hs_scroll_anim_runner")
-        # 清局部 stylesheet → 让全局 QApplication QSS 接管
+        # 保留局部主题配色，下一次主题广播只需刷新滚动条。
         try:
-            bar.setStyleSheet("")
+            self._reapply_bar_style(bar, 0.0)
         except RuntimeError:
             pass  # bar 可能已销毁
         # 进度回到 0
@@ -530,6 +572,19 @@ QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {{
             self.apply_global()
 
     def _on_theme_changed(self, _theme: str):
-        """主题变化时重新应用全局样式。"""
+        """主题变化时刷新已登记的滚动条。
+
+        Args:
+            _theme: 主题管理器发出的新主题。
+        """
         if self._applied:
-            self.apply_global()
+            app = QApplication.instance()
+            if app is not None:
+                from shiboken6 import isValid
+
+                for bar in list(self._known_bars):
+                    if isValid(bar):
+                        stop_tween(bar, "_hs_scroll_anim_runner")
+                        self._reapply_bar_style(
+                            bar, float(getattr(bar, "_hs_scroll_progress", 0.0) or 0.0)
+                        )

@@ -14,6 +14,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QWidget
 
 from ...core import make_text_qfont
+from ...core.style_apply import apply_font
 from ...themes import HEROUI_COLORS
 from ...themes.theme_values import get_content_background, get_foreground
 from ...themes.width import SUGGESTED_WIDTH
@@ -94,7 +95,7 @@ class Radio(RadioBase):
     # ============================================================
     def _refresh_geometry(self):
         """套用标题字体后委托父类刷新几何。"""
-        self.setFont(self._label_font())
+        apply_font(self, self._label_font())
         super()._refresh_geometry()
 
     def sizeHint(self) -> QSize:

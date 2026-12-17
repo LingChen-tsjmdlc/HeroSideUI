@@ -8,7 +8,6 @@ from PySide6.QtCore import (
     QEvent,
     QObject,
     QPoint,
-    QPropertyAnimation,
     Qt,
     Signal,
 )
@@ -17,6 +16,7 @@ from PySide6.QtWidgets import QWidget
 
 from ..themes.theme_values import get_color_foreground
 from ..utils.rounded_rect import rounded_rect_path
+from ._transition import SharedPropertyAnimation
 
 
 class _SingleRipple(QObject):
@@ -51,7 +51,7 @@ class _SingleRipple(QObject):
         self._color = QColor(color)
         self._progress = 0.0
 
-        self._anim = QPropertyAnimation(self, b"progress")
+        self._anim = SharedPropertyAnimation(self, b"progress")
         self._anim.setStartValue(0.0)
         self._anim.setEndValue(1.0)
         self._anim.setDuration(duration_ms)

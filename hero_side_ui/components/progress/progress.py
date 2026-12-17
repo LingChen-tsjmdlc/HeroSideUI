@@ -92,22 +92,28 @@ class _LinearTrack(QWidget):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
         # indeterminate 滑块动画（复用 IndeterminateBarAnimation）
-        self._indet_loop = IndeterminateBarAnimation(
-            owner=self,
-            duration=1500,
-            bar_ratio=0.4,
-        )
+        self._indet_driver = None
 
         # 确定态：progress_px 动画（跟随 owner 宽度 * ratio）
         self._anim_ratio = 0.0
         self._ratio_anim = None
 
         # striped 条带流动（复用 StripeFlowAnimation）
-        self._stripe_flow = StripeFlowAnimation(
-            owner=self,
-            period=32.0,
-            duration=1000,
-        )
+        self._stripe_driver = None
+
+    @property
+    def _indet_loop(self):
+        """首次进入未定态时建立滑块循环。"""
+        if self._indet_driver is None:
+            self._indet_driver = IndeterminateBarAnimation(self, duration=1500, bar_ratio=0.4)
+        return self._indet_driver
+
+    @property
+    def _stripe_flow(self):
+        """首次使用斜纹时建立流动循环。"""
+        if self._stripe_driver is None:
+            self._stripe_driver = StripeFlowAnimation(self, period=32.0, duration=1000)
+        return self._stripe_driver
 
     # ----- Qt Properties -----
     def _get_ratio(self) -> float:
@@ -124,8 +130,14 @@ class _LinearTrack(QWidget):
         Args:
             v: 新的进度比（0..1）。
         """
+        previous = self._anim_ratio
+        if previous == v:
+            return
         self._anim_ratio = v
-        self.update()
+        margin = self.height() // 2 + 2
+        left = max(0, int(min(previous, v) * self.width()) - margin)
+        right = min(self.width(), int(max(previous, v) * self.width()) + margin)
+        self.update(left, 0, right - left, self.height())
 
     anim_ratio = Property(float, _get_ratio, _set_ratio)
 
@@ -137,7 +149,8 @@ class _LinearTrack(QWidget):
 
     def stop_indeterminate(self):
         """停止未定态滑块循环。"""
-        self._indet_loop.stop()
+        if self._indet_driver is not None:
+            self._indet_driver.stop()
 
     def start_stripe_flow(self):
         """启动斜纹流动循环。"""
@@ -145,7 +158,8 @@ class _LinearTrack(QWidget):
 
     def stop_stripe_flow(self):
         """停止斜纹流动循环。"""
-        self._stripe_flow.stop()
+        if self._stripe_driver is not None:
+            self._stripe_driver.stop()
 
     def animate_to(self, ratio: float, disable_animation: bool = False):
         """把绘制进度过渡到目标比例。
@@ -359,7 +373,6 @@ class Progress(QWidget):
         self._theme = self._resolve_theme(theme)
 
         self._setup_ui()
-        self._apply_styles()
         self._refresh_text_labels()
 
         # 启动动画/刷新 indicator
@@ -396,20 +409,37 @@ class Progress(QWidget):
         self._label_row = QHBoxLayout()
         self._label_row.setContentsMargins(0, 0, 0, 0)
         self._label_row.setSpacing(8)
-        self._label = Text("", selectable=False)
+        self._label_row_widget = QWidget(self)
+        cfg = PROGRESS_SIZES.get(self._size, PROGRESS_SIZES["md"])
+        text_color = self._text_color()
+        self._label = Text(
+            self._label_text or "",
+            size=cfg["label_font_size"],
+            color=text_color,
+            selectable=False,
+            theme=self._theme_mode,
+            parent=self._label_row_widget,
+        )
         self._label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        self._value_label = Text("", selectable=False)
+        self._value_label = Text(
+            "",
+            size=cfg["value_font_size"],
+            color=text_color,
+            selectable=False,
+            theme=self._theme_mode,
+            parent=self._label_row_widget,
+        )
         self._value_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self._value_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self._label_row.addWidget(self._label, 0, Qt.AlignmentFlag.AlignLeft)
         self._label_row.addStretch()
         self._label_row.addWidget(self._value_label, 0, Qt.AlignmentFlag.AlignRight)
-        self._label_row_widget = QWidget(self)
         self._label_row_widget.setLayout(self._label_row)
         self._layout.addWidget(self._label_row_widget)
 
         # track
         self._track = _LinearTrack(owner=self, parent=self)
+        self._track.setFixedHeight(self._track_height())
         self._layout.addWidget(self._track)
 
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
@@ -652,6 +682,8 @@ class Progress(QWidget):
         Note:
             由 Provider 回调触发，不走 set_theme 以免重复注册。
         """
+        if self._theme == theme:
+            return
         self._theme = theme
         self._apply_styles()
 

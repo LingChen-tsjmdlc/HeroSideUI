@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 from ...animation import PressScaleEffect, RippleOverlay, tween_property
 from ...core import ThemeProvider
 from ...core.shadow_paint import ShadowController
+from ...core.style_apply import apply_palette, apply_stylesheet
 from ...themes import HEROUI_COLORS, RADIUS
 from ...themes.theme_values import get_content_background, get_foreground
 from ...utils import hex_to_rgba
@@ -45,7 +46,7 @@ def _sync_word_wrap_label_height(label: QLabel) -> None:
     if not label.wordWrap() or label.width() <= 0:
         return
     h = label.heightForWidth(label.width())
-    if h > 0:
+    if h > 0 and label.minimumHeight() != h:
         label.setMinimumHeight(h)
 
 
@@ -73,7 +74,9 @@ class CardHeader(QWidget):
         Args:
             p: 内边距，单位像素。
         """
-        self._layout.setContentsMargins(p, p, p, p)
+        margins = self._layout.contentsMargins()
+        if (margins.left(), margins.top(), margins.right(), margins.bottom()) != (p, p, p, p):
+            self._layout.setContentsMargins(p, p, p, p)
 
 
 class CardBody(QWidget):
@@ -100,7 +103,9 @@ class CardBody(QWidget):
         Args:
             p: 内边距，单位像素。
         """
-        self._layout.setContentsMargins(p, p, p, p)
+        margins = self._layout.contentsMargins()
+        if (margins.left(), margins.top(), margins.right(), margins.bottom()) != (p, p, p, p):
+            self._layout.setContentsMargins(p, p, p, p)
 
     def resizeEvent(self, event):
         """尺寸变化后同步内部换行 label 的最小高度。
@@ -114,7 +119,6 @@ class CardBody(QWidget):
         # 根据当前实际宽度把 wrapped label 的最小高度同步到 heightForWidth。
         for label in self.findChildren(QLabel):
             _sync_word_wrap_label_height(label)
-        self._layout.invalidate()
 
 
 class CardFooter(QWidget):
@@ -142,7 +146,9 @@ class CardFooter(QWidget):
         Args:
             p: 内边距，单位像素。
         """
-        self._layout.setContentsMargins(p, p, p, p)
+        margins = self._layout.contentsMargins()
+        if (margins.left(), margins.top(), margins.right(), margins.bottom()) != (p, p, p, p):
+            self._layout.setContentsMargins(p, p, p, p)
 
     def set_blurred(self, b: bool):
         """记录磨砂态标记（样式由 Card 统一下发）。
@@ -283,7 +289,8 @@ class Card(CardPressMixin, QWidget):
 
         self.setMouseTracking(True)
         # 内容子树里的文字等子控件会吃掉鼠标事件：装过滤器转发按压给 Card
-        self.install_press_forwarding(self._content)
+        if self._is_pressable:
+            self.install_press_forwarding(self._content)
 
     def _sync_shadow(self) -> None:
         """把当前档位、圆角、主题同步给阴影层；禁用时不显示阴影。"""
@@ -378,13 +385,16 @@ class Card(CardPressMixin, QWidget):
         else:
             border = "border: none;"
 
-        self._content.setStyleSheet(f"""
+        apply_stylesheet(
+            self._content,
+            f"""
             #heroCard {{
                 background-color: rgba({bg.red()}, {bg.green()}, {bg.blue()}, {bg.alpha()});
                 border-radius: {r}px;
                 {border}
             }}
-        """)
+        """,
+        )
 
         # 同步 _content 的 palette.Window = QSS 实际画的底色。
         # QSS 自身不触达 palette,但子孙 widget 通过 Qt palette propagation
@@ -393,7 +403,7 @@ class Card(CardPressMixin, QWidget):
         # 仅改 Window——严禁动 Base/Text(MEMORY 22/23 Input 挖空坑)。
         pal = self._content.palette()
         pal.setColor(QPalette.ColorRole.Window, QColor(bg))
-        self._content.setPalette(pal)
+        apply_palette(self._content, pal)
 
     # ============================================================
     # 三层装配
@@ -490,9 +500,11 @@ class Card(CardPressMixin, QWidget):
         # disabled: 整体半透明（挂在 _content 上）
         if hasattr(self, "_content") and self._content is not None:
             if self._is_disabled:
-                eff = QGraphicsOpacityEffect(self._content)
+                eff = self._content.graphicsEffect()
+                if not isinstance(eff, QGraphicsOpacityEffect):
+                    eff = QGraphicsOpacityEffect(self._content)
+                    self._content.setGraphicsEffect(eff)
                 eff.setOpacity(0.5)
-                self._content.setGraphicsEffect(eff)
             elif self._is_pressable:
                 # pressable 模式: _content 上已挂 PressScaleEffect，不要覆盖
                 pass
@@ -527,20 +539,26 @@ class Card(CardPressMixin, QWidget):
 
         if self._header:
             self._header.set_padding(p)
-            self._header.setStyleSheet(f"""
+            apply_stylesheet(
+                self._header,
+                f"""
                 #heroCardHeader {{
                     background: transparent; border: none;
                     border-top-left-radius: {r}px; border-top-right-radius: {r}px;
                     color: {tc};
-                }}""")
+                }}""",
+            )
 
         if self._body:
             self._body.set_padding(p)
-            self._body.setStyleSheet(f"""
+            apply_stylesheet(
+                self._body,
+                f"""
                 #heroCardBody {{
                     background: transparent; border: none;
                     color: {tc};
-                }}""")
+                }}""",
+            )
 
         if self._footer:
             self._footer.set_padding(p)
@@ -548,12 +566,15 @@ class Card(CardPressMixin, QWidget):
             if self._is_footer_blurred:
                 fbg = hex_to_rgba(get_content_background(self._theme), 0.7)
                 fex = "border-top: 1px solid rgba(255, 255, 255, 0.1);"
-            self._footer.setStyleSheet(f"""
+            apply_stylesheet(
+                self._footer,
+                f"""
                 #heroCardFooter {{
                     background-color: {fbg}; border: none;
                     border-bottom-left-radius: {r}px; border-bottom-right-radius: {r}px;
                     color: {stc}; {fex}
-                }}""")
+                }}""",
+            )
 
     def _resolve_radius(self) -> int:
         """解析圆角像素值。
@@ -673,6 +694,8 @@ class Card(CardPressMixin, QWidget):
         Note:
             广播入口不重新 register/unregister，也不改 _theme_mode。
         """
+        if self._theme == theme:
+            return
         self._theme = theme
         self._apply_styles()
 
@@ -709,6 +732,8 @@ class Card(CardPressMixin, QWidget):
             关闭时不销毁 overlay，只 set_enabled(False)，
             再次开启可复用同一实例。
         """
+        if v and not self._is_pressable:
+            self.install_press_forwarding(self._content)
         self._is_pressable = v
         if v and not self._press_scale:
             self._press_scale = PressScaleEffect(target=self._content)

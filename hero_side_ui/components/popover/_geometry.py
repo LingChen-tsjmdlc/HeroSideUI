@@ -75,7 +75,7 @@ class _PopoverGeometryMixin:
             pos: 浮层左上角的全局坐标。
         """
         ml, mt, mr, mb = self._frame_margins()
-        size = self.sizeHint()
+        size = self.size()
         return QRect(
             pos.x() + ml,
             pos.y() + mt,
@@ -97,10 +97,14 @@ class _PopoverGeometryMixin:
             保证箭头所在边的额外边距、窗口尺寸与位置三者一致。
         """
         self._actual_placement = place
-        self._outer.setContentsMargins(*self._frame_margins())
-        self.adjustSize()
-        # adjustSize 在某些平台上只采用当前可用宽度，显式 resize 到 sizeHint 才可靠
-        self.resize(self.sizeHint())
+        margins = self._frame_margins()
+        current = self._outer.contentsMargins()
+        if (current.left(), current.top(), current.right(), current.bottom()) != margins:
+            self._outer.setContentsMargins(*margins)
+        self._outer.activate()
+        size = self.sizeHint()
+        if self.size() != size:
+            self.resize(size)
         pos = self._compute_pos_for(place, tr_pos, tr_w, tr_h)
         return pos, self._body_at(pos)
 
@@ -117,6 +121,7 @@ class _PopoverGeometryMixin:
             主体本身大于可用区域时，剩余部分仍由宿主裁剪。
         """
         register_host(self, trigger)
+        self.ensurePolished()
         tr_pos = trigger.mapToGlobal(QPoint(0, 0))
         tr_w, tr_h = trigger.width(), trigger.height()
         candidates = [self._placement]
@@ -163,8 +168,7 @@ class _PopoverGeometryMixin:
             箭头与 trigger 之间保留 6px 空气间隙；start/end 变体做
             顶/底对齐偏移。
         """
-        my_w = self.sizeHint().width()
-        my_h = self.sizeHint().height()
+        my_w, my_h = self.width(), self.height()
         x, y = tr_pos.x(), tr_pos.y()
 
         # frame_margins: (left, top, right, bottom)。我们 sizeHint 包含了

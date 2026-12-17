@@ -97,6 +97,8 @@ class CardPressMixin:
             同一个事件会沿子控件到父控件传播多次，用 _handled_mouse 去重；
             标记在本次事件分派结束后由定时器清除。
         """
+        if not self._is_pressable:
+            return False
         if event.type() == QEvent.Type.ChildAdded:
             child = event.child()
             if isinstance(child, QWidget):

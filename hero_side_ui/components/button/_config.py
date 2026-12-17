@@ -128,6 +128,7 @@ class ButtonConfigMixin:
             return
         previous = self._effective_options
         self._effective_options = effective
+        theme_only = changed == {"theme"} and not force_style
         self._applying_options = True
         try:
             for key, value in effective.items():
@@ -151,20 +152,21 @@ class ButtonConfigMixin:
                 "icon_only",
                 "theme",
             }:
-                self._apply_styles()
+                self._apply_styles(theme_only=theme_only)
                 self._update_ripple_color()
                 self._refresh_icon()
             if geometry:
                 self._apply_geometry()
             if "is_disabled" in changed:
                 QPushButton.setEnabled(self, not self._is_disabled)
-            if self._options_ready:
+            if self._options_ready and not theme_only:
                 self._sync_animations()
                 self._sync_shadow()
         finally:
             self._applying_options = False
             self._geometry_change = False
-        self.updateGeometry()
+        if not theme_only:
+            self.updateGeometry()
         self.configuration_changed.emit()
 
     def _sync_animations(self):

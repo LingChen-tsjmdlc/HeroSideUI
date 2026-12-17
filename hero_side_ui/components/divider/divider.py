@@ -5,6 +5,7 @@ from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen
 from PySide6.QtWidgets import QFrame, QSizePolicy
 
 from ...core import FontProvider, ThemeProvider
+from ...core.style_apply import apply_stylesheet
 from ...themes import DIVIDER_SIZES, HEROUI_COLORS
 from ...themes.width import SUGGESTED_WIDTH
 
@@ -114,8 +115,8 @@ class Divider(QFrame):
             self.setMaximumHeight(16777215)  # 清理可能的 setFixedHeight 残留
             self.setMinimumHeight(0)
             self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
-            self.setStyleSheet(
-                f"#heroDivider {{ background-color: {self._line_color()}; border: none; }}"
+            apply_stylesheet(
+                self, f"#heroDivider {{ background-color: {self._line_color()}; border: none; }}"
             )
         elif self._has_text_mode():
             # 水平 + 带文字：paintEvent 自绘；高度 = 文字行高 + 上下留白
@@ -126,7 +127,7 @@ class Divider(QFrame):
             self.setMaximumWidth(16777215)
             self.setMinimumWidth(0)
             self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-            self.setStyleSheet("")  # 清空 QSS，交给 paintEvent
+            apply_stylesheet(self, "")  # 清空 QSS，交给 paintEvent
             self.update()
         else:
             # 水平 + 无文字：1px 实线，QSS 背景
@@ -135,8 +136,8 @@ class Divider(QFrame):
             self.setMaximumWidth(16777215)
             self.setMinimumWidth(0)
             self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-            self.setStyleSheet(
-                f"#heroDivider {{ background-color: {self._line_color()}; border: none; }}"
+            apply_stylesheet(
+                self, f"#heroDivider {{ background-color: {self._line_color()}; border: none; }}"
             )
 
     def _apply_font(self):
@@ -266,6 +267,8 @@ class Divider(QFrame):
         Note:
             广播入口不重新 register/unregister，只更新主题并重算样式。
         """
+        if self._theme == theme:
+            return
         self._theme = theme
         self._apply_styles()
 

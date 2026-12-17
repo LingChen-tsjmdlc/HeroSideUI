@@ -2,10 +2,11 @@
 新组件用 Icon；新渲染代码用 hero_side_ui.icons。
 """
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QPixmap
 
-from ..icons import IconNotFoundError, get_icon, resolve_icon
+from ..icons import IconNotFoundError, resolve_icon
+from ..icons._snapshot import static_pixmap
 from ..themes.theme_values import get_foreground
 
 
@@ -46,16 +47,8 @@ def load_svg_icon(
     else:
         tint = color
     try:
-        icon = get_icon(
-            resolved,
-            size=size,
-            color=tint,
-            color_light_theme=tint,
-            color_dark_theme=tint,
-            opacity=1.0,
-        )
+        return static_pixmap(resolved, size, tint)
     except (FileNotFoundError, IconNotFoundError):
         pixmap = QPixmap(size, size)
         pixmap.fill(Qt.GlobalColor.transparent)
         return pixmap
-    return icon.pixmap(QSize(size, size), 1.0)

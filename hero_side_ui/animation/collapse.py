@@ -9,6 +9,8 @@ from PySide6.QtCore import (
 )
 from PySide6.QtWidgets import QGraphicsOpacityEffect, QWidget
 
+from ._transition import SharedPropertyAnimation
+
 
 class CollapseAnimation(QObject):
     """协调内容高度与透明度的展开和收起。
@@ -50,10 +52,12 @@ class CollapseAnimation(QObject):
         if self._opacity_effect is not None:
             content.setGraphicsEffect(self._opacity_effect)
 
-        self._height_anim = QPropertyAnimation(wrapper, b"maximumHeight")
+        self._height_anim = SharedPropertyAnimation(wrapper, b"maximumHeight")
         self._height_anim.finished.connect(self._on_height_finished)
 
-        self._opacity_anim = QPropertyAnimation(self._opacity_effect, b"opacity") if fade else None
+        self._opacity_anim = (
+            SharedPropertyAnimation(self._opacity_effect, b"opacity") if fade else None
+        )
 
         self._apply_limit()
 

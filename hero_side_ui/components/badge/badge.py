@@ -80,6 +80,13 @@ class _BadgeMark(QWidget):
             radius: 圆角半径，单位像素。
         """
         # 形参：bg 底色；border_color 描边色（None 无边框）；border_width 描边宽；radius 圆角
+        if (self._bg, self._border_color, self._border_width, self._radius) == (
+            bg,
+            border_color,
+            border_width,
+            radius,
+        ):
+            return
         self._bg = bg
         self._border_color = border_color
         self._border_width = border_width
@@ -378,13 +385,15 @@ class Badge(QWidget):
         if self._anim is not None:
             return
         if self._styles.get("has_shadow") and self._styles.get("shadow_color"):
-            eff = QGraphicsDropShadowEffect(self._badge)
+            eff = self._badge.graphicsEffect()
+            if not isinstance(eff, QGraphicsDropShadowEffect):
+                eff = QGraphicsDropShadowEffect(self._badge)
+                self._badge.setGraphicsEffect(eff)
             eff.setBlurRadius(12)
             eff.setOffset(0, 2)
             c = QColor(self._styles["shadow_color"])
             c.setAlphaF(0.45)
             eff.setColor(c)
-            self._badge.setGraphicsEffect(eff)
         else:
             self._badge.setGraphicsEffect(None)
 
@@ -605,6 +614,8 @@ class Badge(QWidget):
         Note:
             广播入口不重新 register/unregister，也不改 _theme_mode。
         """
+        if self._theme == theme:
+            return
         self._theme = theme
         self._label.set_theme(theme)
         self._apply_styles()

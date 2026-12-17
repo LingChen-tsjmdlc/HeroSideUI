@@ -1,0 +1,38 @@
+[
+  {
+    "name": "light-dpr1-opacity0.0",
+    "equal": true,
+    "actual_sha256": "06b6886d04524aee9e3fbfb25b6d1e8edae6f842a7bdc6039913b377c1fbd230",
+    "expected_sha256": "06b6886d04524aee9e3fbfb25b6d1e8edae6f842a7bdc6039913b377c1fbd230"
+  },
+  {
+    "name": "light-dpr1-opacity0.4",
+    "equal": true,
+    "actual_sha256": "f0f84f36bccd3de342f915bd9515d8f9ed9b6ccaede729085d0d8b05c2553923",
+    "expected_sha256": "f0f84f36bccd3de342f915bd9515d8f9ed9b6ccaede729085d0d8b05c2553923"
+  },
+  {
+    "name": "light-dpr1-opacity1.0",
+    "equal": true,
+    "actual_sha256": "fc85692cfc4fa39bda590118ddbd34df4282f2626f0d5a875a32de0350953cd8",
+    "expected_sha256": "fc85692cfc4fa39bda590118ddbd34df4282f2626f0d5a875a32de0350953cd8"
+  },
+  {
+    "name": "dark-dpr1-opacity0.0",
+    "equal": true,
+    "actual_sha256": "06b6886d04524aee9e3fbfb25b6d1e8edae6f842a7bdc6039913b377c1fbd230",
+    "expected_sha256": "06b6886d04524aee9e3fbfb25b6d1e8edae6f842a7bdc6039913b377c1fbd230"
+  },
+  {
+    "name": "dark-dpr1-opacity0.4",
+    "equal": true,
+    "actual_sha256": "7aa902110515a517b390aef16499062dd5d9d074e26069295eeb4e87c34593f3",
+    "expected_sha256": "7aa902110515a517b390aef16499062dd5d9d074e26069295eeb4e87c34593f3"
+  },
+  {
+    "name": "dark-dpr1-opacity1.0",
+    "equal": true,
+    "actual_sha256": "5401d71f66640a6f92a8e16061e2939af74024279eff156cf0bd84838ba2d84f",
+    "expected_sha256": "5401d71f66640a6f92a8e16061e2939af74024279eff156cf0bd84838ba2d84f"
+  }
+]

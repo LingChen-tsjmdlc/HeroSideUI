@@ -47,8 +47,17 @@ _ACTION_SIDES = {"sm": 22, "md": 24, "lg": 28}
 class _Keycaps(QWidget):
     """以完整尺寸显示各段组合键，由外层视口决定可见范围。"""
 
-    def __init__(self, limit: int, *, size: str, theme: str, use_icons: bool):
-        super().__init__()
+    def __init__(self, limit: int, *, size: str, theme: str, use_icons: bool, parent=None):
+        """创建按需要扩展的快捷键分组。
+
+        Args:
+            limit: 最多显示的快捷键段数。
+            size: 键帽尺寸。
+            theme: 主题模式。
+            use_icons: 是否显示按键图标。
+            parent: Qt 父控件。
+        """
+        super().__init__(parent)
         self._size = size
         self._theme = theme
         self._use_icons = use_icons
@@ -61,17 +70,7 @@ class _Keycaps(QWidget):
         layout.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         self._groups: list[tuple[QWidget, list[Kbd], list[Text]]] = []
         self._separators = []
-        for index in range(limit):
-            if index:
-                separator = Text(",", size="sm", theme=theme, selectable=False)
-                self._separators.append(separator)
-                layout.addWidget(separator)
-            group = QWidget()
-            keys_layout = QHBoxLayout(group)
-            keys_layout.setContentsMargins(0, 0, 0, 0)
-            keys_layout.setSpacing(4)
-            self._groups.append((group, [], []))
-            layout.addWidget(group)
+        self._limit = limit
 
     def set_sequence(self, sequence: QKeySequence) -> None:
         """更新各段的键帽、分隔符和完整提示文字。"""
@@ -80,10 +79,27 @@ class _Keycaps(QWidget):
         )
         swap = not QApplication.testAttribute(Qt.ApplicationAttribute.AA_MacDontSwapCtrlAndMeta)
         parts = sequence_parts(sequence)
+        signature = (parts, platform, swap, self._use_icons)
+        if signature == getattr(self, "_sequence_signature", None):
+            return
+        layout = self.layout()
+        for index in range(len(self._groups), min(len(parts), self._limit)):
+            if index:
+                separator = Text(",", size="sm", theme=self._theme, selectable=False, parent=self)
+                self._separators.append(separator)
+                layout.addWidget(separator)
+            group = QWidget(self)
+            keys_layout = QHBoxLayout(group)
+            keys_layout.setContentsMargins(0, 0, 0, 0)
+            keys_layout.setSpacing(4)
+            self._groups.append((group, [], []))
+            layout.addWidget(group)
         labels = [keycap_tokens(part, platform=platform, swap_ctrl_meta=swap) for part in parts]
         self.display_text = ", ".join("+".join(keys) for keys in labels)
         for index, (group, caps, plus_signs) in enumerate(self._groups):
-            group.setVisible(index < len(parts))
+            visible = index < len(parts)
+            if group.isHidden() == visible:
+                group.setVisible(visible)
             if index >= len(parts):
                 continue
             keys = labels[index]
@@ -93,17 +109,28 @@ class _Keycaps(QWidget):
                 )
             while len(caps) < len(keys):
                 if caps:
-                    plus = Text("+", size="sm", theme=self._theme, selectable=False)
+                    plus = Text("+", size="sm", theme=self._theme, selectable=False, parent=group)
                     plus_signs.append(plus)
                     group.layout().addWidget(plus)
-                cap = Kbd(size=self._size, theme=self._theme, platform=platform)
+                token = keys[len(caps)]
+                cap = Kbd(
+                    children="" if self._use_icons else token,
+                    keys=token if self._use_icons else None,
+                    size=self._size,
+                    theme=self._theme,
+                    platform=platform,
+                    parent=group,
+                )
                 caps.append(cap)
                 group.layout().addWidget(cap)
             for plus_index, plus in enumerate(plus_signs, start=1):
-                plus.setVisible(plus_index < len(keys))
+                visible = plus_index < len(keys)
+                if plus.isHidden() == visible:
+                    plus.setVisible(visible)
             for key_index, cap in enumerate(caps):
                 visible = key_index < len(keys)
-                cap.setVisible(visible)
+                if cap.isHidden() == visible:
+                    cap.setVisible(visible)
                 if not visible:
                     continue
                 token = keys[key_index]
@@ -112,10 +139,15 @@ class _Keycaps(QWidget):
                 elif not self._use_icons and cap.children_text() != token:
                     cap.set_children(token)
         for index, separator in enumerate(self._separators, start=1):
-            separator.setVisible(index < len(parts))
+            visible = index < len(parts)
+            if separator.isHidden() == visible:
+                separator.setVisible(visible)
+        self._sequence_signature = signature
 
     def set_theme(self, theme: str) -> None:
         """切换按键与分隔符的主题。"""
+        if self._theme == theme:
+            return
         self._theme = theme
         for _, caps, plus_signs in self._groups:
             for widget in (*caps, *plus_signs):
@@ -123,13 +155,36 @@ class _Keycaps(QWidget):
         for separator in self._separators:
             separator.set_theme(theme)
 
+    def _apply_provider_theme(self, theme: str) -> None:
+        """同步已存在的键帽并保留自动主题模式。
+
+        Args:
+            theme: 当前有效主题。
+        """
+        for _, caps, plus_signs in self._groups:
+            for widget in (*caps, *plus_signs):
+                widget._apply_provider_theme(theme)
+        for separator in self._separators:
+            separator._apply_provider_theme(theme)
+
 
 class _KeycapScroll(ScrollShadow):
     """用隐藏滚动条的透明视口摆放键帽。"""
 
-    def __init__(self, keycaps: _Keycaps, *, theme: str):
+    def __init__(self, keycaps: _Keycaps, *, theme: str, parent=None):
+        """创建键帽的水平滚动视口。
+
+        Args:
+            keycaps: 显示完整快捷键的控件。
+            theme: 主题模式。
+            parent: Qt 父控件。
+        """
         super().__init__(
-            orientation="horizontal", hide_scrollbar=True, is_enabled=False, theme=theme
+            orientation="horizontal",
+            hide_scrollbar=True,
+            is_enabled=False,
+            theme=theme,
+            parent=parent,
         )
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
@@ -152,8 +207,13 @@ class _KeycapScroll(ScrollShadow):
 class _CaptureField(QWidget):
     """承接卡片内部的键盘焦点与录制操作。"""
 
-    def __init__(self):
-        super().__init__()
+    def __init__(self, parent=None):
+        """创建录制焦点区域。
+
+        Args:
+            parent: Qt 父控件。
+        """
+        super().__init__(parent)
         self._keyboard_focus = False
 
     def focusInEvent(self, event):
@@ -284,14 +344,16 @@ class ShortcutEditor(QWidget):
         self._global_error: str | None = None
         self._global_failed_value: str | None = None
 
-        self._label = Text(label, weight="medium", selectable=False, theme=theme)
-        self._status = Text("录制中", size="sm", color="primary-500", selectable=False, theme=theme)
+        self._label = Text(label, weight="medium", selectable=False, theme=theme, parent=self)
+        self._status = Text(
+            "录制中", size="sm", color="primary-500", selectable=False, theme=theme, parent=self
+        )
         self._status.hide()
-        self._card = Card(radius=radius, shadow=shadow, full_width=True, theme=theme)
-        body = CardBody()
+        self._card = Card(radius=radius, shadow=shadow, full_width=True, theme=theme, parent=self)
+        body = CardBody(self._card._content)
         self._card.add_body(body)
-
-        self._field = _CaptureField()
+        self._body = body
+        self._field = _CaptureField(body)
         self._field.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._field.setAccessibleName(label or "快捷键")
         self._field.setMinimumHeight(KBD_SIZE_TABLE[size]["min_height"] + 2)
@@ -299,11 +361,20 @@ class ShortcutEditor(QWidget):
         self._field_layout = QStackedLayout(self._field)
         self._field_layout.setContentsMargins(2, 1, 2, 1)
         self._keycaps = _Keycaps(
-            self._limit, size=size, theme=theme, use_icons=key_display == "icon"
+            self._limit,
+            size=size,
+            theme=theme,
+            use_icons=key_display == "icon",
+            parent=self._field,
         )
-        self._keycap_scroll = _KeycapScroll(self._keycaps, theme=theme)
+        self._keycap_scroll = _KeycapScroll(self._keycaps, theme=theme, parent=self._field)
         self._summary = Text(
-            "未绑定", size="sm", color="default-500", selectable=False, theme=theme
+            "未绑定",
+            size="sm",
+            color="default-500",
+            selectable=False,
+            theme=theme,
+            parent=self._field,
         )
         self._summary.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         self._summary.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
@@ -314,11 +385,13 @@ class ShortcutEditor(QWidget):
         self._outside_click = QTimer(self, singleShot=True, interval=0)
         self._outside_click.timeout.connect(self.cancel)
 
-        self._record = self._action_button("herosideui--pencil", "编辑快捷键", size, theme)
+        self._record = self._action_button("herosideui--pencil", "编辑快捷键", size, theme, body)
         self._clear = self._action_button(
-            "material-symbols--backspace-outline", "清空快捷键", size, theme
+            "material-symbols--backspace-outline", "清空快捷键", size, theme, body
         )
-        self._accept = self._action_button("lucide--check", "结束录制并保存（Enter）", size, theme)
+        self._accept = self._action_button(
+            "lucide--check", "结束录制并保存（Enter）", size, theme, body, color="success"
+        )
         self._record.clicked.connect(self.start_recording)
         self._clear.clicked.connect(self._clear_draft)
         self._accept.clicked.connect(self.accept)
@@ -339,6 +412,7 @@ class ShortcutEditor(QWidget):
             selectable=False,
             theme=theme,
             word_wrap=True,
+            parent=self,
         )
 
         layout = QVBoxLayout(self)
@@ -364,21 +438,42 @@ class ShortcutEditor(QWidget):
             self.set_register_global(True)
         else:
             self._refresh()
+        self._theme_mode = theme
+        self._theme = self._card._theme
+        if theme == "auto":
+            from ...core import ThemeProvider
+
+            ThemeProvider.instance().register(self)
 
     @staticmethod
-    def _action_button(icon: str, label: str, size: str, theme: str) -> Button:
-        """用同尺寸图标按钮保持卡片在录制前后的行高。"""
+    def _action_button(
+        icon: str, label: str, size: str, theme: str, parent=None, *, color="default"
+    ) -> Button:
+        """用同尺寸图标按钮保持卡片在录制前后的行高。
+
+        Args:
+            icon: 按钮图标名。
+            label: 无障碍说明与悬停提示。
+            size: 编辑器尺寸。
+            theme: 主题模式。
+            parent: Qt 父控件。
+            color: 初始按钮颜色，录制状态刷新时同步有效颜色。
+
+        Returns:
+            已配置最终尺寸与图标的按钮。
+        """
         side = _ACTION_SIDES[size]
         button = Button(
             variant="bordered",
-            color="default",
+            color=color,
             size="sm",
             icon_only=True,
             icon=icon,
             icon_size=side // 2 + 1,
             theme=theme,
+            parent=parent,
+            icon_only_side=side,
         )
-        button.set_icon_only_side(side)
         button.setAccessibleName(label)
         button.setToolTip(label)
         return button
@@ -565,13 +660,42 @@ class ShortcutEditor(QWidget):
 
     def set_theme(self, theme: str) -> None:
         """切换卡片、按键提示与按钮的主题。"""
+        from ...core import ThemeProvider
+
+        self._theme_mode = theme
+        if theme == "auto":
+            ThemeProvider.instance().register(self)
+        else:
+            ThemeProvider.instance().unregister(self)
         self._card.set_theme(theme)
+        self._theme = self._card._theme
         self._keycap_scroll.set_theme(theme)
         for text in (self._label, self._status, self._summary, self._hint):
             text.set_theme(theme)
         self._keycaps.set_theme(theme)
         for button in self._buttons:
             button.set_theme(theme)
+
+    def _apply_provider_theme(self, theme: str) -> None:
+        """统一同步编辑器子件并保留全局主题订阅。
+
+        Args:
+            theme: 当前有效主题。
+        """
+        if self._theme == theme:
+            return
+        self._theme = theme
+        for widget in (
+            self._card,
+            self._keycap_scroll,
+            self._label,
+            self._status,
+            self._summary,
+            self._hint,
+            *self._buttons,
+        ):
+            widget._apply_provider_theme(theme)
+        self._keycaps._apply_provider_theme(theme)
 
     def _clear_draft(self) -> None:
         """清空候选值并继续录制。"""
@@ -648,9 +772,13 @@ class ShortcutEditor(QWidget):
         self._clear.setEnabled(not self._draft.isEmpty())
         can_accept = editable and not self._error
         self._accept.setVisible(self._recording)
-        self._accept.set_color("success" if can_accept and not registration_error else "default")
+        accept_color = "success" if can_accept and not registration_error else "default"
+        if self._accept._color != accept_color:
+            self._accept.set_color(accept_color)
         self._accept.setEnabled(can_accept)
-        self._card.setMinimumHeight(self._card.minimumSizeHint().height())
+        margins = self._body.layout().contentsMargins()
+        row_height = max(self._field.minimumHeight(), _ACTION_SIDES[self._keycaps._size])
+        self._card.setMinimumHeight(row_height + margins.top() + margins.bottom())
 
     def _update_capture_display(self) -> None:
         """有绑定时显示可滚动的键帽，否则显示占位文字。"""

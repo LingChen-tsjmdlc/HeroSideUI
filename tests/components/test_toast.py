@@ -150,6 +150,16 @@ class TestToastInit:
 class TestToastContent:
     """内容与附加区"""
 
+    def test_explicit_theme_updates_children_and_styles(self, qtbot, host):
+        """公开主题 setter 同步子件配色并在重复请求后保持一致。"""
+        card = Toast(title="标题", description="正文", theme="dark", parent=host)
+        card.set_theme("light")
+        assert card._theme == card._title_label._theme == card._desc_label._theme == "light"
+        assert card._close_btn._theme == "light"
+        styles = dict(card._styles)
+        card.set_theme("light")
+        assert card._styles == styles
+
     def test_empty_description_hidden(self, qtbot, host):
         t = Toast(title="仅标题", parent=host)
         qtbot.addWidget(t)
@@ -244,6 +254,29 @@ class TestToastContent:
         assert not t._spinner.isHidden()
         assert t._icon_label.isHidden()
 
+    def test_zero_opacity_defers_snapshot_and_keeps_children_hidden(self, qtbot, host):
+        """零透明度入场延后截图，内容变化和取消仍恢复正确显隐。"""
+        card = Toast(title="上传", timeout=0, parent=host)
+        qtbot.addWidget(card)
+        card.resize(400, 80)
+        card.set_opacity(0.0)
+        assert card._fade_pixmap is None
+        assert card._fade_pending
+        assert card._close_btn.isHidden()
+        card.set_description("完成")
+        assert card._desc_label.isHidden()
+        card.set_opacity(0.4)
+        assert card._fade_pixmap is not None
+        assert not card._fade_pending
+        assert card._desc_label.isHidden()
+        card.set_opacity(1.0)
+        assert not card._desc_label.isHidden()
+        card.set_opacity(0.0)
+        card.set_opacity(1.0)
+        assert card._fade_pixmap is None
+        assert not card._fade_pending
+        assert not card._close_btn.isHidden()
+
     def test_fade_snapshot_padding_stays_transparent(self, qtbot, host):
         """回归：render 默认 DrawWindowBackground 会把窗口底色（亮=白/暗=黑）
         整矩形不透明地画进快照，四周阴影留白变成一圈实色边——半透明绘制时
@@ -271,6 +304,21 @@ class TestToastContent:
         for y in range(0, h, 5):
             for x in (0, 1, w - 2, w - 1):
                 assert img.pixelColor(x, y).alpha() < 200, (x, y)
+
+    def test_pending_fade_resize_positions_close_button_inside_card(self, qtbot, host):
+        """零透明度期间缩窄卡片，恢复时按实际宽度定位关闭按钮。"""
+        card = Toast(title="保存完成", timeout=0, parent=host)
+        qtbot.addWidget(card)
+        card.resize(640, card.height())
+        card.set_opacity(0.0)
+        card.resize(392, card.height())
+        card.set_opacity(1.0)
+        host.show()
+        card.show()
+        flush(qtbot)
+        expected_x = int(card._content_rect().right() - card._close_btn.width() // 2 - 12)
+        assert card._close_btn.x() == expected_x
+        assert card._close_btn.geometry().right() < card.width()
 
 
 class TestToastCountdown:
@@ -496,6 +544,63 @@ class TestToastRegion:
             body_bot_old = older.geometry().top() + older.height() - older.pad_bottom
             body_top_new = newer.geometry().top() + newer.pad_top
             assert body_top_new - body_bot_old == gap_spec
+
+    def test_content_changes_coalesce_and_relayout_only_changed_card(
+        self, qtbot, host, monkeypatch
+    ):
+        """连续内容变化只同步一张卡片高度，并补齐展开队列中的相邻间距。"""
+        region = ToastRegion(parent=host, disable_animation=True)
+        qtbot.addWidget(region)
+        cards = _cards(region, 3)
+        region._expanded = True
+        region._relayout(False)
+        flush(qtbot)
+        calls = []
+        for card in cards:
+            original = card.sync_height
+
+            def sync(card=card, original=original):
+                """记录本次高度同步后调用原有实现。
+
+                Args:
+                    card: 对应的消息卡片。
+                    original: 原有高度同步方法。
+                """
+                calls.append(card)
+                original()
+
+            monkeypatch.setattr(card, "sync_height", sync)
+        cards[-1].set_description("新增内容 " * 20)
+        cards[-1].set_description("最终内容 " * 40)
+        flush(qtbot)
+        assert calls == [cards[-1]]
+        for older, newer in itertools.pairwise(cards):
+            older_bottom = older.y() + older.height() - older.pad_bottom
+            newer_top = newer.y() + newer.pad_top
+            assert newer_top - older_bottom == TOAST_SPEC["stack_gap"]
+
+    def test_relayout_reuses_queue_width(self, qtbot, host, monkeypatch):
+        """一轮队列重排只计算一次共用宽度，避免逐条扫描阴影留白。"""
+        region = ToastRegion(parent=host, disable_animation=True)
+        qtbot.addWidget(region)
+        _cards(region, 8)
+        flush(qtbot)
+        original = region._card_width
+        calls = []
+
+        def width():
+            """记录共用宽度计算并沿用原有结果。
+
+            Returns:
+                当前队列使用的卡片宽度。
+            """
+            calls.append(True)
+            return original()
+
+        monkeypatch.setattr(region, "_card_width", width)
+        region._expanded = True
+        region._relayout(False)
+        assert calls == [True]
 
     def test_revealed_cards_fade_in_on_expand(self, qtbot, host):
         """回归：hover 展开时超配额被揭示的卡曾瞬间满透明度出现（无动画）。"""

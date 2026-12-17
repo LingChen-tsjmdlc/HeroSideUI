@@ -13,11 +13,10 @@
 
 from __future__ import annotations
 
-import re
-
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont, QPalette
+from PySide6.QtWidgets import QWidget
 
 from hero_side_ui import (
     Body,
@@ -43,36 +42,84 @@ def reset_provider():
 # ============================================================
 # 通用断言工具
 # ============================================================
-_RGBA_HEX_RE = re.compile(
-    r"rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([\d.]+)\s*\)",
-    re.IGNORECASE,
-)
-
-
 def _stylesheet_color(widget) -> str:
-    """从 widget.styleSheet() 抽出 color 值并归一化为小写 hex (alpha=1) 或 rgba 字符串。
+    """从实际文字调色板读取颜色。
 
-    新版 Text 用 rgba(r, g, b, a) 写文字色（保留 alpha）。当 alpha=1 时把它
-    转成 6 位 hex（兼容旧测试断言）；alpha<1 时保留 rgba 形式。
+    Args:
+        widget: 待读取的文字组件。
+
+    Returns:
+        保留透明度的颜色字符串。
     """
-    ss = widget.styleSheet().lower()
-    if "color:" not in ss:
-        return ""
-    after = ss.split("color:", 1)[1]
-    raw = after.split(";", 1)[0].strip()
-    m = _RGBA_HEX_RE.search(raw)
-    if not m:
-        return raw
-    r, g, b = int(m.group(1)), int(m.group(2)), int(m.group(3))
-    a = float(m.group(4))
+    color = widget.palette().color(QPalette.ColorRole.WindowText)
+    r, g, b, a = color.red(), color.green(), color.blue(), color.alphaF()
     if a >= 0.999:
         return f"#{r:02x}{g:02x}{b:02x}"
     return f"rgba({r}, {g}, {b}, {a:.4f})"
 
 
+@pytest.mark.parametrize("rich", [False, True])
+def test_explicit_text_color_survives_parent_polish_and_palette(qtbot, rich):
+    """父控件样式与应用调色板变化后保留明确的正文及选区色。"""
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    label = Text("<b>内容</b>" if rich else "内容", color="#d34a78", rich_text=rich, parent=parent)
+    label.setGeometry(10, 10, 160, 40)
+    parent.setStyleSheet("QWidget { background: #334455; }")
+    parent.show()
+    label.grab()
+    sheet = label.styleSheet()
+    assert label.palette().color(QPalette.ColorRole.WindowText) == QColor("#d34a78")
+    provider = ThemeProvider.instance()
+    for theme in ("dark", "light", "dark"):
+        provider.set_mode(theme)
+        parent.setStyleSheet("QWidget { background: #556677; }")
+        label.grab()
+        assert label.palette().color(QPalette.ColorRole.WindowText) == QColor("#d34a78")
+        assert label.palette().color(QPalette.ColorRole.HighlightedText) == QColor(
+            theme_values.get_foreground(theme)
+        )
+        assert label.styleSheet() == sheet
+
+
+def test_polish_preserves_configured_font_after_child_reparenting(qtbot):
+    """文本先配置再加入有样式的父容器时保持实际字号和字重。"""
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    label = Text("标签", size=10, weight="medium")
+    parent.setStyleSheet("QWidget { background: #334455; }")
+    label.setParent(parent)
+    label.setGeometry(10, 10, 100, 40)
+    parent.show()
+    label.grab()
+    assert label.font().pixelSize() == 10
+    assert label.font().weight() == QFont.Weight.Medium
+    parent.setStyleSheet("QWidget { background: #556677; }")
+    label.grab()
+    assert label.font().pixelSize() == 10
+    assert label.font().weight() == QFont.Weight.Medium
+
+
 # ============================================================
 # Text - 基础构造
 # ============================================================
+def test_auto_text_format_tracks_dynamic_rich_content(qtbot):
+    """动态富文本内容与显式格式切换保留颜色和背景配置。"""
+    label = Text("普通内容", color="#d34a78")
+    qtbot.addWidget(label)
+    label.show()
+    assert label.styleSheet() == ""
+    label.setText("<b>富文本内容</b>")
+    assert "background: transparent" in label.styleSheet()
+    label.setTextFormat(Qt.TextFormat.PlainText)
+    assert label.styleSheet() == ""
+    label.setTextFormat(Qt.TextFormat.AutoText)
+    assert "background: transparent" in label.styleSheet()
+    label.setText("普通内容")
+    assert label.styleSheet() == ""
+    assert label.palette().color(QPalette.ColorRole.WindowText) == QColor("#d34a78")
+
+
 class TestTextBasics:
     def test_default_params(self, qtbot):
         t = Text("Hello")
@@ -353,9 +400,7 @@ class TestTextTransparency:
         # 期望 ~ 0.25 alpha
         assert "rgba(255, 0, 0" in result
         # 简单 sanity：alpha 字段在 0.20~0.30 之间
-        m = _RGBA_HEX_RE.search(t.styleSheet().lower())
-        assert m is not None
-        assert 0.20 <= float(m.group(4)) <= 0.30
+        assert 0.20 <= t.palette().color(QPalette.ColorRole.WindowText).alphaF() <= 0.30
 
     def test_set_transparency_dynamic(self, qtbot):
         t = Text("Hi", color="primary", theme="light")

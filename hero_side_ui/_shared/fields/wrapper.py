@@ -66,6 +66,8 @@ class InputWrapper(QFrame):
         Args:
             c: 新颜色，由补间每帧调用。
         """
+        if self._bg_color == c:
+            return
         self._bg_color = c
         self._frame_pixmap = None
         self.update()
@@ -86,6 +88,8 @@ class InputWrapper(QFrame):
         Args:
             c: 新颜色，由补间每帧调用。
         """
+        if self._border_color == c:
+            return
         self._border_color = c
         self._frame_pixmap = None
         self.update()
@@ -106,6 +110,8 @@ class InputWrapper(QFrame):
         Args:
             c: 新颜色，由补间每帧调用。
         """
+        if self._bottom_line_color == c:
+            return
         self._bottom_line_color = c
         self.update()
 
@@ -138,6 +144,10 @@ class InputWrapper(QFrame):
             c: 目标颜色。
             animate: False 时直达终态。
         """
+        if self._bg_anim is None and self._bg_color == c:
+            return
+        if animate and self._bg_anim is not None and self._bg_anim.endValue() == c:
+            return
         tween_property(self, "_bg_anim", b"bg_color", QColor(c), duration=150, animated=animate)
 
     def set_border_color(self, c: QColor, animate: bool = True):
@@ -147,6 +157,10 @@ class InputWrapper(QFrame):
             c: 目标颜色。
             animate: False 时直达终态。
         """
+        if self._border_anim is None and self._border_color == c:
+            return
+        if animate and self._border_anim is not None and self._border_anim.endValue() == c:
+            return
         tween_property(
             self, "_border_anim", b"border_color", QColor(c), duration=150, animated=animate
         )
@@ -158,6 +172,10 @@ class InputWrapper(QFrame):
             c: 目标颜色。
             animate: False 时直达终态。
         """
+        if self._bottom_anim is None and self._bottom_line_color == c:
+            return
+        if animate and self._bottom_anim is not None and self._bottom_anim.endValue() == c:
+            return
         tween_property(
             self, "_bottom_anim", b"bottom_line_color", QColor(c), duration=150, animated=animate
         )

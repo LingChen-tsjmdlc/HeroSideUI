@@ -198,3 +198,20 @@ class TestExternalPath:
         assert len(pixels) > 500  # 24*24=576 个像素，大部分应被填上
         reds = [c for c in pixels if c.red() > 200 and c.green() < 60 and c.blue() < 60]
         assert len(reds) > 400
+
+    def test_snapshot_cache_follows_file_changes_and_returns_independent_pixmap(
+        self, qtbot, tmp_path
+    ):
+        """文件内容变化使快照失效，修改返回副本不污染缓存。"""
+        svg = tmp_path / "changing.svg"
+        template = (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24">'
+            '<rect width="24" height="24" fill="{}"/></svg>'
+        )
+        svg.write_text(template.format("#ff0000"), encoding="utf-8")
+        first = load_svg_icon(str(svg), color="original")
+        expected = first.toImage()
+        first.fill(QColor("blue"))
+        assert load_svg_icon(str(svg), color="original").toImage() == expected
+        svg.write_text(template.format("#00ff00"), encoding="utf-8")
+        assert load_svg_icon(str(svg), color="original").toImage() != expected

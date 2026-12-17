@@ -170,7 +170,7 @@ class Toast(QWidget):
         self._root.setSpacing(TOAST_SPEC["content_gap"])
 
         # icon（loading 时换成 Spinner）
-        self._icon_label = Text(size="md", theme=self._theme)
+        self._icon_label = Text(size="md", theme=self._theme, parent=self)
         self._icon_label.setFixedSize(spec["icon"], spec["icon"])
         self._icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._root.addWidget(self._icon_label, 0, Qt.AlignmentFlag.AlignTop)
@@ -192,8 +192,10 @@ class Toast(QWidget):
             "",
             size=TOAST_SPEC["title_size"],
             weight="medium",
+            color=self._styles["title_color"],
             theme=self._theme,
             selectable=False,
+            parent=self,
         )
         self._title_label.setWordWrap(False)
         self._title_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
@@ -201,8 +203,10 @@ class Toast(QWidget):
             description,
             size=TOAST_SPEC["desc_size"],
             weight="normal",
+            color=self._styles["desc_color"],
             theme=self._theme,
             selectable=False,
+            parent=self,
         )
         self._desc_label.setWordWrap(True)
         self._text_col.addWidget(self._title_label)
@@ -217,16 +221,16 @@ class Toast(QWidget):
             icon_only=True,
             icon="heroicons--x-mark-16-solid",
             icon_size=TOAST_SPEC["close_icon"],
+            icon_color=self._styles["close_color"],
             variant="light",
             radius="full",
             size="md",
             color=_LEGACY_COLOR.get(self._color, self._color),
             theme=self._theme,
             parent=self,
+            icon_only_side=TOAST_SPEC["close"],
         )
-        # icon_only 边长必须走 set_icon_only_side：裸 setFixedSize 会被
-        # Button._apply_styles（主题切换/setter 触发）冲回自动计算的边长
-        self._close_btn.set_icon_only_side(TOAST_SPEC["close"])
+        # 构造时提供 icon_only_side，让后续样式更新继续使用同一边长。
         self._close_btn.clicked.connect(self._on_close_clicked)
         self._close_btn.setVisible(not self._hide_close)
 
@@ -235,6 +239,7 @@ class Toast(QWidget):
         # 会触发 "one painter at a time" 告警洪水。
         self._paint_opacity = 1.0
         self._fade_pixmap: QPixmap | None = None
+        self._fade_pending = False
         self._snapshot_visible: list = []
         self._inset_anim: QPropertyAnimation | None = None
         self._content_children: list = [
@@ -336,9 +341,26 @@ class Toast(QWidget):
             高度手动累加——wordWrap QLabel 的 sizeHint 有虚增倾向，
             描述行高需按可用宽走 heightForWidth。
         """
-        if self._fade_pixmap is not None:
+        if self._fade_pixmap is not None or self._fade_pending:
             return
         pad = self._shadow_pad()
+        layout_changed = self._root.activate()
+        end = self._end_content
+        end_size = end.sizeHint() if end is not None else None
+        signature = (
+            self._text_avail_width(),
+            pad,
+            self._title_text,
+            self._desc_label.text(),
+            self._title_label.font().key(),
+            self._desc_label.font().key(),
+            self._title_label.isHidden(),
+            self._desc_label.isHidden(),
+            end_size,
+        )
+        if not layout_changed and signature == getattr(self, "_layout_signature", None):
+            self._position_controls()
+            return
 
         # 显隐用 isHidden() 判定（只看自身 hide 标志）；isVisible() 在父未
         # show 的构造期恒 False，会把 title/desc 高度算成 0
@@ -350,12 +372,16 @@ class Toast(QWidget):
             )
         else:
             desc_h = 0
-        end_h = self._end_content.sizeHint().height() if self._end_content is not None else 0
+        end_h = end_size.height() if end_size is not None else 0
         content_h = max(TOAST_SPEC["icon"], title_h + desc_h, end_h)
         self.setFixedHeight(content_h + 2 * (TOAST_SPEC["padding_y"] + pad))
 
         self._apply_title_elide()
+        self._position_controls()
+        self._layout_signature = signature
 
+    def _position_controls(self):
+        """按当前实际几何定位关闭按钮与加载图标。"""
         rect = self._content_rect()
         btn = self._close_btn
         # 用户指定位置：X 相对内容区右上角左移 8px、下移 8px
@@ -421,10 +447,10 @@ class Toast(QWidget):
 
     def paintEvent(self, event):
         """绘制卡片外观，淡入淡出期间改画半透明快照。"""
+        if self._paint_opacity <= 0.001:
+            return
         # 淡入淡出期间：子件已隐藏，改画半透明快照
         if self._fade_pixmap is not None:
-            if self._paint_opacity <= 0.001:
-                return
             painter = QPainter(self)
             painter.setOpacity(self._paint_opacity)
             painter.drawPixmap(0, 0, self._fade_pixmap)
@@ -707,6 +733,11 @@ class Toast(QWidget):
         self._paint_opacity = value
         if value >= 0.999:
             self._end_fade_snapshot()
+        elif value <= 0.001 and self._fade_pixmap is None and not self._fade_pending:
+            self._fade_pending = True
+            self._snapshot_visible = [w for w in self._content_children if not w.isHidden()]
+            for w in self._snapshot_visible:
+                w.hide()
         else:
             self._take_fade_snapshot()
         self.update()
@@ -719,11 +750,20 @@ class Toast(QWidget):
             return
         if self.width() <= 0 or self.height() <= 0:
             return
+        if self._fade_pending:
+            self._fade_pending = False
+            for w in self._snapshot_visible:
+                w.show()
         pm = transparent_pixmap(self.size(), self.devicePixelRatioF())
         # 禁用默认的 DrawWindowBackground：它会把窗口底色（palette window，
         # 亮色=白/暗色=黑）整矩形不透明地画进快照，四周阴影留白区变成一圈
         # 实色底，半透明绘制时就是用户看到的「主题色矩形块（像边距一样）」
-        self.render(pm, QPoint(), QRect(), QWidget.RenderFlag.DrawChildren)
+        opacity = self._paint_opacity
+        self._paint_opacity = 1.0
+        try:
+            self.render(pm, QPoint(), QRect(), QWidget.RenderFlag.DrawChildren)
+        finally:
+            self._paint_opacity = opacity
         self._fade_pixmap = pm
         # 只隐藏快照前可见的子件；故意隐藏的（Spinner/icon）恢复时不能被强拉出来
         self._snapshot_visible = [w for w in self._content_children if not w.isHidden()]
@@ -733,7 +773,7 @@ class Toast(QWidget):
 
     def _apply_child_visible(self, w, visible: bool):
         """快照淡入淡出期间只记录子件显隐意图，不动 widget（防实心 X 重影）。"""
-        if self._fade_pixmap is not None:
+        if self._fade_pixmap is not None or self._fade_pending:
             if visible and w not in self._snapshot_visible:
                 self._snapshot_visible.append(w)
             elif not visible and w in self._snapshot_visible:
@@ -743,9 +783,10 @@ class Toast(QWidget):
 
     def _end_fade_snapshot(self):
         """结束快照：恢复快照前可见的子件。"""
-        if self._fade_pixmap is None:
+        if self._fade_pixmap is None and not self._fade_pending:
             return
         self._fade_pixmap = None
+        self._fade_pending = False
         for w in self._snapshot_visible:
             w.show()
         self._snapshot_visible = []
@@ -771,6 +812,8 @@ class Toast(QWidget):
 
     def animate_width_inset(self, target: float):
         """把背景内缩量动画过渡到目标值。"""
+        if self._inset_anim is not None and self._inset_anim.endValue() == float(target):
+            return
         tween_property(
             self,
             "_inset_anim",
@@ -888,6 +931,8 @@ class Toast(QWidget):
         且旧卡的 X 会被最新卡的整体命中区挡住、点了没反应。"""
         if not self._alive():
             return
+        if self._folded == folded:
+            return
         self._folded = folded
         self._refresh_close_visibility()
 
@@ -908,17 +953,19 @@ class Toast(QWidget):
             return
         if theme == "auto":
             self._theme_mode = "auto"
-            self._theme = ThemeProvider.instance().current_theme
+            resolved = ThemeProvider.instance().current_theme
             ThemeProvider.instance().register(self)
         else:
             if self._theme_mode == "auto":
                 ThemeProvider.instance().unregister(self)
             self._theme_mode = theme
-            self._theme = theme
-        self._apply_provider_theme(self._theme)
+            resolved = theme
+        self._apply_provider_theme(resolved)
 
     def _apply_provider_theme(self, theme: str):
         """应用主题到各子控件并重建样式。"""
+        if self._theme == theme:
+            return
         self._theme = theme
         self._title_label.set_theme(theme)
         self._desc_label.set_theme(theme)

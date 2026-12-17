@@ -5,12 +5,13 @@ from PySide6.QtCore import (
     QEasingCurve,
     QObject,
     QPoint,
-    QPropertyAnimation,
     Qt,
 )
 from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import QGraphicsEffect, QWidget
 from shiboken6 import isValid
+
+from ._transition import SharedPropertyAnimation
 
 
 class _ScaleEffect(QGraphicsEffect):
@@ -144,8 +145,15 @@ class PressScaleEffect(QObject):
         self._effect = _ScaleEffect(target, paint_in_proxy=paint_in_proxy)
         target.setGraphicsEffect(self._effect)
 
-        self._anim = QPropertyAnimation(self, b"scale_value", self)
-        self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._animation = None
+
+    @property
+    def _anim(self):
+        """首次播放或读取句柄时创建可复用的原生过渡。"""
+        if self._animation is None:
+            self._animation = SharedPropertyAnimation(self, b"scale_value", self)
+            self._animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+        return self._animation
 
     def _get_scale(self) -> float:
         """读取动画属性对应的比例。
@@ -218,7 +226,8 @@ class PressScaleEffect(QObject):
 
     def reset(self):
         """停止当前动画并立即恢复原始缩放。"""
-        self._anim.stop()
+        if self._animation is not None:
+            self._animation.stop()
         self._set_scale(1.0)
 
     def set_enabled(self, enabled: bool):

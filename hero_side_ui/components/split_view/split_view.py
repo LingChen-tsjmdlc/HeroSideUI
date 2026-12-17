@@ -666,6 +666,8 @@ class SplitView(QSplitter):
 
     def _apply_provider_theme(self, theme: str) -> None:
         """刷新现有分隔条并保存新分隔条使用的实际主题。"""
+        if self._theme == theme:
+            return
         self._theme = theme
         for index in range(self.count()):
             handle = self.handle(index)

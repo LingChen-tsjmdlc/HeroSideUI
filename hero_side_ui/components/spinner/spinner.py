@@ -266,6 +266,8 @@ class Spinner(QWidget):
 
     def _apply_provider_theme(self, theme: str):
         """ThemeProvider 广播专用 hook。"""
+        if self._theme == theme:
+            return
         self._theme = theme
         self._apply_styles()
 

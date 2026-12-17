@@ -6,6 +6,7 @@ from PySide6.QtWidgets import QGraphicsOpacityEffect, QSizePolicy
 
 from ..._shared.fields import fill_slot, release_width_floor
 from ..._shared.fields.fg_override import input_fg_overrides
+from ...core.style_apply import apply_font, apply_palette, apply_stylesheet
 from ...themes import HEROUI_COLORS, RADIUS, TEXTAREA_SIZES
 from ...themes.width import SUGGESTED_WIDTH
 from ...utils import hex_to_rgba, load_svg_icon
@@ -17,8 +18,11 @@ class _TextareaStylingMixin:
     # ============================================================
     # 样式应用
     # ============================================================
-    def _apply_styles(self):
-        """按当前状态刷新 wrapper、text_edit、label 与各插槽的完整样式。
+    def _apply_styles(self, *, update_height=True):
+        """按当前状态刷新输入区、标签与插槽样式。
+
+        Args:
+            update_height: 是否同步高度，构造期间在初始文本填入后统一计算。
 
         Note:
             提前给 text_edit 设字体，保证 fontMetrics.lineSpacing() 在行高
@@ -36,15 +40,15 @@ class _TextareaStylingMixin:
         from ...core import make_text_qfont
 
         font_for_metrics = make_text_qfont(size_config["input_font_size"], "normal")
-        self.text_edit.setFont(font_for_metrics)
+        apply_font(self.text_edit, font_for_metrics)
 
         if self._full_width:
             self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
         if self._is_disabled:
-            self.setStyleSheet("QWidget#heroTextarea { color: palette(disabled); }")
+            apply_stylesheet(self, "QWidget#heroTextarea { color: palette(disabled); }")
         else:
-            self.setStyleSheet("")
+            apply_stylesheet(self, "")
 
         # ---- 宽度：建议宽度只当 sizeHint，外框不守下限 ----
         self.set_suggested_width(SUGGESTED_WIDTH)
@@ -165,7 +169,9 @@ class _TextareaStylingMixin:
             f"rgba({sel_bg.red()}, {sel_bg.green()}, {sel_bg.blue()}, {sel_bg.alphaF():.4f})"
         )
         sel_fg_css = sel_fg.name()
-        self.text_edit.setStyleSheet(f"""
+        apply_stylesheet(
+            self.text_edit,
+            f"""
             QTextEdit {{
                 background: transparent;
                 border: none;
@@ -175,23 +181,24 @@ class _TextareaStylingMixin:
                 selection-color: {sel_fg_css};
                 padding: 0;
             }}
-            """)
+            """,
+        )
         # 字体不走 QSS，走 Text/FontProvider 同源：
         from ...core import make_text_qfont
 
-        self.text_edit.setFont(make_text_qfont(size_config["input_font_size"], "normal"))
+        apply_font(self.text_edit, make_text_qfont(size_config["input_font_size"], "normal"))
         # 注：QScrollBar 样式由 ScrollStyle 单例统一管理（apply_global），
         # 这里不再写局部 QSS。如果需要某个 textarea 用不同色滚动条，
         # 可以自己 text_edit.setStyleSheet 追加 QScrollBar 段。
         pal = self.text_edit.palette()
         pal.setColor(QPalette.ColorRole.PlaceholderText, QColor(placeholder_color))
         pal.setColor(QPalette.ColorRole.Base, QColor(0, 0, 0, 0))
-        self.text_edit.setPalette(pal)
+        apply_palette(self.text_edit, pal)
         # viewport 同步
         vp = self.text_edit.viewport()
         vp_pal = vp.palette()
         vp_pal.setColor(QPalette.ColorRole.Base, QColor(0, 0, 0, 0))
-        vp.setPalette(vp_pal)
+        apply_palette(vp, vp_pal)
 
         # ---- 禁用态 ----
         if self._is_disabled:
@@ -223,10 +230,6 @@ class _TextareaStylingMixin:
             lbl.setText(display_label)
             lbl.set_size(outside_label_font)
             lbl.set_color(self._label_color_floated.name())
-
-        # ---- 内部 label 字号 ----
-        # 颜色由动画插值后用 RichText <span> 写入；这里只调字号。
-        self._inside_label.set_size(size_config["label_font_size"])
 
         # ---- start/end icon ----
         self._render_adornment_icons(is_dark, colors, dc, size_config)
@@ -261,7 +264,8 @@ class _TextareaStylingMixin:
 
         # ---- 重新摆 label/高度 ----
         self._relayout_for_label_placement()
-        self._update_textarea_height()
+        if update_height:
+            self._update_textarea_height()
 
         # ---- 把自己的滚动条颜色注册给 ScrollStyle，让 hover 动画也用这个色 ----
         # 仅当组件 color 不是 "default" 时才注册自定义色；否则让全局 ScrollStyle 默认色
@@ -480,17 +484,10 @@ class _TextareaStylingMixin:
     def _relayout_for_label_placement(self):
         """按 label_placement 切换三个 label 控件的可见性。"""
         has_label = self._has_label()
-        self._outside_label.setVisible(False)
-        self._outside_left_label.setVisible(False)
-        self._inside_label.setVisible(False)
+        self._outside_label.setVisible(has_label and self._label_placement == "outside-top")
+        self._outside_left_label.setVisible(has_label and self._label_placement == "outside-left")
+        self._inside_label.setVisible(has_label and self._label_placement in ("inside", "outside"))
         self._outside_left_row.setContentsMargins(0, 0, 0, 0)
-
-        if self._label_placement == "outside-top" and has_label:
-            self._outside_label.setVisible(True)
-        elif self._label_placement == "outside-left" and has_label:
-            self._outside_left_label.setVisible(True)
-        elif self._label_placement in ("inside", "outside") and has_label:
-            self._inside_label.setVisible(True)
 
     def _reposition_inside_label(self):
         """按当前动画进度重摆 inside/outside label。"""
@@ -509,15 +506,11 @@ class _TextareaStylingMixin:
         weight = "medium" if progress > 0.5 else "normal"
         self._inside_label.set_size(round(font_size))
         self._inside_label.set_weight(weight)
-        self._inside_label.adjustSize()
-
         wrapper_pos_in_self = self._wrapper.mapTo(self, QPoint(0, 0))
         wrapper_x = wrapper_pos_in_self.x()
         wrapper_y = wrapper_pos_in_self.y()
-        self._wrapper.height()
-
         pad_x = size_config["padding_x"]
-        label_h = self._inside_label.height()
+        label_h = self._inside_label.sizeHint().height()
 
         # resting 位置：textarea 多行场景下应该停在文本第一行附近，
         # 而不是 wrapper 垂直中心（否则 textarea 越高 label 越居中越奇怪）。

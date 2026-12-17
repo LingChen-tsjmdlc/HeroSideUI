@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import warnings
+from functools import lru_cache
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
@@ -364,21 +365,40 @@ def make_qfont(
         构造好的 QFont。
     """
     provider = FontProvider.instance()
-    f = QFont(provider.family)
-    f.setPixelSize(size_px if size_px is not None else provider.base_size_px)
+    return QFont(
+        _cached_qfont(
+            provider.family,
+            size_px if size_px is not None else provider.base_size_px,
+            provider.resolve_qfont_weight(weight),
+            provider.style_for_weight(weight) if style_name else None,
+        )
+    )
+
+
+@lru_cache(maxsize=256)
+def _cached_qfont(family: str, size_px: int, weight: int, style: str | None) -> QFont:
+    """缓存最终字体配置，公开工厂返回独立可修改副本。
+
+    Args:
+        family: 最终字体族。
+        size_px: 像素字号。
+        weight: 实际渲染字重。
+        style: 可选原生字重名称。
+
+    Returns:
+        完整配置的共享字体模板。
+    """
+    f = QFont(family)
+    f.setPixelSize(size_px)
 
     # 关闭 hinting：Windows 默认 full hinting 会把横向 stem 吸附到整像素网格，
     # 在正文小字号下横笔画被加权显粗、竖/斜笔画不受影响（视觉粗细不匀）。
     # 改走几何轮廓 + 抗锯齿，横竖粗细一致。
     f.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
 
-    rendered_weight = provider.resolve_qfont_weight(weight)
-    f.setWeight(QFont.Weight(rendered_weight))
-
-    if style_name:
-        style = provider.style_for_weight(weight)
-        if style:
-            f.setStyleName(style)
+    f.setWeight(QFont.Weight(weight))
+    if style:
+        f.setStyleName(style)
     return f
 
 

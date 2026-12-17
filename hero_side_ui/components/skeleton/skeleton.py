@@ -50,7 +50,7 @@ class Skeleton(QWidget):
         self._custom_styled = False
 
         # 官方: animate-shimmer 2s infinite
-        self._shimmer = SkeletonShimmerAnimation(self, duration=2000)
+        self._shimmer_driver = None
 
         # 骨架层 opacity（paintEvent 绘制时使用）
         self._skeleton_opacity = 0.0 if is_loaded else 1.0
@@ -80,11 +80,33 @@ class Skeleton(QWidget):
 
         self._apply_styles()
 
-        if not is_loaded and not disable_animation:
+        if not is_loaded and not disable_animation and self.isVisible():
             self._shimmer.start()
 
         if self._theme_mode == "auto":
             ThemeProvider.instance().register(self)
+
+    @property
+    def _shimmer(self):
+        """首次使用时建立扫光驱动，并在后续显隐间复用。"""
+        if self._shimmer_driver is None:
+            self._shimmer_driver = SkeletonShimmerAnimation(self, duration=2000)
+        return self._shimmer_driver
+
+    def showEvent(self, event):
+        """显示未加载的骨架时启动共享扫光。
+
+        Args:
+            event: Qt 显示事件。
+        """
+        super().showEvent(event)
+        if not self._is_loaded and not self._disable_animation:
+            self._shimmer.start()
+
+    def _stop_shimmer(self):
+        """停止已创建的扫光，闲置骨架保持按需创建。"""
+        if self._shimmer_driver is not None:
+            self._shimmer_driver.stop()
 
     # ============================================================
     # Qt Property — 骨架层 opacity（供 QPropertyAnimation 驱动）
@@ -178,11 +200,11 @@ class Skeleton(QWidget):
 
         if loaded:
             # 关闭骨架：骨架层淡出 + 内容层淡入，同时进行 300ms
-            self._animate_skeleton_to(0.0, on_done=self._shimmer.stop)
+            self._animate_skeleton_to(0.0, on_done=self._stop_shimmer)
             self._fade_content_to(1.0)
         else:
             # 开启骨架：骨架层淡入 + 内容层淡出，同时进行 300ms
-            if not self._disable_animation:
+            if not self._disable_animation and self.isVisible():
                 self._shimmer.start()
             self._animate_skeleton_to(1.0)
             self._fade_content_to(0.0)
@@ -200,11 +222,11 @@ class Skeleton(QWidget):
         self._disable_animation = disable
         if disable:
             self._cancel_fade_anims()
-            self._shimmer.stop()
+            self._stop_shimmer()
             self._skeleton_opacity = 0.0 if self._is_loaded else 1.0
             self._content_opacity = 1.0 if self._is_loaded else 0.0
             self._update_content_opacity()
-        elif not self._is_loaded:
+        elif not self._is_loaded and self.isVisible():
             self._shimmer.start()
         self.update()
 
@@ -248,6 +270,8 @@ class Skeleton(QWidget):
         Args:
             theme: ThemeProvider 下发的当前主题名。
         """
+        if self._theme == theme:
+            return
         self._theme = theme
         if not self._custom_styled:
             self._apply_styles()
@@ -323,9 +347,12 @@ class Skeleton(QWidget):
 
         if not self._content.findChildren(QWidget):
             return
-        if not self._content.graphicsEffect():
-            self._content.setGraphicsEffect(QGraphicsOpacityEffect(self._content))
-        self._content.graphicsEffect().setOpacity(self._content_opacity)
+        effect = self._content.graphicsEffect()
+        if effect is None:
+            effect = QGraphicsOpacityEffect(self._content)
+            self._content.setGraphicsEffect(effect)
+        if effect.opacity() != self._content_opacity:
+            effect.setOpacity(self._content_opacity)
         # NOTE: 不能 setVisible(False)，否则 layout 不为 child 分配空间，
         # 有 child 的 Skeleton 高度会坍缩为 0。靠 opacity=0 隐藏即可。
 

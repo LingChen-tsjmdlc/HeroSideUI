@@ -10,6 +10,8 @@ from PySide6.QtCore import (
     Signal,
 )
 
+from ._transition import SharedPropertyAnimation
+
 
 class LabelFloatAnimation(QObject):
     """驱动标签状态过渡，由回调负责实际布局与绘制。"""
@@ -34,10 +36,23 @@ class LabelFloatAnimation(QObject):
         self._progress = 0.0
         self._floated = False
 
-        self._anim = QPropertyAnimation(self, b"progress")
-        self._anim.setDuration(duration)
-        self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
-        self._anim.finished.connect(lambda: self.finished.emit(self._floated))
+        self._duration = duration
+        self._animation = None
+
+    @property
+    def _anim(self):
+        """首次播放或访问时创建兼容的原生动画句柄。
+
+        Returns:
+            归当前控制器所有的属性动画。
+        """
+        if self._animation is None:
+            animation = SharedPropertyAnimation(self, b"progress")
+            animation.setDuration(self._duration)
+            animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+            animation.finished.connect(lambda: self.finished.emit(self._floated))
+            self._animation = animation
+        return self._animation
 
     def _get_progress(self) -> float:
         """返回当前过渡进度。"""
@@ -53,7 +68,8 @@ class LabelFloatAnimation(QObject):
         try:
             self._on_progress(self._progress)
         except RuntimeError:
-            self._anim.stop()
+            if self._animation is not None:
+                self._animation.stop()
 
     progress = Property(float, _get_progress, _set_progress)
 
@@ -69,7 +85,10 @@ class LabelFloatAnimation(QObject):
     @property
     def is_animating(self) -> bool:
         """返回标签过渡是否正在运行。"""
-        return self._anim.state() == QPropertyAnimation.State.Running
+        return (
+            self._animation is not None
+            and self._animation.state() == QPropertyAnimation.State.Running
+        )
 
     def float_up(self):
         """将标签过渡到浮起状态。"""
@@ -104,7 +123,8 @@ class LabelFloatAnimation(QObject):
             else:
                 self.fall_down()
         else:
-            self._anim.stop()
+            if self._animation is not None:
+                self._animation.stop()
             self._floated = floated
             self._progress = 1.0 if floated else 0.0
             self._emit_progress()

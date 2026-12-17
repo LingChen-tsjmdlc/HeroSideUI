@@ -472,7 +472,7 @@ class TestComponentsReadOverrides:
     def test_input_slots(self, qtbot):
         i = Input(label="x", color="primary", variant="flat", theme="light", placeholder="p")
         qtbot.addWidget(i)
-        assert "color: #101010;" in i.line_edit.styleSheet()
+        assert i.line_edit.palette().text().color().name() == "#101010"
         assert i.line_edit.palette().placeholderText().color().name() == "#404040"
         assert i._label_color_floated.name() == "#505050"
         assert i._label_color_resting.name() == "#606060"
@@ -483,7 +483,7 @@ class TestComponentsReadOverrides:
             is_invalid=True, error_message="e",
         )  # fmt: skip
         qtbot.addWidget(i)
-        assert "color: #909090;" in i.line_edit.styleSheet()
+        assert i.line_edit.palette().text().color().name() == "#909090"
 
     def test_textarea_dateinput_otp(self, qtbot):
         ta = Textarea(label="x", color="primary", variant="flat", theme="light")

@@ -10,6 +10,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QLabel, QWidget
 
+from ...core.style_apply import apply_stylesheet
+
 # 段类型 → 是否接受数字键输入
 _NUMERIC_TYPES = frozenset({"year", "month", "day", "hour", "minute", "second"})
 
@@ -130,6 +132,16 @@ class _DateSegment(QLabel):
         Note:
             用 QColor 分量拼 QSS，不直接喂 rgba 字符串。
         """
+        signature = (
+            text_color.rgba(),
+            focus_bg.rgba() if focused and focus_bg is not None else None,
+            radius_px,
+            padding_x,
+            focused,
+        )
+        if signature == getattr(self, "_visual_signature", None):
+            if self.styleSheet() == self._visual_style:
+                return
         parts = [
             f"color: rgba({text_color.red()}, {text_color.green()}, "
             f"{text_color.blue()}, {text_color.alphaF():.4f})",
@@ -146,7 +158,9 @@ class _DateSegment(QLabel):
             parts.append("background-color: transparent")
         style = "QLabel {" + "; ".join(parts) + ";}"
         if self.styleSheet() != style:
-            self.setStyleSheet(style)
+            apply_stylesheet(self, style)
+        self._visual_signature = signature
+        self._visual_style = style
 
     # ============================================================
     # 焦点
@@ -295,13 +309,19 @@ class _SegmentLiteral(QLabel):
         Args:
             text_color: 当前状态字色。
         """
+        signature = text_color.rgba()
+        if signature == getattr(self, "_visual_signature", None):
+            if self.styleSheet() == self._visual_style:
+                return
         style = (
             "QLabel { background-color: transparent; padding: 0; color: rgba("
             f"{text_color.red()}, {text_color.green()}, {text_color.blue()}, "
             f"{text_color.alphaF():.4f}); }}"
         )
         if self.styleSheet() != style:
-            self.setStyleSheet(style)
+            apply_stylesheet(self, style)
+        self._visual_signature = signature
+        self._visual_style = style
 
 
 __all__ = ["_DateSegment", "_SegmentLiteral"]

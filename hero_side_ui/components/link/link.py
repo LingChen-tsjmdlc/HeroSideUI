@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 
 from ...animation.tween import tween_value
 from ...core import ThemeProvider
+from ...core.style_apply import apply_font
 from ...themes import (
     HEROUI_COLORS,
     LINK_BLOCK,
@@ -411,7 +412,7 @@ class Link(QFrame):
         f = self._text.font()
         if f.underline() != show:
             f.setUnderline(show)
-            self._text.setFont(f)
+            apply_font(self._text, f)
 
     def _should_underline(self) -> bool:
         """按 underline 维度与当前交互状态决定下划线开关。
@@ -868,6 +869,8 @@ class Link(QFrame):
         Args:
             theme: 广播下发的实际主题（light/dark）。
         """
+        if self._theme == theme:
+            return
         self._theme = theme
         if self._text is not None:
             self._text.set_theme(theme)

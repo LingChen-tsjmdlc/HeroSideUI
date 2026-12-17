@@ -1,0 +1,179 @@
+bringing up nodes...
+bringing up nodes...
+
+........................................................................ [  2%]
+........................................................................ [  4%]
+........................................................................ [  6%]
+........................................................................ [  8%]
+........................................................................ [ 11%]
+........................................................................ [ 13%]
+........................................................................ [ 15%]
+........................................................................ [ 17%]
+........................................................................ [ 20%]
+........................................................................ [ 22%]
+........................................................................ [ 24%]
+........................................................................ [ 26%]
+........................................................................ [ 28%]
+........................................................................ [ 31%]
+........................................................................ [ 33%]
+........................................................................ [ 35%]
+........................................................................ [ 37%]
+........................................................................ [ 40%]
+........................................................................ [ 42%]
+........................................................................ [ 44%]
+........................................................................ [ 46%]
+........................................................................ [ 48%]
+........................................................................ [ 51%]
+........................................................................ [ 53%]
+........................................................................ [ 55%]
+........................................................................ [ 57%]
+........................................................................ [ 60%]
+........................................................................ [ 62%]
+........................................................................ [ 64%]
+........................................................................ [ 66%]
+........................................................................ [ 68%]
+........................................................................ [ 71%]
+........................................................................ [ 73%]
+........................................................................ [ 75%]
+........................................................................ [ 77%]
+........................................................................ [ 80%]
+........................................................................ [ 82%]
+........................................................................ [ 84%]
+........................................................................ [ 86%]
+..........................F............................................. [ 89%]
+........................................................................ [ 91%]
+........................................................................ [ 93%]
+........................................................................ [ 95%]
+........................................................................ [ 97%]
+..................................................................F      [100%]
+================================== FAILURES ===================================
+______ test_every_component_that_sets_a_font_registers_for_font_changes _______
+[gw0] win32 -- Python 3.11.15 D:\Code\HeroSideUI\.venv\Scripts\python.exe
+
+    def test_every_component_that_sets_a_font_registers_for_font_changes():
+        import re
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[2] / "hero_side_ui" / "components"
+        uses = re.compile(r"make_text_qfont\(|make_qfont\(|\.setFont\(|mono_qfont\(")
+        registers = re.compile(r"FontProvider\.instance\(\)\.register|def _apply_font")
+        state: dict[str, list[bool]] = {}
+        for path in root.rglob("*.py"):
+            text = path.read_text(encoding="utf-8")
+            flags = state.setdefault(path.relative_to(root).parts[0], [False, False])
+            flags[0] = flags[0] or bool(uses.search(text))
+            flags[1] = flags[1] or bool(registers.search(text))
+        missing = sorted(
+            name
+            for name, (sets_font, registered) in state.items()
+            if sets_font and not registered and name not in FONT_REGISTRATION_EXCEPTIONS
+        )
+>       assert not missing, f"Add _apply_font() and register with FontProvider: {missing}"
+E       AssertionError: Add _apply_font() and register with FontProvider: ['table']
+E       assert not ['table']
+
+tests\shared\test_font_contract.py:224: AssertionError
+_________ test_text_menu_demo_closes_without_deleted_objects[cached] __________
+[gw3] win32 -- Python 3.11.15 D:\Code\HeroSideUI\.venv\Scripts\python.exe
+
+mode = 'cached', qtbot = <pytestqt.qtbot.QtBot object at 0x000001753EACD850>
+tmp_path = WindowsPath('C:/Users/lcjerrylu/AppData/Local/Temp/pytest-of-lcjerrylu/pytest-380/popen-gw3/test_text_menu_demo_closes_wit1')
+
+    @pytest.mark.parametrize("mode", ["active", "cached"])
+    def test_text_menu_demo_closes_without_deleted_objects(mode, qtbot, tmp_path):
+        """��˵��ͻ���˵�������ʾ����ȫ�˳���
+
+        Args:
+            mode: ������˵���ֻ�����رջ��档
+            qtbot: �ȴ��ڼ�������������� Qt �¼���
+            tmp_path: �ӽ���������Ŀ¼��
+        """
+        probe = Path(__file__).with_name("_text_context_menu_shutdown_probe.py")
+        log = tmp_path / "shutdown.log"
+        with log.open("w", encoding="utf-8") as stream:
+            process = subprocess.Popen(
+                [sys.executable, str(probe), mode],
+                cwd=probe.parents[2],
+                env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+                stdout=stream,
+                stderr=subprocess.STDOUT,
+            )
+            try:
+>               until(qtbot, lambda: process.poll() is not None, timeout=30000)
+
+tests\components\test_text_context_menu_shutdown.py:33:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+qtbot = <pytestqt.qtbot.QtBot object at 0x000001753EACD850>
+condition = <function test_text_menu_demo_closes_without_deleted_objects.<locals>.<lambda> at 0x000001753E931940>
+timeout = 30000
+
+    def until(qtbot, condition, timeout: int = LIMIT_MS) -> None:
+        """�� condition() Ϊ�棻��ʱ�� AssertionError��
+
+        Args:
+            qtbot: pytest-qt �оߡ�
+            condition: �޲οɵ��ã������Ƿ��ѳ�����
+            timeout: ��ʱ�������������ڷ�������
+        """
+>       qtbot.waitUntil(condition, timeout=timeout)
+E       pytestqt.exceptions.TimeoutError: waitUntil timed out in 30000 milliseconds
+
+tests\_waits.py:23: TimeoutError
+============================== warnings summary ===============================
+tests/components/test_toast.py::TestToastInit::test_defaults
+  D:\\Code\\HeroSideUI\\hero_side_ui\\components\\toast\\toast.py:976: UserWarning: \n  \u26a0\ufe0f  HeroSideUI components were created before HeroSideUIProvider.setup().\n  Auto-initializing with defaults. For explicit control, recommended:\n      from hero_side_ui import HeroSideUIProvider\n      HeroSideUIProvider.setup(app)\n  at the start of your application.\n  \n  \u26a0\ufe0f  HeroSideUI \u7ec4\u4ef6\u5728 HeroSideUIProvider.setup() \u4e4b\u524d\u88ab\u521b\u5efa\u3002\n  \u5df2\u81ea\u52a8\u4ee5\u9ed8\u8ba4\u914d\u7f6e\u521d\u59cb\u5316\u3002\u63a8\u8350\u663e\u5f0f\u8c03\u7528\uff1a\n      from hero_side_ui import HeroSideUIProvider\n      HeroSideUIProvider.setup(app)\n    return ThemeProvider.instance().current_theme
+
+tests/components/test_text.py::test_explicit_text_color_survives_parent_polish_and_palette[False]
+  D:\\Code\\HeroSideUI\\hero_side_ui\\components\\text\\text.py:221: UserWarning: \n  \u26a0\ufe0f  HeroSideUI components were created before HeroSideUIProvider.setup().\n  Auto-initializing with defaults. For explicit control, recommended:\n      from hero_side_ui import HeroSideUIProvider\n      HeroSideUIProvider.setup(app)\n  at the start of your application.\n  \n  \u26a0\ufe0f  HeroSideUI \u7ec4\u4ef6\u5728 HeroSideUIProvider.setup() \u4e4b\u524d\u88ab\u521b\u5efa\u3002\n  \u5df2\u81ea\u52a8\u4ee5\u9ed8\u8ba4\u914d\u7f6e\u521d\u59cb\u5316\u3002\u63a8\u8350\u663e\u5f0f\u8c03\u7528\uff1a\n      from hero_side_ui import HeroSideUIProvider\n      HeroSideUIProvider.setup(app)\n    return ThemeProvider.instance().current_theme
+
+tests/components/test_popover_consumers_corners.py::test_consumers_open_inside_all_corners[dropdown-3-top-left-plain]
+  D:\\Code\\HeroSideUI\\hero_side_ui\\components\\button\\button.py:739: UserWarning: \n  \u26a0\ufe0f  HeroSideUI components were created before HeroSideUIProvider.setup().\n  Auto-initializing with defaults. For explicit control, recommended:\n      from hero_side_ui import HeroSideUIProvider\n      HeroSideUIProvider.setup(app)\n  at the start of your application.\n  \n  \u26a0\ufe0f  HeroSideUI \u7ec4\u4ef6\u5728 HeroSideUIProvider.setup() \u4e4b\u524d\u88ab\u521b\u5efa\u3002\n  \u5df2\u81ea\u52a8\u4ee5\u9ed8\u8ba4\u914d\u7f6e\u521d\u59cb\u5316\u3002\u63a8\u8350\u663e\u5f0f\u8c03\u7528\uff1a\n      from hero_side_ui import HeroSideUIProvider\n      HeroSideUIProvider.setup(app)\n    return ThemeProvider.instance().current_theme
+
+tests/shared/test_width_contract.py::TestInputFamilyWidth::test_fixed_width_is_honored_and_the_frame_stays_inside[40-Input]
+  D:\\Code\\HeroSideUI\\hero_side_ui\\components\\input\\input.py:678: UserWarning: \n  \u26a0\ufe0f  HeroSideUI components were created before HeroSideUIProvider.setup().\n  Auto-initializing with defaults. For explicit control, recommended:\n      from hero_side_ui import HeroSideUIProvider\n      HeroSideUIProvider.setup(app)\n  at the start of your application.\n  \n  \u26a0\ufe0f  HeroSideUI \u7ec4\u4ef6\u5728 HeroSideUIProvider.setup() \u4e4b\u524d\u88ab\u521b\u5efa\u3002\n  \u5df2\u81ea\u52a8\u4ee5\u9ed8\u8ba4\u914d\u7f6e\u521d\u59cb\u5316\u3002\u63a8\u8350\u663e\u5f0f\u8c03\u7528\uff1a\n      from hero_side_ui import HeroSideUIProvider\n      HeroSideUIProvider.setup(app)\n    return ThemeProvider.instance().current_theme
+
+tests/core/test_font_provider.py::TestRegistration::test_broadcast_skips_failing_widgets
+  D:\Code\HeroSideUI\hero_side_ui\core\_registry.py:59: RuntimeWarning: FontProvider: notifying BadWidget failed with RuntimeError: boom
+    self.broadcast_to(widget, notify)
+
+tests/components/test_carousel.py::TestMotion::test_vertical_rtl_and_keyboard_focus
+  D:\Code\HeroSideUI\tests\components\test_carousel.py:701: DeprecationWarning: Function: 'QApplication.setActiveWindow(QWidget *act)' is marked as deprecated, please check the documentation for more information.
+    QApplication.setActiveWindow(host)
+
+tests/components/test_carousel.py::TestMotion::test_vertical_rtl_and_keyboard_focus
+  D:\Code\HeroSideUI\tests\components\test_carousel.py:716: DeprecationWarning: Function: 'QApplication.setActiveWindow(QWidget *act)' is marked as deprecated, please check the documentation for more information.
+    QApplication.setActiveWindow(other)
+
+tests/components/test_carousel.py::TestAutoplay::test_hover_focus_hide_and_manual_pause
+  D:\Code\HeroSideUI\tests\components\test_carousel.py:976: DeprecationWarning: Function: 'QApplication.setActiveWindow(QWidget *act)' is marked as deprecated, please check the documentation for more information.
+    QApplication.setActiveWindow(host)
+
+tests/core/test_scroll_style.py::TestScrollStyleSingleton::test_instance_returns_same_object
+  D:\\Code\\HeroSideUI\\hero_side_ui\\core\\scroll_style.py:284: UserWarning: \n  \u26a0\ufe0f  HeroSideUI components were created before HeroSideUIProvider.setup().\n  Auto-initializing with defaults. For explicit control, recommended:\n      from hero_side_ui import HeroSideUIProvider\n      HeroSideUIProvider.setup(app)\n  at the start of your application.\n  \n  \u26a0\ufe0f  HeroSideUI \u7ec4\u4ef6\u5728 HeroSideUIProvider.setup() \u4e4b\u524d\u88ab\u521b\u5efa\u3002\n  \u5df2\u81ea\u52a8\u4ee5\u9ed8\u8ba4\u914d\u7f6e\u521d\u59cb\u5316\u3002\u63a8\u8350\u663e\u5f0f\u8c03\u7528\uff1a\n      from hero_side_ui import HeroSideUIProvider\n      HeroSideUIProvider.setup(app)\n    return ThemeProvider.instance().current_theme == "dark"
+
+tests/core/test_theme_provider.py::TestSingleton::test_instance_returns_same_object
+  d:\\Code\\HeroSideUI\\tests\\core\\test_theme_provider.py:26: UserWarning: \n  \u26a0\ufe0f  HeroSideUI components were created before HeroSideUIProvider.setup().\n  Auto-initializing with defaults. For explicit control, recommended:\n      from hero_side_ui import HeroSideUIProvider\n      HeroSideUIProvider.setup(app)\n  at the start of your application.\n  \n  \u26a0\ufe0f  HeroSideUI \u7ec4\u4ef6\u5728 HeroSideUIProvider.setup() \u4e4b\u524d\u88ab\u521b\u5efa\u3002\n  \u5df2\u81ea\u52a8\u4ee5\u9ed8\u8ba4\u914d\u7f6e\u521d\u59cb\u5316\u3002\u63a8\u8350\u663e\u5f0f\u8c03\u7528\uff1a\n      from hero_side_ui import HeroSideUIProvider\n      HeroSideUIProvider.setup(app)\n    p1 = ThemeProvider.instance()
+
+tests/components/test_shortcut_editor.py: 17 warnings
+  D:\Code\HeroSideUI\tests\components\test_shortcut_editor.py:25: DeprecationWarning: Function: 'QApplication.setActiveWindow(QWidget *act)' is marked as deprecated, please check the documentation for more information.
+    QApplication.setActiveWindow(host)
+
+tests/utils/test_icon_utils.py::TestThemeAwareColoring::test_light_theme_uses_dark_icon
+  D:\\Code\\HeroSideUI\\tests\\utils\\test_icon_utils.py:141: UserWarning: \n  \u26a0\ufe0f  HeroSideUI components were created before HeroSideUIProvider.setup().\n  Auto-initializing with defaults. For explicit control, recommended:\n      from hero_side_ui import HeroSideUIProvider\n      HeroSideUIProvider.setup(app)\n  at the start of your application.\n  \n  \u26a0\ufe0f  HeroSideUI \u7ec4\u4ef6\u5728 HeroSideUIProvider.setup() \u4e4b\u524d\u88ab\u521b\u5efa\u3002\n  \u5df2\u81ea\u52a8\u4ee5\u9ed8\u8ba4\u914d\u7f6e\u521d\u59cb\u5316\u3002\u63a8\u8350\u663e\u5f0f\u8c03\u7528\uff1a\n      from hero_side_ui import HeroSideUIProvider\n      HeroSideUIProvider.setup(app)\n    ThemeProvider.instance().set_mode("light")
+
+tests/core/test_shared_style.py::test_scrollbar_theme_updates_are_local
+  D:\Code\HeroSideUI\tests\core\test_shared_style.py:123: RuntimeWarning: libpyside: Failed to disconnect (<bound method ScrollStyle._on_theme_changed of <hero_side_ui.core.scroll_style.ScrollStyle(0x206dd562870) at 0x00000206D9374C00>>) from signal "theme_changed(QString)".
+    provider.theme_changed.disconnect(style._on_theme_changed)
+
+tests/components/test_shortcut_editor_demo.py::test_demo_applies_shortcuts_only_after_confirmation
+tests/components/test_shortcut_editor_demo.py::test_demo_exposes_live_values_signals_and_conflict_configuration
+tests/components/test_shortcut_editor_demo.py::test_demo_constructor_page_has_constrained_and_noneditable_samples
+  D:\Code\HeroSideUI\tests\components\test_shortcut_editor_demo.py:20: DeprecationWarning: Function: 'QApplication.setActiveWindow(QWidget *act)' is marked as deprecated, please check the documentation for more information.
+    QApplication.setActiveWindow(demo)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/shared/test_font_contract.py::test_every_component_that_sets_a_font_registers_for_font_changes
+FAILED tests/components/test_text_context_menu_shutdown.py::test_text_menu_demo_closes_without_deleted_objects[cached]
+2 failed, 3233 passed, 32 warnings in 1710.73s (0:28:30)

@@ -417,9 +417,13 @@ class NumberInput(Input):
     # ============================================================
     # 样式：stepper 图标色 / 尺寸 / 可用性跟随组件状态
     # ============================================================
-    def _apply_styles(self):
-        """样式下发：调父类后额外设置 stepper 图标色 / 尺寸 / 可用性 / 可见性。"""
-        super()._apply_styles()
+    def _apply_styles(self, *, theme_only: bool = False):
+        """同步字段与步进按钮样式。
+
+        Args:
+            theme_only: 只刷新主题配色，保持几何和可用性。
+        """
+        super()._apply_styles(theme_only=theme_only)
         if not hasattr(self, "_stepper"):
             # 父类 __init__ 首次调用时 stepper 还没建
             return
@@ -433,6 +437,8 @@ class NumberInput(Input):
             icon_color = QColor(colors[500])
         self._stepper.set_icon_color(icon_color)
 
+        if theme_only:
+            return
         outside = self._label_placement in ("outside", "outside-left", "outside-top")
         self._stepper.set_button_size(14 if outside else 18)
         self._stepper.set_buttons_enabled(not self._is_disabled and not self._is_readonly)

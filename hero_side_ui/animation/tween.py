@@ -7,6 +7,7 @@ from typing import Any
 from PySide6.QtCore import QEasingCurve, QObject, QPropertyAnimation, QVariantAnimation
 
 from ._runner import alive, connect_owned, current, settle, start_runner, stop_runner
+from ._transition import SharedPropertyAnimation, SharedVariantAnimation
 
 __all__ = ["stop_tween", "tween_geometry", "tween_property", "tween_value"]
 
@@ -61,7 +62,7 @@ def tween_value(
     if start == end:
         settle(owner, runner_attr, on_finished=on_finished)
         return None
-    anim = QVariantAnimation(owner)
+    anim = SharedVariantAnimation(owner)
     anim.setStartValue(start)
     anim.setEndValue(end)
     anim.setDuration(duration)
@@ -122,7 +123,7 @@ def tween_property(
         settle(owner, runner_attr, on_finished=on_finished)
         return None
     parent = owner if isinstance(owner, QObject) else target
-    anim = QPropertyAnimation(target, property_name, parent)
+    anim = SharedPropertyAnimation(target, property_name, parent)
     anim.setStartValue(start)
     anim.setEndValue(end)
     anim.setDuration(duration)

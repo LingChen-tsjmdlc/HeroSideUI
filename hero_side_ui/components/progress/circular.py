@@ -360,6 +360,8 @@ class CircularProgress(QWidget):
         Args:
             theme: 由 ThemeProvider 广播的目标主题（light/dark）。
         """
+        if self._theme == theme:
+            return
         self._theme = theme
         self._apply_styles()
 

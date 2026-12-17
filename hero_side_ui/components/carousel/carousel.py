@@ -169,6 +169,7 @@ class Carousel(_CarouselControls, _CarouselInput, _CarouselMotion, QWidget):
         for page in pages:
             self._adopt(page)
             self._slides.append(page)
+        self._raise_controls()
         if self._slides:
             self._current = self._slides[min(max(initial_index, 0), len(self._slides) - 1)]
         self._refresh_pages()
@@ -459,7 +460,7 @@ class Carousel(_CarouselControls, _CarouselInput, _CarouselMotion, QWidget):
         widget.setParent(host)
         if self.isVisible():
             self._watch_drag_widgets(widget)
-        self._raise_controls()
+            self._raise_controls()
         widget.destroyed.connect(self._schedule_prune)
 
     @Slot()

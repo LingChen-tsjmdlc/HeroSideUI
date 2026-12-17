@@ -94,7 +94,14 @@ class Spacer(QWidget):
         """用固定尺寸撑出空白以适配 Qt 布局几何。"""
         # Qt 布局里 contentsMargins 不参与父布局几何——空白必须由本体尺寸
         # 撑出（官方 web 的 margin 语义在桌面端等价于 sizeHint）
-        self.setFixedSize(get_margin(self._x), get_margin(self._y))
+        width, height = get_margin(self._x), get_margin(self._y)
+        if (
+            self.minimumWidth() != width
+            or self.maximumWidth() != width
+            or self.minimumHeight() != height
+            or self.maximumHeight() != height
+        ):
+            self.setFixedSize(width, height)
 
     def set_x(self, x: Space):
         """设置横向间距档位。"""

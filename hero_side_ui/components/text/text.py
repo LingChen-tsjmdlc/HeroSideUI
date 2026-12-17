@@ -7,8 +7,9 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import ClassVar
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QColor, QFocusEvent, QFont, QMouseEvent, QPalette
+from PySide6.QtGui import Qt as GuiQt
 from PySide6.QtWidgets import QLabel, QWidget
 
 from ...core import (
@@ -19,6 +20,7 @@ from ...core import (
     resolve_text_color,
     selection_palette,
 )
+from ...core.style_apply import apply_font, apply_palette, apply_stylesheet
 from ...core.text_style import (
     SIZE_MAP,
     WEIGHT_MAP,
@@ -65,6 +67,7 @@ def _label_colors(
     force_selection_text_color: bool,
     selection_adapts_color: bool,
     palette: QPalette,
+    rich: bool = False,
 ) -> tuple[QPalette, str]:
     """计算标签文字样式及选区配色。
 
@@ -74,6 +77,7 @@ def _label_colors(
         force_selection_text_color: 是否强制使用主题选区文字色。
         selection_adapts_color: 选区文字是否跟随正文颜色。
         palette: 要更新的标签调色板。
+        rich: 富文本保留透明样式。
 
     Returns:
         更新后的调色板和标签样式表。
@@ -86,22 +90,9 @@ def _label_colors(
     )
     palette.setColor(QPalette.ColorRole.Highlight, bg)
     palette.setColor(QPalette.ColorRole.HighlightedText, fg)
-
-    def css(c: QColor) -> str:
-        """将 Qt 颜色转成样式表值。
-
-        Args:
-            c: 待转换的 Qt 颜色。
-
-        Returns:
-            带透明度的 RGBA 字符串。
-        """
-        return f"rgba({c.red()}, {c.green()}, {c.blue()}, {c.alphaF():.4f})"
-
-    return palette, (
-        f"QLabel {{ color: {css(color)}; background: transparent; "
-        f"selection-color: {css(fg)}; selection-background-color: {css(bg)}; }}"
-    )
+    palette.setColor(QPalette.ColorRole.WindowText, color)
+    palette.setColor(QPalette.ColorRole.Text, color)
+    return palette, "" if not rich else "QLabel { background: transparent; }"
 
 
 @lru_cache(maxsize=16)
@@ -188,6 +179,7 @@ class Text(QLabel):
 
         # ---- QLabel 行为 ----
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self._apply_selectable()
 
         # auto 模式注册到 ThemeProvider
@@ -244,7 +236,8 @@ class Text(QLabel):
         sig = (self._size, *font_key)
         if sig == getattr(self, "_font_sig", None):
             return
-        self.setFont(_label_font(*font_key, self.font().underline()))
+        self._applied_text_font = _label_font(*font_key, self.font().underline())
+        apply_font(self, self._applied_text_font)
         self._font_sig = sig
 
     # ============================================================
@@ -252,7 +245,12 @@ class Text(QLabel):
     # ============================================================
     def _current_color(self) -> QColor:
         """返回叠加透明度后的实际文字色。"""
-        c = resolve_text_color(self._color_input, self._theme)
+        color = self._color_input
+        if color is None and isinstance(self, Subtitle):
+            color = HEROUI_COLORS["default"][500 if self._theme == "light" else 400]
+        elif color is None and isinstance(self, Caption):
+            color = HEROUI_COLORS["default"][400 if self._theme == "light" else 500]
+        c = resolve_text_color(color, self._theme)
         # 透明度叠加
         if self._transparency < 1.0:
             new_alpha = c.alphaF() * self._transparency
@@ -262,12 +260,16 @@ class Text(QLabel):
     def _apply_color(self) -> None:
         """把当前文字色与选区色写入 QPalette 和 QSS。"""
         theme = self._theme
+        rich = self.textFormat() == Qt.TextFormat.RichText or (
+            self.textFormat() == Qt.TextFormat.AutoText and GuiQt.mightBeRichText(self.text())
+        )
         default_colors = (
             self._color_input is None
             and self._transparency == 1.0
             and self._force_selection_text_color
             and not self._selection_adapts_color
             and theme in ("light", "dark")
+            and not isinstance(self, (Subtitle, Caption))
         )
         if default_colors:
             sig = (theme, get_foreground(theme), HEROUI_COLORS["primary"][500])
@@ -279,12 +281,15 @@ class Text(QLabel):
                 self._force_selection_text_color,
                 self._selection_adapts_color,
             )
+        sig = (*sig, rich)
         if sig == getattr(self, "_color_sig", None):
             return
-        palette = self.palette()
+        palette = QPalette(self.palette())
         if default_colors:
-            selection, qss = _default_label_colors(*sig)
+            selection, qss = _default_label_colors(*sig[:-1])
             palette = selection.resolve(palette)
+            if rich:
+                qss = "QLabel { background: transparent; }"
         else:
             palette, qss = _label_colors(
                 color,
@@ -292,10 +297,90 @@ class Text(QLabel):
                 self._force_selection_text_color,
                 self._selection_adapts_color,
                 palette,
+                rich,
             )
-        self.setPalette(palette)
-        self.setStyleSheet(qss)
+        self._applied_text_color = palette.color(QPalette.ColorRole.WindowText)
+        self._applied_highlight = palette.color(QPalette.ColorRole.Highlight)
+        self._applied_highlighted_text = palette.color(QPalette.ColorRole.HighlightedText)
+        apply_palette(self, palette)
+        apply_stylesheet(self, qss)
         self._color_sig = sig
+
+    def setText(self, text: str) -> None:
+        """更新文本并同步自动富文本模式的背景样式。
+
+        Args:
+            text: 新的文本内容。
+        """
+        super().setText(text)
+        if hasattr(self, "_color_sig"):
+            self._apply_color()
+
+    def setTextFormat(self, format_) -> None:
+        """文本格式变化后同步透明背景样式。
+
+        Args:
+            format_: Qt 文本格式。
+        """
+        if self.textFormat() == format_:
+            return
+        super().setTextFormat(format_)
+        if hasattr(self, "_color_sig"):
+            self._apply_color()
+
+    def event(self, event):
+        """样式抛光后恢复明确的正文与选区调色板。
+
+        Args:
+            event: Qt 事件。
+
+        Returns:
+            QLabel 的事件处理结果。
+        """
+        result = super().event(event)
+        if event.type() == QEvent.Type.Polish and hasattr(self, "_color_sig"):
+            apply_font(self, self._applied_text_font)
+            self._color_sig = None
+            self._apply_color()
+        return result
+
+    def changeEvent(self, event):
+        """父样式与调色板改变后恢复组件明确设置的文字颜色。
+
+        Args:
+            event: Qt 状态变更事件。
+        """
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.StyleChange and hasattr(self, "_applied_text_font"):
+            apply_font(self, self._applied_text_font)
+        if (
+            event.type() in (QEvent.Type.PaletteChange, QEvent.Type.StyleChange)
+            and hasattr(self, "_color_sig")
+            and not getattr(self, "_restoring_palette", False)
+        ):
+            palette = self.palette()
+            if all(
+                palette.color(role) == expected
+                for role, expected in (
+                    (QPalette.ColorRole.WindowText, self._applied_text_color),
+                    (QPalette.ColorRole.Highlight, self._applied_highlight),
+                    (QPalette.ColorRole.HighlightedText, self._applied_highlighted_text),
+                )
+            ):
+                return
+            self._restoring_palette = True
+            try:
+                palette, _ = _label_colors(
+                    self._applied_text_color,
+                    self._theme,
+                    self._force_selection_text_color,
+                    self._selection_adapts_color,
+                    palette,
+                    self.textFormat() != Qt.TextFormat.PlainText,
+                )
+                apply_palette(self, palette)
+            finally:
+                self._restoring_palette = False
 
     # ============================================================
     # 主题切换
@@ -320,6 +405,8 @@ class Text(QLabel):
             ThemeProvider 广播专用入口，不重新 register/unregister。
         """
         # ThemeProvider 广播专用入口：不重新 register/unregister。
+        if self._theme == theme:
+            return
         self._theme = theme
         self._apply_color()
 
@@ -475,9 +562,6 @@ class Subtitle(Text):
         **kwargs,
     ):
         """以 sm 字号创建副标题，未指定颜色时按主题取灰色。"""
-        if color is None:
-            theme_now = self._resolve_theme(theme)
-            color = HEROUI_COLORS["default"][500 if theme_now == "light" else 400]
         super().__init__(
             text,
             size="sm",  # 14px
@@ -504,9 +588,6 @@ class Caption(Text):
         **kwargs,
     ):
         """以 xs 字号创建辅助提示，未指定颜色时按主题取灰色。"""
-        if color is None:
-            theme_now = self._resolve_theme(theme)
-            color = HEROUI_COLORS["default"][400 if theme_now == "light" else 500]
         super().__init__(
             text,
             size="xs",  # 12px

@@ -19,6 +19,7 @@ from PySide6.QtWidgets import QAbstractButton, QSizePolicy, QWidget
 
 from ...animation.tween import tween_value
 from ...core import FontProvider, ThemeProvider
+from ...core.style_apply import apply_font, apply_stylesheet
 from ...themes import HEROUI_COLORS, SWITCH_SIZES
 from ...themes.shadow import SHADOW_COLOR
 from ...themes.theme_values import get_color_foreground, get_foreground
@@ -122,7 +123,7 @@ class Switch(QAbstractButton):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
         # 让自绘接管
-        self.setStyleSheet("Switch { background: transparent; border: none; }")
+        apply_stylesheet(self, "Switch { background: transparent; border: none; }")
 
         # toggled 驱动动画与语义信号
         self.toggled.connect(self._on_toggled)
@@ -153,7 +154,7 @@ class Switch(QAbstractButton):
         cfg = self._cfg()
         from ...core import make_text_qfont
 
-        self.setFont(make_text_qfont(cfg["label_font_size"], "normal"))
+        apply_font(self, make_text_qfont(cfg["label_font_size"], "normal"))
 
     def setText(self, text: str):
         """设置 label 文字并刷新字体与几何尺寸。
@@ -260,7 +261,7 @@ class Switch(QAbstractButton):
             v: 当前动画值。
         """
         self._thumb_t = float(v)
-        self.update()
+        self._update_control()
 
     def _on_bg_step(self, v):
         """接收背景色动画帧并触发重绘。
@@ -269,7 +270,7 @@ class Switch(QAbstractButton):
             v: 当前动画颜色值。
         """
         self._bg_color = QColor(v)
-        self.update()
+        self._update_control()
 
     def _on_press_step(self, v):
         """接收按压动画帧并触发重绘。
@@ -278,7 +279,12 @@ class Switch(QAbstractButton):
             v: 当前动画值。
         """
         self._press_t = float(v)
-        self.update()
+        self._update_control()
+
+    def _update_control(self):
+        """只刷新包含轨道、滑块和焦点轮廓的区域。"""
+        cfg = self._cfg()
+        self.update(0, 0, cfg["wrapper_w"] + 14, self.height())
 
     def _animate_press_to(self, target: float):
         """把按压进度过渡到目标值。
@@ -655,6 +661,8 @@ class Switch(QAbstractButton):
 
     def _apply_provider_theme(self, theme: str):
         """响应 ThemeProvider 广播并刷新背景色。"""
+        if self._theme == theme:
+            return
         self._theme = theme
         self._target_bg = self._checked_bg() if self.isChecked() else self._unchecked_bg()
         self._bg_color = QColor(self._target_bg)

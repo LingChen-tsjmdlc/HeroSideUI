@@ -31,12 +31,15 @@ class _CarouselControls(_CarouselGlass):
     def _build_controls(self) -> None:
         """建立独立叠层，让控件区域以外的页面保留交互。"""
         arrow_rotation = 0 if self._horizontal else 90
-        self._previous = self._button(icon_size=18, icon_rotation=arrow_rotation)
+        icons = ("heroicons--chevron-left", "heroicons--chevron-right")
+        if self._axis_sign() < 0:
+            icons = icons[::-1]
+        self._previous = self._button(icon=icons[0], icon_size=18, icon_rotation=arrow_rotation)
         self._previous.setAccessibleName("上一页")
         self._previous.setToolTip("上一页")
         self._previous.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._previous.clicked.connect(self.go_previous)
-        self._next = self._button(icon_size=18, icon_rotation=arrow_rotation)
+        self._next = self._button(icon=icons[1], icon_size=18, icon_rotation=arrow_rotation)
         self._next.setAccessibleName("下一页")
         self._next.setToolTip("下一页")
         self._next.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -45,7 +48,6 @@ class _CarouselControls(_CarouselGlass):
 
         self._indicator_surface = _Indicator(self)
         self._counter = _PageCounter(theme=self._theme, parent=self._indicator_surface)
-        self._counter.extent_changed.connect(self._position_controls)
         self._counter.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self._indicator_surface.hide()
 
@@ -65,15 +67,18 @@ class _CarouselControls(_CarouselGlass):
         self._capturing_glass = False
         self._glass_timer = QTimer(self, interval=16, singleShot=True)
         self._glass_timer.timeout.connect(self._refresh_glass)
-        self._update_direction_icons()
         self._apply_provider_theme(
             ThemeProvider.instance().current_theme if self._theme == "auto" else self._theme
         )
+        self._counter.extent_changed.connect(self._position_controls)
 
-    def _button(self, *, icon_size: int = _ICON_SIZE, icon_rotation: int = 0) -> _GlassButton:
+    def _button(
+        self, *, icon=None, icon_size: int = _ICON_SIZE, icon_rotation: int = 0
+    ) -> _GlassButton:
         """创建使用库内扁平变体的毛玻璃图标按钮。
 
         Args:
+            icon: 初始导航图标。
             icon_size: 图标边长，单位为逻辑像素。
             icon_rotation: 图标顺时针旋转的角度。
 
@@ -81,6 +86,7 @@ class _CarouselControls(_CarouselGlass):
             已配置图标尺寸、焦点和毛玻璃效果的按钮。
         """
         button = _GlassButton(
+            icon=icon,
             icon_rotation=icon_rotation,
             icon_only=True,
             color="default",
@@ -90,9 +96,9 @@ class _CarouselControls(_CarouselGlass):
             theme=self._theme,
             disable_animation=self._disable_animation,
             parent=self._viewport,
+            icon_only_side=_BUTTON_SIDE,
+            icon_size=icon_size,
         )
-        button.set_icon_only_side(_BUTTON_SIDE)
-        button.set_icon_size(icon_size)
         if not self._disable_animation:
             # QWidget 只能拥有一个图形效果，复用 Button 的按压效果。
             button.graphicsEffect().setOpacity(0.0)
@@ -303,6 +309,12 @@ class _CarouselControls(_CarouselGlass):
         self._play_button.setAccessibleName(label)
         target = float(self._autoplay)
         if self._play_motion is not None and self._play_motion.endValue() == target:
+            return
+        if (
+            self._play_motion is None
+            and self._play_progress == target
+            and self._play_button.icon().cacheKey() == self._play_icons[int(target)].cacheKey()
+        ):
             return
         tween_value(
             self,

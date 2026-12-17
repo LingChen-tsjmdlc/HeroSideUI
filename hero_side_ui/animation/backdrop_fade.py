@@ -4,9 +4,10 @@ from PySide6.QtCore import (
     Property,
     QEasingCurve,
     QObject,
-    QPropertyAnimation,
 )
 from PySide6.QtWidgets import QWidget
+
+from ._transition import SharedPropertyAnimation
 
 
 class BackdropFade(QObject):
@@ -43,7 +44,7 @@ class BackdropFade(QObject):
         self._auto_hide = auto_hide_on_out
 
         self._progress = 0.0
-        self._anim = QPropertyAnimation(self, b"progress")
+        self._anim = SharedPropertyAnimation(self, b"progress")
         self._anim.setEasingCurve(self._easing)
         self._anim.finished.connect(self._on_finished)
 

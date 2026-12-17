@@ -16,6 +16,7 @@ from PySide6.QtCore import (
 )
 from PySide6.QtWidgets import QAbstractScrollArea, QApplication, QScrollBar
 
+from ..animation._transition import SharedPropertyAnimation
 from ._app_events import register_app_events, unregister_app_events
 
 __all__ = ["SmoothScroll"]
@@ -123,6 +124,21 @@ class _SmoothScrollFilter(QObject):
         v_bar = self._area.verticalScrollBar()
         h_bar = self._area.horizontalScrollBar()
 
+        pixels = event.pixelDelta()
+        if not self._wheel_to_horizontal and not pixels.isNull():
+            consumed = False
+            for bar, axis, delta in ((v_bar, "v", pixels.y()), (h_bar, "h", pixels.x())):
+                if delta and bar is not None and bar.maximum() > bar.minimum():
+                    animation = getattr(self, f"_{axis}_anim")
+                    if animation is not None:
+                        animation.stop()
+                    bar.setValue(bar.value() - delta)
+                    setattr(self, f"_{axis}_target", bar.value())
+                    consumed = True
+            if consumed:
+                event.accept()
+            return consumed
+
         if self._wheel_to_horizontal:
             if h_bar is None or h_bar.maximum() <= 0:
                 return False
@@ -135,7 +151,13 @@ class _SmoothScrollFilter(QObject):
             target = driver._area.horizontalScrollBar()
             if target is None or target.maximum() <= target.minimum():
                 return False
-            driver._scroll_to(target, axis="h", delta=-delta)
+            if not pixels.isNull():
+                if driver._h_anim is not None:
+                    driver._h_anim.stop()
+                target.setValue(target.value() - delta)
+                driver._h_target = target.value()
+            else:
+                driver._scroll_to(target, axis="h", delta=-delta)
             event.accept()
             return True
 
@@ -189,6 +211,8 @@ class _SmoothScrollFilter(QObject):
             return
 
         if self._duration <= 0:
+            if cur_anim is not None:
+                cur_anim.stop()
             bar.setValue(new_target)
             setattr(self, target_attr, new_target)
             return
@@ -199,18 +223,13 @@ class _SmoothScrollFilter(QObject):
             except RuntimeError:
                 pass
 
-        anim = QPropertyAnimation(bar, b"value")
+        anim = cur_anim
+        if anim is None:
+            anim = SharedPropertyAnimation(bar, b"value", self)
         anim.setStartValue(bar.value())
         anim.setEndValue(new_target)
         anim.setDuration(self._duration)
         anim.setEasingCurve(self._easing)
-
-        def _on_finished(a=anim, t=target_attr, ah=anim_attr):
-            """动画结束时清空对应的动画句柄。"""
-            if getattr(self, ah, None) is a:
-                setattr(self, ah, None)
-
-        anim.finished.connect(_on_finished)
 
         setattr(self, anim_attr, anim)
         setattr(self, target_attr, new_target)
@@ -304,6 +323,9 @@ class SmoothScroll:
         existing = _ATTACHED.pop(area, None)
         if existing is None:
             return
+        for animation in (existing._v_anim, existing._h_anim):
+            if animation is not None:
+                animation.stop()
         try:
             area.viewport().removeEventFilter(existing)
             area.removeEventFilter(existing)

@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ...core.style_apply import apply_stylesheet
 from ...utils import load_svg_icon
 
 # 资源库中成对的上下箭头（heroicons 无 chevron-up，故选 teenyicons 成对）
@@ -32,12 +33,16 @@ class _StepperButton(QPushButton):
         self._icon_size = icon_size
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFlat(True)
-        self.setStyleSheet("QPushButton { background: transparent; border: none; padding: 0; }")
+        apply_stylesheet(self, "QPushButton { background: transparent; border: none; padding: 0; }")
         self.setFixedSize(icon_size + 8, icon_size + 8)
         self.setIconSize(QSize(icon_size, icon_size))
 
         self._opacity_effect = QGraphicsOpacityEffect(self)
         self._opacity_effect.setOpacity(1.0)
+        self._opacity_effect.setEnabled(False)
+        self._opacity_effect.opacityChanged.connect(
+            lambda opacity: self._opacity_effect.setEnabled(opacity != 1.0)
+        )
         self.setGraphicsEffect(self._opacity_effect)
 
     def set_icon_color(self, color: QColor):

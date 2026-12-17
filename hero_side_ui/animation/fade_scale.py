@@ -9,6 +9,8 @@ from PySide6.QtCore import (
 )
 from PySide6.QtWidgets import QGraphicsOpacityEffect, QWidget
 
+from ._transition import SharedPropertyAnimation
+
 
 class FadeScaleAnimation(QObject):
     """同步浮层的透明度和缩放进度。
@@ -55,7 +57,7 @@ class FadeScaleAnimation(QObject):
         self._opacity_mode = apply_opacity_via
 
         self._progress = 0.0
-        self._anim = QPropertyAnimation(self, b"progress")
+        self._anim = SharedPropertyAnimation(self, b"progress")
         self._anim.setEasingCurve(self._easing_in)
         self._anim.finished.connect(self._on_finished)
 

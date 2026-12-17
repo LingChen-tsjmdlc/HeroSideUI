@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
 
 from ...animation import CheckDrawAnimation, paint_animated_check, tween_property
 from ...core import FontProvider, ThemeProvider
+from ...core.style_apply import apply_font, apply_stylesheet
 from ...themes import CHECKBOX_SIZES, HEROUI_COLORS, RADIUS
 from ...themes.theme_values import get_color_foreground, get_foreground
 
@@ -170,7 +171,7 @@ class Checkbox(QCheckBox):
         self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
         self.setMouseTracking(True)
         # 让自绘接管外观
-        self.setStyleSheet("QCheckBox { background: transparent; border: none; }")
+        apply_stylesheet(self, "QCheckBox { background: transparent; border: none; }")
 
         # 初次尺寸
         self._refresh_geometry()
@@ -372,7 +373,7 @@ class Checkbox(QCheckBox):
         from ...core import make_text_qfont
 
         font = make_text_qfont(cfg["label_font_size"], "normal")
-        self.setFont(font)
+        apply_font(self, font)
 
         # 让 QCheckBox 的 sizeHint 足够容纳 box + gap + text
         fm = QFontMetrics(font)
@@ -717,6 +718,8 @@ class Checkbox(QCheckBox):
         Note:
             广播入口不重新 register/unregister，也不改 _theme_mode。
         """
+        if self._theme == theme:
+            return
         self._theme = theme
         self.update()
 

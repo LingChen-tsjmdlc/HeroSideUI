@@ -182,6 +182,8 @@ class _PopoverApiMixin:
         Args:
             theme: 由 ThemeProvider 广播的目标主题（light/dark）。
         """
+        if self._theme == theme:
+            return
         self._theme = theme
         # 同 set_theme:只刷自家裸 QLabel,trigger 由它自己处理。
         self._apply_content_text_color()

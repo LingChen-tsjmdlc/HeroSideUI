@@ -96,7 +96,7 @@ class ToastProvider(QObject):
         placement = merged.pop("placement", None) or self._region.placement
         if isinstance(placement, str) and placement in VALID_TOAST_PLACEMENTS:
             self._region.set_placement(placement)
-        card = Toast(placement=placement, parent=self._region, **merged)
+        card = Toast(placement=placement, parent=self._window, **merged)
         key = self._region.add(card)
         _key_owners[key] = self
         return key

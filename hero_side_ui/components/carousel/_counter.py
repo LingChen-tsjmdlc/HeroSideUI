@@ -144,10 +144,15 @@ class _PageCounter(Text):
         Returns:
             最宽数字和分隔符的显示宽度，单位为逻辑像素。
         """
-        metrics = self.fontMetrics()
-        return max(
-            metrics.horizontalAdvance(digit) for digit in "0123456789"
-        ), metrics.horizontalAdvance(_SEPARATOR)
+        font_key = self.font().key()
+        if font_key != getattr(self, "_width_font_key", None):
+            metrics = self.fontMetrics()
+            self._width_cache = (
+                max(metrics.horizontalAdvance(digit) for digit in "0123456789"),
+                metrics.horizontalAdvance(_SEPARATOR),
+            )
+            self._width_font_key = font_key
+        return self._width_cache
 
     def sizeHint(self) -> QSize:
         """给当前页和总页数分别保留对齐好的字符列。

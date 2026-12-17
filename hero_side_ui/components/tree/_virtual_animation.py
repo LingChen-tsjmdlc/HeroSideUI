@@ -1,8 +1,9 @@
 """按逻辑子树高度播放分支过渡，持续限制实际创建的行数。"""
 
-from PySide6.QtCore import QEasingCurve, Qt, QVariantAnimation
+from PySide6.QtCore import QEasingCurve, Qt
 from PySide6.QtWidgets import QWidget
 
+from ...animation import stop_tween, tween_value
 from ...themes import LISTBOX_SIZES
 from ._row import TreeBranch
 
@@ -87,24 +88,27 @@ class TreeVirtualAnimation:
             spacer.hide()
             spacer.deleteLater()
         self._virtual_spacers = []
-        animation = QVariantAnimation(self)
-        animation.setStartValue(0.0)
         duration = max(group["duration"] for group in groups.values())
-        animation.setEndValue(float(duration))
-        animation.setDuration(duration)
         self._virtual_transition = {
             "order": order,
             "steps": steps,
             "groups": groups,
-            "animation": animation,
+            "animation": None,
         }
-        animation.valueChanged.connect(self._advance_virtual_transition)
-        animation.finished.connect(self._finish_virtual_transition)
         for key in keys:
             if key in self._views:
                 self._views[key].row.sync_state(animate_disclosure=True)
         self._advance_virtual_transition(0.0)
-        animation.start()
+        self._virtual_transition["animation"] = tween_value(
+            self,
+            "_virtual_motion",
+            0.0,
+            float(duration),
+            self._advance_virtual_transition,
+            duration=duration,
+            easing=QEasingCurve.Type.Linear,
+            on_finished=self._finish_virtual_transition,
+        )
 
     def _advance_virtual_transition(self, elapsed):
         """按各分支原曲线更新当前裁剪高度。
@@ -229,8 +233,7 @@ class TreeVirtualAnimation:
         transition, self._virtual_transition = self._virtual_transition, None
         if transition is None:
             return
-        transition["animation"].stop()
-        transition["animation"].deleteLater()
+        stop_tween(self, "_virtual_motion")
         focused = self._contains_focus()
         for branch in self._views.values():
             if branch.parentWidget() is not self._host:

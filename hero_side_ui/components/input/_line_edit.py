@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 
 from ...core import ContextMenuProvider
 from ...core.scroll_style import _without_scrollbar_stylesheet
+from ...core.style_apply import apply_palette
 
 _TRANSPARENT_STYLE = "QLineEdit { background: transparent; border: none; padding: 0; }"
 _NATIVE_STYLES = {"QFusionStyle", "QWindowsStyle", "QWindowsVistaStyle", "QWindows11Style"}
@@ -81,7 +82,7 @@ class _LineEdit(QLineEdit):
         palette.setColor(QPalette.ColorRole.PlaceholderText, placeholder)
         palette.setColor(QPalette.ColorRole.Highlight, highlight)
         palette.setColor(QPalette.ColorRole.HighlightedText, highlighted_text)
-        self.setPalette(palette)
+        apply_palette(self, palette)
 
     def _paint_elided_text(self) -> None:
         """绘制只读选择字段的单行文案，保留底层完整值。"""

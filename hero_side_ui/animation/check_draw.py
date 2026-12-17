@@ -10,13 +10,14 @@ from PySide6.QtCore import (
     QEasingCurve,
     QObject,
     QPointF,
-    QPropertyAnimation,
     QRect,
     QRectF,
     Qt,
     QTimer,
 )
 from PySide6.QtGui import QColor, QPainter, QPen
+
+from ._transition import SharedPropertyAnimation
 
 __all__ = ["CheckDrawAnimation", "paint_animated_check"]
 
@@ -137,7 +138,7 @@ class CheckDrawAnimation(QObject):
         self._draw_out = draw_out
 
         self._progress = 0.0
-        self._anim = QPropertyAnimation(self, b"progress")
+        self._anim = SharedPropertyAnimation(self, b"progress")
         self._delay_timer = QTimer(self)
         self._delay_timer.setSingleShot(True)
         self._delay_timer.timeout.connect(self._start_in_anim)

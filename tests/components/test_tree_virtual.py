@@ -175,6 +175,12 @@ def test_virtual_branch_animation_matches_original_clip(
         Returns:
             视口完整像素。
         """
+        # 两个原生窗口位置相同，实际鼠标只会给最上层的行留下悬停态。
+        # 本用例对照分支几何，因此在捕获前同步行的指针和焦点视觉状态。
+        for branch in tree._views.values():
+            branch.row._is_hover = False
+            branch.row._is_focused = False
+            branch.row._refresh_palette(animated=False)
         viewport = tree._scroll.viewport()
         image = QImage(viewport.size() * scale, QImage.Format.Format_ARGB32_Premultiplied)
         image.setDevicePixelRatio(scale)

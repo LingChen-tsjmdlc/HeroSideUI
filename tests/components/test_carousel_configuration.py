@@ -12,6 +12,34 @@ from tests._waits import flush
 from tests.components._carousel_helpers import _finish, _hover, _in_view, _show
 
 
+def test_counter_reuses_widths_and_refreshes_after_font_change(qtbot):
+    """相同字体复用数字宽度，字体变化后重新测量。"""
+    carousel = Carousel([QWidget(), QWidget()], indicator="counter")
+    qtbot.addWidget(carousel)
+    counter = carousel._counter
+    widths = counter._widths()
+    assert counter._widths() is widths
+    font = counter.font()
+    font.setPixelSize(font.pixelSize() + 8)
+    counter.setFont(font)
+    changed = counter._widths()
+    assert changed is not widths
+    assert changed[0] > widths[0]
+    assert counter._width_font_key == font.key()
+
+
+def test_unchanged_controls_keep_playback_icon(qtbot):
+    """重复刷新控件保留播放图标，播放状态变化仍更新图标。"""
+    carousel = Carousel([QWidget(), QWidget()])
+    qtbot.addWidget(carousel)
+    initial = carousel._play_button.icon().cacheKey()
+    carousel._refresh_controls()
+    assert carousel._play_button.icon().cacheKey() == initial
+    carousel.set_autoplay(True)
+    assert carousel._play_button.icon().cacheKey() != initial
+    assert carousel._play_button.icon().cacheKey() == carousel._play_icons[1].cacheKey()
+
+
 @pytest.mark.parametrize("theme", ["light", "dark"])
 def test_vertical_arrows_rotate_horizontal_chevrons(qapp, theme):
     """竖向箭头保持横向箭头的轮廓、尺寸和主题色。"""

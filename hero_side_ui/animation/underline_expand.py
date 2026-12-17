@@ -3,13 +3,13 @@
 from PySide6.QtCore import (
     Property,
     QEasingCurve,
-    QPropertyAnimation,
     Qt,
 )
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QWidget
 
 from ..themes.theme_values import get_foreground
+from ._transition import SharedPropertyAnimation
 
 
 class UnderlineBar(QWidget):
@@ -30,7 +30,7 @@ class UnderlineBar(QWidget):
         self.setFixedHeight(2)
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
 
-        self._anim = QPropertyAnimation(self, b"progress")
+        self._anim = SharedPropertyAnimation(self, b"progress")
         self._anim.setDuration(200)
         self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
 

@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QPushButton
 
 from ...animation import PressScaleEffect
 from ...core import FontProvider, ThemeProvider
+from ...core.style_apply import apply_font, apply_stylesheet
 from ...themes import (
     BUTTON_SIZES,
     HEROUI_COLORS,
@@ -130,8 +131,11 @@ class Button(ButtonConfigMixin, ButtonVisualMixin, QPushButton):
     # 样式系统
     # ============================================================
 
-    def _apply_styles(self):
+    def _apply_styles(self, *, theme_only: bool = False):
         """应用视觉样式：QSS + 字体 + 光标；不碰几何。
+
+        Args:
+            theme_only: 只更新配色，保留字体与已配置的几何。
 
         Note:
             字体走 Text/FontProvider 同源，QSS 不写 font-family，
@@ -139,19 +143,21 @@ class Button(ButtonConfigMixin, ButtonVisualMixin, QPushButton):
         """
         minimum, maximum = self.minimumSize(), self.maximumSize()
         qss = self._build_qss()
-        self.setStyleSheet(qss)
+        apply_stylesheet(self, qss)
 
-        self._apply_font()
+        if not theme_only:
+            self._apply_font()
         if not self._geometry_change:
             if minimum.width() == maximum.width():
                 self.setFixedWidth(maximum.width())
             if minimum.height() == maximum.height():
                 self.setFixedHeight(maximum.height())
 
-        self.setMouseTracking(True)
-        from PySide6.QtCore import Qt
+        if not theme_only:
+            self.setMouseTracking(True)
+            from PySide6.QtCore import Qt
 
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
+            self.setCursor(Qt.CursorShape.PointingHandCursor)
         self._sync_shadow()
 
     def _apply_font(self):
@@ -180,8 +186,8 @@ class Button(ButtonConfigMixin, ButtonVisualMixin, QPushButton):
                 weight_token = "black"
         except Exception:
             weight_token = "medium"
-        self.setFont(make_text_qfont(fs, weight_token))
-        self.updateGeometry()
+        if apply_font(self, make_text_qfont(fs, weight_token)):
+            self.updateGeometry()
 
     def _apply_geometry(self):
         """应用几何策略：sizePolicy 与固定尺寸。
@@ -741,7 +747,9 @@ class Button(ButtonConfigMixin, ButtonVisualMixin, QPushButton):
         Note:
             广播入口不改 _theme_mode、不触碰注册状态。
         """
+        if self._theme == theme:
+            return
         self._theme = theme
-        self._apply_styles()
+        self._apply_styles(theme_only=True)
         self._update_ripple_color()
         self._refresh_icon()

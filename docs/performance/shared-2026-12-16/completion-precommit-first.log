@@ -1,0 +1,30 @@
+File Lines | 单文件行数上限检查..........................................Passed
+Docstrings | Google 风格检查.............................................Failed
+- hook id: check-docstrings
+- exit code: 1
+
+tests/components/test_toast.py:591: 返回值缺少 Returns 小节
+
+Ruff Lint | 代码规范检查（自动修复）.....................................Passed
+Ruff Format | 代码格式化.................................................Passed
+Trailing Whitespace | 清理尾部空白.......................................Failed
+- hook id: trailing-whitespace
+- exit code: 1
+
+Fixing docs/performance/shared-2026-12-16/completion-regression-final.log
+Fixing docs/performance/shared-2026-12-16/completion-architecture-final.log
+Fixing docs/performance/shared-2026-12-16/completion-card-date-final.log
+
+End of File | 文件末尾换行修复...........................................Failed
+- hook id: end-of-file-fixer
+- exit code: 1
+
+Fixing docs/performance/shared-2026-12-16/completion-profile.log
+Fixing docs/performance/shared-2026-12-16/completion-budget-profile.log
+Fixing docs/performance/shared-2026-12-16/completion-theme-profile.log
+Fixing docs/performance/shared-2026-12-16/completion-dialog-open-profile.log
+
+Check YAML | YAML 语法检查...........................(no files to check)Skipped
+Check TOML | TOML 语法检查...........................(no files to check)Skipped
+Large Files | 大文件检查.................................................Passed
+Merge Conflict | 合并冲突检查............................................Passed
