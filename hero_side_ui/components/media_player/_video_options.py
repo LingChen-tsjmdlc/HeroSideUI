@@ -53,13 +53,13 @@ class VideoIconButton(Button):
         """
         super().__init__(
             icon_only=True,
+            icon_only_side=side,
             size="sm",
             color="default",
             variant="flat",
             theme=theme,
             disable_animation=disable_animation,
         )
-        self.set_icon_only_side(side)
         self.setAccessibleName(label)
         self._action_tip = None
         if show_tooltip:

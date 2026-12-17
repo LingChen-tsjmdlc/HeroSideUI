@@ -3,7 +3,7 @@
 from math import ceil
 
 from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QImage, QPainter, QPixmap
+from PySide6.QtGui import QImage, QPainter, QPixmap, QPixmapCache
 
 from ..._shared.overlays.blur import gaussian_blur
 
@@ -19,6 +19,10 @@ def logo_backlight(logo: QImage | QPixmap, extent: int, radius: float) -> QPixma
     Returns:
         含透明留白的背光，原始标志仍由调用方叠在上面。
     """
+    key = f"hsui:logo-glow:{logo.cacheKey()}:{extent}:{radius}"
+    cached = QPixmapCache.find(key)
+    if cached is not None:
+        return cached
     padding = ceil(radius * 2)
     side = extent + 2 * padding
     source = QPixmap(side, side)
@@ -46,4 +50,6 @@ def logo_backlight(logo: QImage | QPixmap, extent: int, radius: float) -> QPixma
         pixels[index] = max(0, min(255, 4 * red - base))
         pixels[index + 1] = max(0, min(255, 4 * green - base))
         pixels[index + 2] = max(0, min(255, 4 * blue - base))
-    return QPixmap.fromImage(image)
+    result = QPixmap.fromImage(image)
+    QPixmapCache.insert(key, result)
+    return result

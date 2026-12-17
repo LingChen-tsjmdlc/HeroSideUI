@@ -191,11 +191,13 @@ class MenuStrip(QWidget):
     def _reflow(self):
         """从左到右放入完整按钮，并预留溢出入口。"""
         reserve = self.overflow.sizeHint().width() + self._gap
-        usable = self.width() - (reserve if self.sizeHint().width() > self.width() else 0)
+        widths = {key: button.sizeHint().width() for key, button in self.buttons.items()}
+        full_width = sum(widths.values()) + max(0, len(widths) - 1) * self._gap
+        usable = self.width() - (reserve if full_width > self.width() else 0)
         x = 0
         hidden = []
         for key, button in self.buttons.items():
-            width = button.sizeHint().width()
+            width = widths[key]
             if hidden or x + width > usable:
                 hidden.append(key)
                 button.hide()

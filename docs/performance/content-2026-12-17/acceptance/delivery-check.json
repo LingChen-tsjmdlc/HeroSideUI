@@ -1,0 +1,48 @@
+{
+  "passed": true,
+  "source_hashes_checked": 672,
+  "production_hashes_match_previous_cleanup": 42,
+  "metric_rows_checked": 786,
+  "document_links_checked": 62,
+  "validation": {
+    "regression-offscreen": {
+      "tests": 377,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0,
+      "passed": 376,
+      "seconds": 415.81,
+      "failed_tests": [
+        "test_picker_popover_preserves_flat_fill_plane_ratio_and_channel_width[800-2-True]"
+      ]
+    },
+    "regression-windows": {
+      "tests": 26,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passed": 26,
+      "seconds": 18.32,
+      "failed_tests": []
+    },
+    "regression-color-layout": {
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passed": 6,
+      "seconds": 3.58,
+      "failed_tests": []
+    },
+    "regression-color-recheck": {
+      "tests": 88,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passed": 88,
+      "seconds": 77.79,
+      "failed_tests": []
+    }
+  },
+  "errors": []
+}

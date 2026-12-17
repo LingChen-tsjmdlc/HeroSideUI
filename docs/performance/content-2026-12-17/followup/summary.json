@@ -1,0 +1,228 @@
+{
+  "aggregation": "Pool three unchanged-source rounds, 90 build/show and 180 painting samples, nearest-rank percentiles",
+  "comparison_boundary": "Follow-up start snapshot versus cleanup source. Baseline measured 14:34-14:37, cleanup measured 14:39-14:40. Desktop load was not isolated.",
+  "metrics": [
+    {
+      "component": "ScreenColorPicker",
+      "metric": "build",
+      "target_ms": 2,
+      "before": {
+        "n": 90,
+        "p50": 1.4252000000851694,
+        "p95": 2.5829000005614944,
+        "p99": 3.4314000004087575,
+        "round_p95": [
+          1.978,
+          3.189,
+          2.583
+        ]
+      },
+      "after": {
+        "n": 90,
+        "p50": 1.0881999996854574,
+        "p95": 2.2294000000329106,
+        "p99": 2.5776000002224464,
+        "round_p95": [
+          2.535,
+          1.829,
+          1.747
+        ]
+      },
+      "reduction_percent": 13.686166729325045,
+      "passed": false
+    },
+    {
+      "component": "ColorPicker",
+      "metric": "paint_dpr2",
+      "target_ms": 3.2,
+      "before": {
+        "n": 180,
+        "p50": 5.228349999470083,
+        "p95": 7.3243999995611375,
+        "p99": 12.895099999695958,
+        "round_p95": [
+          6.029,
+          9.876,
+          7.249
+        ]
+      },
+      "after": {
+        "n": 180,
+        "p50": 4.873950000273908,
+        "p95": 7.664599999770871,
+        "p99": 9.61379999989731,
+        "round_p95": [
+          8.168,
+          7.747,
+          5.417
+        ]
+      },
+      "reduction_percent": -4.644749061085118,
+      "passed": false
+    },
+    {
+      "component": "ColorPalette",
+      "metric": "paint_dpr2",
+      "target_ms": 3.2,
+      "before": {
+        "n": 180,
+        "p50": 10.743199999524222,
+        "p95": 14.897400000336347,
+        "p99": 18.27309999953286,
+        "round_p95": [
+          11.703,
+          15.852,
+          14.897
+        ]
+      },
+      "after": {
+        "n": 180,
+        "p50": 3.493900000648864,
+        "p95": 5.002300000342075,
+        "p99": 5.7277999994767015,
+        "round_p95": [
+          5.002,
+          4.901,
+          4.789
+        ]
+      },
+      "reduction_percent": 66.42165746889299,
+      "passed": false
+    },
+    {
+      "component": "CodeBlock",
+      "metric": "paint_dpr2",
+      "target_ms": 3.2,
+      "before": {
+        "n": 180,
+        "p50": 3.8983499998721527,
+        "p95": 6.30509999973583,
+        "p99": 10.22819999980129,
+        "round_p95": [
+          5.39,
+          7.438,
+          4.854
+        ]
+      },
+      "after": {
+        "n": 180,
+        "p50": 2.619349999804399,
+        "p95": 3.825299999334675,
+        "p99": 4.615900000317197,
+        "round_p95": [
+          3.739,
+          3.817,
+          3.825
+        ]
+      },
+      "reduction_percent": 39.330066144947004,
+      "passed": false
+    },
+    {
+      "component": "CodeEditor",
+      "metric": "paint_dpr2",
+      "target_ms": 3.2,
+      "before": {
+        "n": 180,
+        "p50": 2.922700000453915,
+        "p95": 4.704599999968195,
+        "p99": 7.300500000383181,
+        "round_p95": [
+          4.113,
+          5.902,
+          3.488
+        ]
+      },
+      "after": {
+        "n": 180,
+        "p50": 3.200299999662093,
+        "p95": 4.545900000266556,
+        "p99": 5.634500000269327,
+        "round_p95": [
+          4.616,
+          4.546,
+          3.981
+        ]
+      },
+      "reduction_percent": 3.3732942163565927,
+      "passed": false
+    },
+    {
+      "component": "MenuBar",
+      "metric": "paint_dpr2",
+      "target_ms": 3.2,
+      "before": {
+        "n": 180,
+        "p50": 3.8114499998300744,
+        "p95": 5.63010000041686,
+        "p99": 7.471399999303685,
+        "round_p95": [
+          5.267,
+          5.844,
+          4.822
+        ]
+      },
+      "after": {
+        "n": 180,
+        "p50": 4.199299999982031,
+        "p95": 6.122299999333336,
+        "p99": 8.57819999964704,
+        "round_p95": [
+          6.313,
+          5.618,
+          5.967
+        ]
+      },
+      "reduction_percent": -8.742295854070669,
+      "passed": false
+    },
+    {
+      "component": "CodeBlock",
+      "metric": "first_show",
+      "target_ms": 16.7,
+      "before": {
+        "n": 90,
+        "p50": 12.901699999929406,
+        "p95": 16.915100000005623,
+        "p99": 20.377499999995052,
+        "round_p95": [
+          14.455,
+          18.114,
+          13.269
+        ]
+      },
+      "after": {
+        "n": 90,
+        "p50": 12.733149999803572,
+        "p95": 15.037000000120315,
+        "p99": 20.347599999695376,
+        "round_p95": [
+          15.587,
+          15.236,
+          14.08
+        ]
+      },
+      "reduction_percent": 11.103097231968384,
+      "passed": true
+    }
+  ],
+  "validation": {
+    "regression": {
+      "passed": 283,
+      "skipped": 2,
+      "warnings": 1,
+      "seconds": 383.88
+    },
+    "windows": {
+      "passed": 12,
+      "deselected": 126,
+      "warnings": 1,
+      "seconds": 11.29
+    },
+    "snapshots": {
+      "count": 80,
+      "all_equal": true
+    },
+    "source_unchanged": true
+  }
+}

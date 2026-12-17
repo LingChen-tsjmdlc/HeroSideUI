@@ -39,6 +39,29 @@ _CONTROLS_PADDING = 12
 _ACTION_GAP = 3
 
 
+class _SettingsPopover(Popover):
+    """在任何打开入口中准备播放器当前的内置设置。"""
+
+    def __init__(self, prepare, **kwargs):
+        """绑定按需内容入口并创建弹层。
+
+        Args:
+            prepare: 返回当前真实设置内容的回调。
+            **kwargs: Popover 构造选项。
+        """
+        self._prepare = prepare
+        super().__init__(**kwargs)
+
+    def open(self, near: QWidget | None = None):
+        """准备内容后沿用 Popover 的定位和过渡。
+
+        Args:
+            near: 可选定位锚点。
+        """
+        self._prepare()
+        super().open(near)
+
+
 class VideoControls(MediaControls):
     """使用共享播放交互并装配视频专用入口。"""
 
@@ -82,6 +105,8 @@ class VideoControls(MediaControls):
         self._end_time_mode = end_time_mode
         self._disable_animation = disable_animation
         self._default_settings: VideoSettingsContent | None = None
+        self._settings_pending = False
+        self._settings_state = ("contain", False)
         self._button_grid = None
         self._extras: dict[str, QWidget] = {}
         super().__init__(
@@ -205,7 +230,8 @@ class VideoControls(MediaControls):
         self.subtitles = VideoIconButton("字幕", "lucide:captions", **options)
         self.subtitles.setCheckable(True)
         self.settings_button = VideoIconButton("设置", "lucide:sliders-horizontal", **options)
-        self.settings = Popover(
+        self.settings = _SettingsPopover(
+            self.settings_content,
             placement="top-end",
             size="sm",
             color="default",
@@ -214,7 +240,7 @@ class VideoControls(MediaControls):
             **options,
         )
         self.settings.attach(self.settings_button, event="manual")
-        self.settings_button.clicked.connect(self.settings.toggle)
+        self.settings_button.clicked.connect(self._toggle_settings)
         self.picture_in_picture = VideoIconButton(
             "画中画", "lucide:picture-in-picture-2", **options
         )
@@ -314,14 +340,31 @@ class VideoControls(MediaControls):
             raise ValueError("设置内容需要独立的 QWidget")
         self.settings.close()
         self._default_settings = None
-        if widget is None:
+        self._settings_pending = widget is None
+        self.settings.set_content(widget if widget is not None else QWidget(self.settings))
+
+    def settings_content(self) -> QWidget:
+        """首次访问时物化内置设置，返回稳定的真实内容控件。
+
+        Returns:
+            自定义控件或与当前播放状态同步的内置设置。
+        """
+        if self._settings_pending:
             default = VideoSettingsContent(
                 theme=self._theme, disable_animation=self._disable_animation
             )
+            default.sync(*self._settings_state)
             default.fit_requested.connect(self.fit_requested)
             default.loop_requested.connect(self.loop_requested)
-            self._default_settings = widget = default
-        self.settings.set_content(widget)
+            self.settings.set_content(default)
+            self._default_settings = default
+            self._settings_pending = False
+        return self.settings.content()
+
+    def _toggle_settings(self) -> None:
+        """在用户打开设置前建立可交互内容。"""
+        self.settings_content()
+        self.settings.toggle()
 
     def sync_settings(self, fit: str, loop: bool):
         """同步当前内置设置的画面模式与循环开关。
@@ -330,6 +373,7 @@ class VideoControls(MediaControls):
             fit: contain 或 cover。
             loop: 是否循环。
         """
+        self._settings_state = (fit, loop)
         if self._default_settings is not None:
             self._default_settings.sync(fit, loop)
 

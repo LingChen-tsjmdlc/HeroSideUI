@@ -7,6 +7,7 @@ from __future__ import annotations
 from html import escape
 
 from ..._shared.code import token_color
+from ..._shared.code.tokens import lex_tokens
 from ...themes import CODE_BLOCK_SPEC, CODE_BLOCK_SYNTAX
 
 
@@ -25,21 +26,12 @@ def highlight_to_lines(code: str, language: str, syntax: dict[str, str]) -> list
     """
     code = code.rstrip("\n")
     try:
-        from pygments import lex
-        from pygments.lexers import get_lexer_by_name, guess_lexer
-        from pygments.util import ClassNotFound
-
-        try:
-            lexer = get_lexer_by_name(language, stripnl=False) if language else guess_lexer(code)
-        except ClassNotFound:
-            try:
-                lexer = guess_lexer(code)
-            except Exception:
-                return [escape(line) for line in code.split("\n")]
-
         lines: list[str] = [""]
-        for ttype, value in lex(code, lexer):
-            color = token_color(ttype, syntax)
+        colors = {}
+        for ttype, value in lex_tokens(code, language, guess=True):
+            if ttype not in colors:
+                colors[ttype] = token_color(ttype, syntax)
+            color = colors[ttype]
             segments = value.split("\n")
             for i, seg in enumerate(segments):
                 if i > 0:
@@ -82,7 +74,7 @@ def build_code_html(
         行号用真实空格右对齐、由 white-space:pre 保留；
         highlight_lines 中的行额外加背景色。
     """
-    highlight_lines = highlight_lines or []
+    highlight_lines = set(highlight_lines or [])
     syntax = CODE_BLOCK_SYNTAX["dark" if theme == "dark" else "light"]
     fg = syntax["text"]
     num_color = syntax["comment"]

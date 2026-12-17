@@ -5,12 +5,13 @@
 from __future__ import annotations
 
 import logging
+import os
 import random
 from collections import deque
 from collections.abc import Callable
 
 from PySide6.QtCore import QObject, QTimer, QUrl, Signal
-from PySide6.QtGui import QImage, QPixmap
+from PySide6.QtGui import QImage, QPixmap, QPixmapCache
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 
 ImageSrc = str | QPixmap | QImage | None
@@ -123,6 +124,7 @@ class ImageLoader(QObject):
         self._current_src: ImageSrc = None
         # 在 URL 排队期间、reply 还没建立时的占位 token
         self._pending_token: object | None = None
+        self._generation = 0
 
     @classmethod
     def _nam(cls) -> QNetworkAccessManager:
@@ -165,12 +167,16 @@ class ImageLoader(QObject):
         if isinstance(src, QPixmap):
             self._status = "loaded"
             # 绑 self 作 context：loader 若在回调前被销毁则自动跳过，避免 "Signal source deleted"
-            QTimer.singleShot(0, self, lambda pm=src: self.loaded.emit(pm))
+            self._defer_result(src)
             return
         if isinstance(src, QImage):
             self._status = "loaded"
-            pm = QPixmap.fromImage(src)
-            QTimer.singleShot(0, self, lambda pm=pm: self.loaded.emit(pm))
+            key = f"hsui:image:{src.cacheKey()}"
+            pm = QPixmapCache.find(key)
+            if pm is None:
+                pm = QPixmap.fromImage(src)
+                QPixmapCache.insert(key, pm)
+            self._defer_result(pm)
             return
 
         # 2) 字符串：URL or 本地路径
@@ -183,7 +189,25 @@ class ImageLoader(QObject):
 
         # 未知类型
         self._status = "failed"
-        QTimer.singleShot(0, self, self.failed.emit)
+        self._defer_result(None)
+
+    def _defer_result(self, pixmap: QPixmap | None) -> None:
+        """异步交付仍属于当前图源的结果。
+
+        Args:
+            pixmap: 成功图像，None 表示失败。
+        """
+        generation = self._generation
+
+        def deliver():
+            """仅向当前加载会话发布异步结果。"""
+            if generation == self._generation:
+                if pixmap is None:
+                    self.failed.emit()
+                else:
+                    self.loaded.emit(pixmap)
+
+        QTimer.singleShot(0, self, deliver)
 
     # ============================================================
     # 本地 / Qt 资源
@@ -195,14 +219,25 @@ class ImageLoader(QObject):
             path: 本地文件路径或 Qt 资源路径。
         """
         self._status = "loading"
-        pm = QPixmap(path)
+        key = None
+        try:
+            source = os.path.abspath(path)
+            stat = os.stat(source)
+            key = f"hsui:file:{source}:{stat.st_mtime_ns}:{stat.st_ctime_ns}:{stat.st_size}"
+        except (OSError, ValueError):
+            pass
+        pm = QPixmapCache.find(key) if key is not None else None
+        if pm is None:
+            pm = QPixmap(path)
+            if key is not None and not pm.isNull():
+                QPixmapCache.insert(key, pm)
         if pm.isNull():
             self._status = "failed"
             _logger.warning("Image load failed: %s (本地路径不存在或不是有效图像)", path)
-            QTimer.singleShot(0, self, self.failed.emit)
+            self._defer_result(None)
             return
         self._status = "loaded"
-        QTimer.singleShot(0, self, lambda pm=pm: self.loaded.emit(pm))
+        self._defer_result(pm)
 
     # ============================================================
     # 远程 URL（走全局节流队列）
@@ -286,18 +321,22 @@ class ImageLoader(QObject):
             self.loaded.emit(pm)
         finally:
             reply.deleteLater()
-            self._reply = None
+            if self._reply is reply:
+                self._reply = None
 
     # ============================================================
     def _cancel(self):
         """取消当前加载：已发请求 abort、排队请求出队，状态回 pending。"""
+        self._generation += 1
         # 1) 已发出的请求：abort
         if self._reply is not None:
+            reply, self._reply = self._reply, None
             try:
-                self._reply.abort()
+                reply.finished.disconnect(self._on_reply_finished)
+                reply.abort()
+                reply.deleteLater()
             except RuntimeError:
                 pass
-            self._reply = None
         # 2) 还在节流队列里等待的请求：从队列移除
         if self._pending_token is not None:
             _UrlRequestQueue.instance().cancel(self._pending_token)

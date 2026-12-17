@@ -1,0 +1,18 @@
+......                                                                   [100%]
+============================== warnings summary ===============================
+tests/components/test_color_selection.py::test_picker_popover_preserves_flat_fill_plane_ratio_and_channel_width[800-2-False]
+  D:\Code\HeroSideUI\hero_side_ui\components\window\window.py:442: UserWarning:
+  ⚠️  HeroSideUI components were created before HeroSideUIProvider.setup().
+  Auto-initializing with defaults. For explicit control, recommended:
+      from hero_side_ui import HeroSideUIProvider
+      HeroSideUIProvider.setup(app)
+  at the start of your application.
+
+  ⚠️  HeroSideUI 组件在 HeroSideUIProvider.setup() 之前被创建。
+  已自动以默认配置初始化。推荐显式调用：
+      from hero_side_ui import HeroSideUIProvider
+      HeroSideUIProvider.setup(app)
+    return ThemeProvider.instance().current_theme
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+6 passed, 1 warning in 3.67s

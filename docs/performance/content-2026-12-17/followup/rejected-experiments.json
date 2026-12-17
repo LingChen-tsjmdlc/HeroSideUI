@@ -1,0 +1,45 @@
+{
+  "decision": "User asked to finish low-return or harmful work. Retained significant improvements, reverted risky or low-return experiments.",
+  "reverted": [
+    "ColorPicker window ColorPlane bitmap cache, gradient channel differences",
+    "CodeEditor focused viewport cache, cursor pixel differences",
+    "CodeEditor partial native repaint experiment, Qt process terminated during validation",
+    "CodeEditor unfocused viewport cache and gutter/static/shell experiments",
+    "MenuBar static text, menu frame caches and specialized event filter experiments",
+    "CodeBlock full shell bitmap, rounded corner differences",
+    "CodeBlock eager ensurePolished, first-show benefit not sustained"
+  ],
+  "historical_runs": {
+    "components-after-1": [
+      5.381,
+      5.072,
+      3.882,
+      5.872,
+      5.335
+    ],
+    "components-after-2": [
+      6.041,
+      4.836,
+      3.47,
+      3.791,
+      4.987
+    ],
+    "components-after-3": [
+      5.646,
+      5.364,
+      4.389,
+      5.163,
+      6.75
+    ]
+  },
+  "historical_paint_component_order": [
+    "ColorPicker",
+    "ColorPalette",
+    "CodeBlock",
+    "CodeEditor",
+    "MenuBar"
+  ],
+  "concurrent_round_excluded": "hsui-content-followup-after2, benchmarks ran concurrently with regression and source mutations.",
+  "regression_interruption": "hsui-content-followup-final/regression interrupted by agent at 25% to revert experiments. Final cleanup regression completed separately.",
+  "earlier_measurements": "Original archive and intermediate follow-up data retained in system TEMP. Current summary exclusively uses final cleanup source."
+}

@@ -5,15 +5,15 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QGuiApplication, QPainter
+from PySide6.QtGui import QColor, QGuiApplication, QPainter, QRegion
 from PySide6.QtWidgets import QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
 from ..._shared.code import mono_qfont
 from ...core import FontProvider, ThemeProvider
 from ...themes import CODE_BLOCK_SPEC, HEROUI_COLORS
-from ..text import Text
 from ._header import _CodeHeaderBar
 from ._highlight import build_code_html
+from ._label import CodeLabel
 
 
 class _Tab:
@@ -154,7 +154,7 @@ class CodeBlock(QWidget):
         self._scroll.viewport().setAutoFillBackground(False)
         self._scroll.viewport().setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
 
-        self._code_label = Text(
+        self._code_label = CodeLabel(
             size="md",
             theme=self._theme,
             rich_text=True,
@@ -183,8 +183,6 @@ class CodeBlock(QWidget):
         outer.addWidget(self._scroll)
 
         self._render_code()
-        self._sync_scroll_height()
-
         if self._theme_mode == "auto":
             ThemeProvider.instance().register(self)
 
@@ -212,6 +210,7 @@ class CodeBlock(QWidget):
         )
         self._code_label.setWordWrap(self._wrap)
         self._code_label.setText(html)
+        self._code_label._code_background = self._code_bg()
         self._sync_scroll_height()
 
     def _sync_scroll_height(self) -> None:
@@ -315,18 +314,25 @@ class CodeBlock(QWidget):
         radius = CODE_BLOCK_SPEC["radius"]
         rect = self.rect()
         painter.setPen(Qt.PenStyle.NoPen)
-        # 外壳圆角底
         painter.setBrush(self._shell_bg())
+        inner = rect.adjusted(radius + 2, radius + 2, -radius - 2, -radius - 2)
+        painter.save()
+        painter.setClipRegion(QRegion(rect.adjusted(-2, -2, 2, 2)) - QRegion(inner))
         painter.drawRoundedRect(rect, radius, radius)
-        # 标题栏底色（顶部圆角，底边直角）
+        painter.restore()
+        painter.fillRect(inner, painter.brush())
         hb = self._header.geometry()
         painter.setBrush(self._header_bg())
         painter.drawRoundedRect(hb.adjusted(0, 0, 0, radius), radius, radius)
         painter.drawRect(hb.left(), hb.bottom() - radius, hb.width(), radius)
-        # 代码区底色（随主题；底部圆角，顶边直角）
         code_rect = self._scroll.geometry()
         painter.setBrush(self._code_bg())
+        inner = code_rect.adjusted(radius + 2, radius + 2, -radius - 2, -radius - 2)
+        painter.save()
+        painter.setClipRegion(QRegion(code_rect.adjusted(-2, -2, 2, 2)) - QRegion(inner))
         painter.drawRoundedRect(code_rect, radius, radius)
+        painter.restore()
+        painter.fillRect(inner, painter.brush())
         painter.drawRect(code_rect.left(), code_rect.top(), code_rect.width(), radius)
         painter.end()
 
@@ -356,6 +362,7 @@ class CodeBlock(QWidget):
         Note:
             从 auto 切回固定主题时先 unregister，避免广播覆盖设定。
         """
+        previous = self._theme
         if theme == "auto":
             self._theme_mode = "auto"
             self._theme = self._resolve_theme("auto")
@@ -365,7 +372,8 @@ class CodeBlock(QWidget):
                 ThemeProvider.instance().unregister(self)
             self._theme_mode = theme
             self._theme = theme
-        self._rebuild_theme()
+        if self._theme != previous:
+            self._rebuild_theme()
 
     def _apply_provider_theme(self, theme: str) -> None:
         """接收 ThemeProvider 的主题变更广播。
@@ -376,31 +384,13 @@ class CodeBlock(QWidget):
         Note:
             广播入口不重新 register/unregister，也不改 _theme_mode。
         """
-        self._theme = theme
-        self._rebuild_theme()
+        if self._theme != theme:
+            self._theme = theme
+            self._rebuild_theme()
 
     def _rebuild_theme(self) -> None:
-        """主题变更后重建标题栏、字体与代码富文本。
-
-        Note:
-            标题栏用 safe_delete 销毁后重建（按钮颜色需在构造时按
-            新主题取色），再插回布局首位。
-        """
-        from ...utils import safe_delete
-
-        self.layout().removeWidget(self._header)
-        safe_delete(self._header)
-        self._header = _CodeHeaderBar(
-            filename=self._tabs[0].name or self._tabs[0].language,
-            tabs=[t.name for t in self._tabs] if self._has_tabs else [],
-            theme=self._theme,
-            on_tab=self._on_tab,
-            on_wrap=self._on_wrap,
-            on_copy=self._on_copy,
-            parent=self,
-        )
-        self.layout().insertWidget(0, self._header)
-        self._header.show()
+        """复用标题栏并按当前主题更新字体与代码富文本。"""
+        self._header.set_theme(self._theme)
         self._code_label.set_theme(self._theme)
         self._code_label.setFont(mono_qfont(self._font_size, self._font_path))
         self._render_code()

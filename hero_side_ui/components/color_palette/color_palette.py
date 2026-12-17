@@ -143,7 +143,7 @@ class ColorPalette(QWidget):
         self._active_theme = ThemeProvider.instance().current_theme if theme == "auto" else theme
         self._value = self._auto_color() if value is None else self._parse_color(value)
         self._current_color = QColor(self._value)
-        self._rows: list[list[_PaletteSwatch]] = []
+        self._rows_data: list[list[_PaletteSwatch]] = []
         self._picker: ColorPicker | None = None
         self._picker_alpha = False
         self._anchor: QWidget | None = None
@@ -167,18 +167,79 @@ class ColorPalette(QWidget):
             layout.setContentsMargins(0, 0, 0, 0)
             layout.addWidget(self._trigger)
 
-        self._popover = Popover(
+        self._panel_ready = False
+        self._popover_widget: Popover | None = None
+        self._panel_options = (
+            theme_groups,
+            standard_groups,
+            show_theme_colors,
+            show_standard_colors,
+            sync_scroll,
+            show_automatic,
+            allow_custom,
+            show_more_colors,
+            placement,
+        )
+        self.setDisabled(is_disabled)
+        if self._trigger is None:
+            self.hide()
+        if theme == "auto":
+            ThemeProvider.instance().register(self)
+        else:
+            self._apply_provider_theme(theme)
+
+    @property
+    def _rows(self) -> list[list[_PaletteSwatch]]:
+        """在首次访问色块或打开时物化色板。"""
+        self._ensure_panel()
+        return self._rows_data
+
+    @property
+    def _popover(self) -> Popover:
+        """返回当前色板的稳定弹层。"""
+        self._ensure_panel()
+        return self._popover_widget
+
+    def _ensure_panel(self) -> None:
+        """按当前主题构建色块、导航和自定义颜色入口。"""
+        if self._panel_ready:
+            return
+        try:
+            self._build_panel()
+        except Exception:
+            self._rows_data.clear()
+            if self._popover_widget is not None:
+                self._popover_widget.deleteLater()
+                self._popover_widget = None
+            raise
+        self._panel_ready = True
+        self._refresh()
+
+    def _build_panel(self) -> None:
+        """在最终弹层内装配色块与操作入口。"""
+        (
+            theme_groups,
+            standard_groups,
+            show_theme_colors,
+            show_standard_colors,
+            sync_scroll,
+            show_automatic,
+            allow_custom,
+            show_more_colors,
+            placement,
+        ) = self._panel_options
+        theme = self._theme
+        disable_animation = self._disable_animation
+        self._popover_widget = Popover(
             parent=self,
             placement=placement,
             theme=theme,
             disable_animation=disable_animation,
             trigger_scale_on_open=False,
         )
-        if self._trigger is not None:
-            self._popover.attach(self._trigger, event="manual")
-        self._popover.opened.connect(self.opened)
-        self._popover.closed.connect(self._closed)
-        self._scroll = ScrollShadow(is_enabled=False, theme=theme)
+        self._popover_widget.opened.connect(self.opened)
+        self._popover_widget.closed.connect(self._closed)
+        self._scroll = ScrollShadow(is_enabled=False, theme=theme, parent=self._popover_widget)
         content = self._scroll.content()
         panel = self._scroll.layout()
         panel.setContentsMargins(10, 8, 10, 8)
@@ -196,8 +257,10 @@ class ColorPalette(QWidget):
         auto_row = QHBoxLayout(self._auto)
         auto_row.setContentsMargins(0, 0, 0, 0)
         auto_row.setSpacing(6)
-        self._auto_label = Text("自动", size="md", weight="bold", selectable=False, theme=theme)
-        self._auto_swatch = ColorSwatch(self._active_theme, radius="sm")
+        self._auto_label = Text(
+            "自动", size="md", weight="bold", selectable=False, theme=theme, parent=self._auto
+        )
+        self._auto_swatch = ColorSwatch(self._active_theme, radius="sm", parent=self._auto)
         # ColorSwatch 绘制时会内缩半个像素，使两种色块的可见边长一致。
         auto_swatch_side = self._swatch_side - 2 * _SWATCH_INSET + 1
         self._auto_swatch.setFixedSize(auto_swatch_side, auto_swatch_side)
@@ -230,9 +293,11 @@ class ColorPalette(QWidget):
         self._more.setAccessibleName("更多颜色…")
         more_row = QHBoxLayout(self._more)
         more_row.setContentsMargins(0, 0, 8, 0)
-        more_label = Text("更多颜色…", size="sm", weight="bold", selectable=False, theme=theme)
+        more_label = Text(
+            "更多颜色…", size="sm", weight="bold", selectable=False, theme=theme, parent=self._more
+        )
         self._labels.append(more_label)
-        self._more_arrow = Icon("heroicons--chevron-right", size=13, theme=theme)
+        self._more_arrow = Icon("heroicons--chevron-right", size=13, theme=theme, parent=self._more)
         for widget in (more_label, self._more_arrow):
             widget.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         more_row.addWidget(more_label)
@@ -241,17 +306,12 @@ class ColorPalette(QWidget):
         self._more.setVisible(allow_custom if show_more_colors is None else show_more_colors)
         self._more.clicked.connect(self._open_more)
         panel.addWidget(self._more)
-        self._popover.set_content(self._scroll)
+        self._popover_widget.set_content(self._scroll)
+        if self._trigger is not None:
+            self._popover_widget.attach(self._trigger, event="manual")
         self._escape = QShortcut(QKeySequence(Qt.Key.Key_Escape), content)
         self._escape.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
         self._escape.activated.connect(self.close)
-        self.setDisabled(is_disabled)
-        if self._trigger is None:
-            self.hide()
-        if theme == "auto":
-            ThemeProvider.instance().register(self)
-        else:
-            self._apply_provider_theme(theme)
 
     def _parse_color(self, color: _ColorValue) -> QColor:
         return normalize_color(color, hex_format=self._hex_format)
@@ -301,6 +361,7 @@ class ColorPalette(QWidget):
             self._theme,
             scroll_columns=self._scroll_columns,
             disable_animation=self._disable_animation,
+            parent=self._scroll.content(),
         )
         self._grids.append(scroll)
         self._add_section_header(panel, title, scroll)
@@ -314,15 +375,22 @@ class ColorPalette(QWidget):
                     color, self._color_label(color), self._swatch_side, column, scroll
                 )
                 swatch.clicked.connect(partial(self._choose_swatch, swatch))
-                swatch.navigate.connect(partial(self._navigate, len(self._rows), len(row)))
+                swatch.navigate.connect(partial(self._navigate, len(self._rows_data), len(row)))
                 scroll.grid.addWidget(swatch, row_index, column)
                 row.append(swatch)
-            self._rows.append(row)
+            self._rows_data.append(row)
         panel.addWidget(scroll)
 
     def _add_section_header(self, panel: QVBoxLayout, title: str, grid: _SwatchGrid) -> None:
         """在色区标题右侧装配与滚轮共用的滚动按钮。"""
-        label = Text(title, size="sm", weight="bold", selectable=False, theme=self._theme)
+        label = Text(
+            title,
+            size="sm",
+            weight="bold",
+            selectable=False,
+            theme=self._theme,
+            parent=self._scroll.content(),
+        )
         self._labels.append(label)
         header = QHBoxLayout()
         header.addWidget(label)
@@ -332,7 +400,7 @@ class ColorPalette(QWidget):
         scroll = grid.wheel_filter
         if scroll is None:
             return
-        navigation = QWidget()
+        navigation = QWidget(self._scroll.content())
         buttons = QHBoxLayout(navigation)
         buttons.setContentsMargins(0, 0, 0, 0)
         buttons.setSpacing(2)
@@ -347,12 +415,13 @@ class ColorPalette(QWidget):
                 radius="sm",
                 size="sm",
                 icon_only=True,
+                icon_only_side=20,
                 icon=icon,
                 icon_size=12,
                 theme=self._theme,
                 disable_animation=self._disable_animation,
+                parent=navigation,
             )
-            button.set_icon_only_side(20)
             button.setAccessibleName(f"{title}{name}")
             button.setToolTip(name)
             button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
@@ -477,6 +546,8 @@ class ColorPalette(QWidget):
             self._apply_provider_theme(theme)
         if self._trigger is not None:
             self._trigger.set_theme(theme)
+        if not self._panel_ready:
+            return
         for widget in (
             self._auto,
             self._auto_label,
@@ -508,20 +579,24 @@ class ColorPalette(QWidget):
                 swatch_side=self._trigger_swatch_side,
             )
             self._trigger.setToolTip(self._color_label(self._value))
+        if not self._panel_ready:
+            return
         self._auto_swatch.set_theme(self._active_theme)
         self._auto_swatch.set_color(self._auto_color())
         self._auto.setChecked(self._automatic)
         selected = self._automatic
         for row in self._rows:
             for swatch in row:
-                swatch.selected = not selected and swatch.color.rgba() == self._value.rgba()
-                selected |= swatch.selected
-                swatch.theme = self._active_theme
-                swatch.update()
+                checked = not selected and swatch.color.rgba() == self._value.rgba()
+                selected |= checked
+                if swatch.selected != checked or swatch.theme != self._active_theme:
+                    swatch.selected = checked
+                    swatch.theme = self._active_theme
+                    swatch.update()
 
     def is_open(self) -> bool:
         """返回色板是否已经打开。"""
-        return self._popover.is_open()
+        return self._panel_ready and self._popover.is_open()
 
     def open(self, near: QWidget | None = None) -> None:
         """在指定控件旁打开色板。
@@ -532,6 +607,7 @@ class ColorPalette(QWidget):
         anchor = near if near is not None else self._trigger
         if not self.isEnabled() or anchor is None or not isValid(anchor) or not anchor.isVisible():
             return
+        self._ensure_panel()
         if not self._rows and self._auto.isHidden() and self._more.isHidden():
             return
         if self._anchor is not None:
@@ -583,7 +659,8 @@ class ColorPalette(QWidget):
         self._pending_more = False
         self._next_anchor = None
         anchor = self._anchor
-        self._popover.close()
+        if self._panel_ready:
+            self._popover.close()
         if (
             anchor is not None
             and isValid(anchor)

@@ -150,18 +150,34 @@ class NumberInput(Input):
         )
 
         # ---- stepper：插到 wrapper 布局末尾（clear 按钮之后，对齐官方位置）----
-        self._stepper = _NumberStepper(button_size=18, parent=self._wrapper)
-        self._wrapper.layout().addWidget(self._stepper, 0, Qt.AlignmentFlag.AlignVCenter)
-        self._stepper.stepped.connect(self._step_by)
+        self._stepper_widget: _NumberStepper | None = None
+        if not hide_stepper:
+            self._ensure_stepper()
 
         # ---- 数值层事件 ----
         self.line_edit.textChanged.connect(self._on_number_text_changed)
         self.line_edit.editingFinished.connect(self._on_commit_text)
 
-        self._apply_styles()
+        self._sync_stepper_styles(theme_only=False)
 
         if value is not None:
             self.set_value(value)
+
+    @property
+    def _stepper(self) -> _NumberStepper:
+        """按需返回稳定的步进按钮组，隐藏状态保持数值编辑可用。"""
+        self._ensure_stepper()
+        return self._stepper_widget
+
+    def _ensure_stepper(self) -> None:
+        """首次显示或访问时装配步进按钮并同步当前字段状态。"""
+        if self._stepper_widget is not None:
+            return
+        stepper = _NumberStepper(button_size=18, parent=self._wrapper)
+        self._stepper_widget = stepper
+        self._wrapper.layout().addWidget(stepper, 0, Qt.AlignmentFlag.AlignVCenter)
+        stepper.stepped.connect(self._step_by)
+        self._sync_stepper_styles(theme_only=False)
 
     # ============================================================
     # 格式化与解析
@@ -360,6 +376,8 @@ class NumberInput(Input):
             hide: True 隐藏 stepper。
         """
         self._hide_stepper = hide
+        if not hide:
+            self._ensure_stepper()
         self._apply_styles()
 
     # ============================================================
@@ -368,12 +386,14 @@ class NumberInput(Input):
     def set_is_disabled(self, disabled: bool):
         """设置禁用态并联动 stepper 按钮可用性。"""
         super().set_is_disabled(disabled)
-        self._stepper.set_buttons_enabled(not disabled and not self._is_readonly)
+        if self._stepper_widget is not None:
+            self._stepper_widget.set_buttons_enabled(not disabled and not self._is_readonly)
 
     def set_is_readonly(self, readonly: bool):
         """设置只读态并联动 stepper 按钮可用性。"""
         super().set_is_readonly(readonly)
-        self._stepper.set_buttons_enabled(not self._is_disabled and not readonly)
+        if self._stepper_widget is not None:
+            self._stepper_widget.set_buttons_enabled(not self._is_disabled and not readonly)
 
     def set_is_invalid(self, invalid: bool):
         """设置错误态（记录用户显式标红，覆盖自动标红）。"""
@@ -424,7 +444,15 @@ class NumberInput(Input):
             theme_only: 只刷新主题配色，保持几何和可用性。
         """
         super()._apply_styles(theme_only=theme_only)
-        if not hasattr(self, "_stepper"):
+        self._sync_stepper_styles(theme_only=theme_only)
+
+    def _sync_stepper_styles(self, *, theme_only: bool) -> None:
+        """同步已创建的步进器，构造时复用字段的首次样式结果。
+
+        Args:
+            theme_only: 只同步配色。
+        """
+        if getattr(self, "_stepper_widget", None) is None:
             # 父类 __init__ 首次调用时 stepper 还没建
             return
         is_dark = self._theme == "dark"
@@ -435,11 +463,11 @@ class NumberInput(Input):
         else:
             # 语义色：DEFAULT 档即 500 阶（HEROUI_COLORS 只有 int 键 50~900）
             icon_color = QColor(colors[500])
-        self._stepper.set_icon_color(icon_color)
+        self._stepper_widget.set_icon_color(icon_color)
 
         if theme_only:
             return
         outside = self._label_placement in ("outside", "outside-left", "outside-top")
-        self._stepper.set_button_size(14 if outside else 18)
-        self._stepper.set_buttons_enabled(not self._is_disabled and not self._is_readonly)
-        self._stepper.setVisible(not self._hide_stepper)
+        self._stepper_widget.set_button_size(14 if outside else 18)
+        self._stepper_widget.set_buttons_enabled(not self._is_disabled and not self._is_readonly)
+        self._stepper_widget.setVisible(not self._hide_stepper)

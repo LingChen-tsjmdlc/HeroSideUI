@@ -294,6 +294,8 @@ class _PageEffect(QGraphicsEffect):
         self._downsampled = QPixmap()
         self._blurred: QPixmap | None = None
         self._blur_radius = 0.0
+        self._clip_key = None
+        self._clip_path = QPainterPath()
         self.setEnabled(False)
 
     def apply(self, appearance: _Appearance, corner_radius: float) -> None:
@@ -370,10 +372,13 @@ class _PageEffect(QGraphicsEffect):
             painter.scale(scale, scale)
             painter.translate(-center)
             if self._corner_radius:
-                path = QPainterPath()
-                path.addRoundedRect(bounds, self._corner_radius, self._corner_radius)
+                key = (bounds.x(), bounds.y(), bounds.width(), bounds.height(), self._corner_radius)
+                if key != self._clip_key:
+                    self._clip_key = key
+                    self._clip_path = QPainterPath()
+                    self._clip_path.addRoundedRect(bounds, self._corner_radius, self._corner_radius)
                 painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-                painter.setClipPath(path, Qt.ClipOperation.IntersectClip)
+                painter.setClipPath(self._clip_path, Qt.ClipOperation.IntersectClip)
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         if mix < 1:
             painter.setOpacity(alpha * (1 - mix) / (1 - alpha * mix))

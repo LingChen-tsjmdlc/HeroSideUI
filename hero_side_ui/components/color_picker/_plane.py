@@ -9,7 +9,7 @@ from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QImage, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
-from ..._shared.color_selection import color_from_channels
+from ..._shared.color_selection import _D50, _DELTA, _XYZ_TO_RGB, color_from_channels
 from ...themes import HEROUI_COLORS, RADIUS
 
 _AXES = {
@@ -68,13 +68,67 @@ def _plane_image(mode: PlaneMode, axis_value: float) -> QImage:
     _, y_min, y_max, _ = mode.axes[mode.y]
     values = [0.0] * 3
     values[mode.axis] = axis_value
+    xs = [x_min + (x_max - x_min) * x / (width - 1) for x in range(width)]
+    ys = [y_max - (y_max - y_min) * y / (height - 1) for y in range(height)]
+    if mode.model == "lab":
+        return _lab_image(mode, axis_value, xs, ys)
     for y in range(height):
-        values[mode.y] = y_max - (y_max - y_min) * y / (height - 1)
+        values[mode.y] = ys[y]
         for x in range(width):
-            values[mode.x] = x_min + (x_max - x_min) * x / (width - 1)
-            color, _ = color_from_channels(mode.model, values, 1)
+            values[mode.x] = xs[x]
+            rgb = (
+                (*map(round, values), 255)
+                if mode.model == "rgb"
+                else color_from_channels(mode.model, values, 1)[0].getRgb()
+            )
             offset = (y * width + x) * 4
-            pixels[offset : offset + 4] = bytes(color.getRgb())
+            pixels[offset : offset + 4] = bytes(rgb)
+    return QImage(pixels, width, height, width * 4, QImage.Format.Format_RGBX8888).copy()
+
+
+def _lab_image(mode: PlaneMode, axis_value: float, xs: list, ys: list) -> QImage:
+    """复用固定轴和行列的 D50 XYZ 分量生成原精度 Lab 切片。
+
+    Args:
+        mode: Lab 平面轴定义。
+        axis_value: 固定通道值。
+        xs: 横轴采样值。
+        ys: 纵轴采样值。
+
+    Returns:
+        保持原始 64 × 48 采样的 sRGB 图像。
+    """
+
+    def xyz(value: float, white: float) -> float:
+        """换算一个 Lab 逆函数分量。
+
+        Args:
+            value: 归一化通道。
+            white: D50 白点分量。
+
+        Returns:
+            XYZ 分量。
+        """
+        return white * (value**3 if value > _DELTA else 3 * _DELTA**2 * (value - 4 / 29))
+
+    width, height = len(xs), len(ys)
+    channels = [0.0] * 3
+    channels[mode.axis] = axis_value
+    pixels = bytearray(width * height * 4)
+    for row, vertical in enumerate(ys):
+        channels[mode.y] = vertical
+        for column, horizontal in enumerate(xs):
+            channels[mode.x] = horizontal
+            y = (channels[0] + 16) / 116
+            x = xyz(y + channels[1] / 500, _D50[0])
+            z = xyz(y - channels[2] / 200, _D50[2])
+            luminance = xyz(y, 1.0)
+            offset = (row * width + column) * 4
+            for index, (r, g, b) in enumerate(_XYZ_TO_RGB):
+                value = max(0.0, min(1.0, r * x + g * luminance + b * z))
+                value = 12.92 * value if value <= 0.0031308 else 1.055 * value ** (1 / 2.4) - 0.055
+                pixels[offset + index] = (int(value * 65535 + 0.5) + 128) // 257
+            pixels[offset + 3] = 255
     return QImage(pixels, width, height, width * 4, QImage.Format.Format_RGBX8888).copy()
 
 

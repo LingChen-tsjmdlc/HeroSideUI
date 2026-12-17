@@ -1,0 +1,595 @@
+{
+  "environment": {
+    "platform": "Windows-10-10.0.26200-SP0",
+    "os_version": "10.0.26200",
+    "cpu": "Intel64 Family 6 Model 198 Stepping 2, GenuineIntel",
+    "cpu_count": 20,
+    "memory_gib": 63.43,
+    "python": "3.11.15",
+    "qt": "6.12.0",
+    "qpa": "offscreen",
+    "library": "0.29.10",
+    "theme": "dark",
+    "font": {
+      "family": "Sans Serif",
+      "point_size": 9.0
+    },
+    "screen": {
+      "name": "",
+      "geometry": [
+        800,
+        800
+      ],
+      "physical": [
+        800,
+        800
+      ],
+      "dpr": 1.0,
+      "refresh_hz": 60.0,
+      "logical_dpi": 96.0
+    }
+  },
+  "paths": {},
+  "snapshots": {
+    "Icon": {
+      "size": [
+        24,
+        24
+      ],
+      "digest": "8f25a369d7f881facdacca485c49dbbd427ac5b378a9b0f51e10ab79584953c9"
+    },
+    "Image": {
+      "size": [
+        240,
+        135
+      ],
+      "digest": "e9e9be3b844ddc999d7317dbe1f258e4d96c0d190a2dd7806c0689bf948bb13d"
+    },
+    "Avatar": {
+      "size": [
+        40,
+        40
+      ],
+      "digest": "581c6891956c459303378c4607cf4f6c3984f11850e092f796a5259c8411784b"
+    },
+    "AvatarGroup": {
+      "size": [
+        180,
+        40
+      ],
+      "digest": "95e3d6fa988b3515457cbf0d1f1134623232befafa35c18366826ea989ac2499"
+    },
+    "CodeBlock": {
+      "size": [
+        880,
+        796
+      ],
+      "digest": "b191aa22ec8d11738e12ec7b7fc1497c1c4013d4e90cdad42719cdc48aa738cf"
+    },
+    "CodeEditor": {
+      "size": [
+        880,
+        600
+      ],
+      "digest": "385fcf33d5a48e9e08c6683dbe65fed0dd290fc207cb67829b8b37ed9ef465e3"
+    },
+    "Markdown": {
+      "size": [
+        880,
+        652
+      ],
+      "digest": "617ebd573567b16303c57bc1e8f866022e37846aca73ed3bbdcb29de9ed3ec81"
+    },
+    "MenuBar": {
+      "size": [
+        880,
+        600
+      ],
+      "digest": "58012511d1f77aead052c719a9dab1a48950056e0b3c30825592db7862e6c2a6"
+    },
+    "Carousel-scale-75": {
+      "size": [
+        480,
+        260
+      ],
+      "digest": "f19e10e93fe7fa1cacdf621763188f9a451fb83c1c3b1b6fd8a5ca18e572c303"
+    },
+    "Carousel-scale-150": {
+      "size": [
+        480,
+        260
+      ],
+      "digest": "d5e4dbeb513218c9803451725c8796530f4c10acab631483b87391a8149387e6"
+    },
+    "Carousel-scale-225": {
+      "size": [
+        480,
+        260
+      ],
+      "digest": "c764ad64038b896304658b2084d0d06559a1a492a26c4fbd1decf626eadd38bc"
+    },
+    "Carousel-fade-75": {
+      "size": [
+        480,
+        260
+      ],
+      "digest": "2abe9a71f81f28080d59bb173572bcd015304ec16756a3e9534005f81c876cc4"
+    },
+    "Carousel-fade-150": {
+      "size": [
+        480,
+        260
+      ],
+      "digest": "f75be223bc70e282a42523b80921d9ab4f7c45ca16f95e6c01ca604d4c54b240"
+    },
+    "Carousel-fade-225": {
+      "size": [
+        480,
+        260
+      ],
+      "digest": "f91621c2d679183cdde9f57186e4bebedcbe618e60254d8573597f90e2864d82"
+    },
+    "Carousel-blur-75": {
+      "size": [
+        480,
+        260
+      ],
+      "digest": "02d79f15c91b978c7d592c1fd89d464f0fdc066b6f86b52978d147e4b1d719fb"
+    },
+    "Carousel-blur-150": {
+      "size": [
+        480,
+        260
+      ],
+      "digest": "bc13eea8aa6f596de805e23150e16df220d08de1ac8c832c8779c4884c898f89"
+    },
+    "Carousel-blur-225": {
+      "size": [
+        480,
+        260
+      ],
+      "digest": "65413bde9bc574cf67661d6a082379f83a1dd10d3680d3e301e8367e1455705c"
+    },
+    "Carousel-spring-75": {
+      "size": [
+        480,
+        260
+      ],
+      "digest": "6e2d400c448dd0b4dc69aba2f65324ab827fce5f97a60d047f2e71acb40f1e0e"
+    },
+    "Carousel-spring-150": {
+      "size": [
+        480,
+        260
+      ],
+      "digest": "64a34df8f89a2dcf82fcb752d629310f1b8538a4863a1b7eade2fd4f9f23e3a2"
+    },
+    "Carousel-spring-225": {
+      "size": [
+        480,
+        260
+      ],
+      "digest": "1670c3cb095facbdc3c33bca7b2789d8580392dd450f3cc6d710721cdccb5935"
+    },
+    "Icon-light-dpr1": {
+      "size": [
+        24,
+        24
+      ],
+      "digest": "ed57e90853dad19cf70f80a8d54d3ad220eae0399ed7f0184cf2b26bee9f6e09"
+    },
+    "Icon-light-dpr2": {
+      "size": [
+        48,
+        48
+      ],
+      "digest": "cc918da7c5ebfa17c3de774ecd871113264a09897296588a1855253c6350908d"
+    },
+    "Image-light-dpr1": {
+      "size": [
+        240,
+        135
+      ],
+      "digest": "0a01676143e1614502821723c9a22beaf2d066fb4df7fb6855906c79fb791447"
+    },
+    "Image-light-dpr2": {
+      "size": [
+        480,
+        270
+      ],
+      "digest": "4d25f2dbb1c526dda5837bf2f27c042a592cd3194c89b9370aef06addf62568f"
+    },
+    "Avatar-light-dpr1": {
+      "size": [
+        40,
+        40
+      ],
+      "digest": "bc05fc56917021e49ef6f52f4e96a6e59516724b26cc5f3ae1b7dad8d17ae0dc"
+    },
+    "Avatar-light-dpr2": {
+      "size": [
+        80,
+        80
+      ],
+      "digest": "0628745c48121cfe44425c6eb64ef6bc3748de1f14356671820dbc9c80cbc468"
+    },
+    "AvatarGroup-light-dpr1": {
+      "size": [
+        180,
+        40
+      ],
+      "digest": "658d31a186dfc4fab9765864fd27f6a1a9e44399bc3d3fecb27f90d0433224aa"
+    },
+    "AvatarGroup-light-dpr2": {
+      "size": [
+        360,
+        80
+      ],
+      "digest": "b41e50097888e9a9024a92342dcac243b62716740426e819bd3bb09e2f8cae41"
+    },
+    "CodeBlock-light-dpr1": {
+      "size": [
+        880,
+        796
+      ],
+      "digest": "6ba51ea9359585d73acd4764c24d12b9c433e70b6f7c3831335da107bde829f2"
+    },
+    "CodeBlock-light-dpr2": {
+      "size": [
+        1760,
+        1592
+      ],
+      "digest": "0bdbd86874510923b86e340ae1430a3aa82e07d577c082e551f1db279fdbf560"
+    },
+    "CodeEditor-light-dpr1": {
+      "size": [
+        880,
+        600
+      ],
+      "digest": "db23bf5925034790065a04a8f592e8a4822789d3c5d15a9bc599c73f7cbf266e"
+    },
+    "CodeEditor-light-dpr2": {
+      "size": [
+        1760,
+        1200
+      ],
+      "digest": "c9d9cad9c817d7804114eaa81caaba776e459c599c7de22185006b15fbd277d9"
+    },
+    "Markdown-light-dpr1": {
+      "size": [
+        880,
+        652
+      ],
+      "digest": "da476ea8ece8e9340cb2323e433e4153f635ba742fc64ddf8aa5c5eee70002d0"
+    },
+    "Markdown-light-dpr2": {
+      "size": [
+        1760,
+        1304
+      ],
+      "digest": "0db04b792504f2670b109c8fa4d6dcef92a4c9bf4fcde8610c4d7f7530683adb"
+    },
+    "MenuBar-light-dpr1": {
+      "size": [
+        481,
+        597
+      ],
+      "digest": "ba72d6865215114879e4b347d9017f45ee52cbeb5a4530c36a5f7a920e4228b0"
+    },
+    "MenuBar-light-dpr2": {
+      "size": [
+        962,
+        1194
+      ],
+      "digest": "0c0549bc9c41a44250e9c67d6fd0db835702b056f9f8cce83964d26bc77ad36c"
+    },
+    "ColorPicker-light-dpr1": {
+      "size": [
+        699,
+        800
+      ],
+      "digest": "bb76a17b512ed20921f592f5916830e150e8ff37c47565c3f1d5474d40004b15"
+    },
+    "ColorPicker-light-dpr2": {
+      "size": [
+        1398,
+        1600
+      ],
+      "digest": "f648bdf7c46c66f44608851cb771b8a62460233a84c416e49a5b48e5594137b2"
+    },
+    "ColorPalette-light-dpr1": {
+      "size": [
+        413,
+        597
+      ],
+      "digest": "3532de6f00feeee80369a8db6988d9d9c6933c765741dfd26439ef475e80193e"
+    },
+    "ColorPalette-light-dpr2": {
+      "size": [
+        826,
+        1194
+      ],
+      "digest": "923a0f02ee39dd67a6eddf84a85e9bab146338f63a7f750659564486ccc9b3ac"
+    },
+    "ScreenColorPicker-light-dpr1": {
+      "size": [
+        880,
+        600
+      ],
+      "digest": "91e322729583d5ce0441fafb16083eb2d65c9ab0f1820c18229aabdeeb24e826"
+    },
+    "ScreenColorPicker-light-dpr2": {
+      "size": [
+        1760,
+        1200
+      ],
+      "digest": "08cb9c0d2f38c95da0921997fcdf78094877f709d1825f8029dadf90673eeaeb"
+    },
+    "AudioPlayer-light-dpr1": {
+      "size": [
+        880,
+        165
+      ],
+      "digest": "1fd5113b4faa2f12f820d7d5254e492389dd9c5c6417adda1e96745e96c9522e"
+    },
+    "AudioPlayer-light-dpr2": {
+      "size": [
+        1760,
+        330
+      ],
+      "digest": "ec2d092faceebd7cdcd6a42863afd162dee7f972977a34014e96d1f24b938b64"
+    },
+    "VideoPlayer-light-dpr1": {
+      "size": [
+        880,
+        600
+      ],
+      "digest": "2cfdad42b1c2b66770111dc4acf96bfbf4fed147025b756e03e9bc382de52716"
+    },
+    "VideoPlayer-light-dpr2": {
+      "size": [
+        1760,
+        1200
+      ],
+      "digest": "1487b27c17ab4e3cf0850596ba8d443b2d762ebb19031e6f36b166dbaff6c1d5"
+    },
+    "Window-light-dpr1": {
+      "size": [
+        800,
+        600
+      ],
+      "digest": "175bd3fd5568e32c05aab939d200866e6eb21a0e866812b7f92d0d8c8d5bb7a2"
+    },
+    "Window-light-dpr2": {
+      "size": [
+        1600,
+        1200
+      ],
+      "digest": "e3f1d73555c585b76e63b5422f51acabe00f810ed07fbcac2ac8cdaa569e0e49"
+    },
+    "SplashScreen-light-dpr1": {
+      "size": [
+        480,
+        280
+      ],
+      "digest": "58900230ace7899c6279c3905121c5eeaf048eeb10656fa1590c48b3afc1b68a"
+    },
+    "SplashScreen-light-dpr2": {
+      "size": [
+        960,
+        560
+      ],
+      "digest": "42fdcd93431d7c08556ceaf643c98901c0406b9a678362c9a22bced9fb65195f"
+    },
+    "Icon-dark-dpr1": {
+      "size": [
+        24,
+        24
+      ],
+      "digest": "8f25a369d7f881facdacca485c49dbbd427ac5b378a9b0f51e10ab79584953c9"
+    },
+    "Icon-dark-dpr2": {
+      "size": [
+        48,
+        48
+      ],
+      "digest": "c686cab67fdaf45fcd8a8d46980ada4b9c57199f2c2c611903b72d5b234b5f3f"
+    },
+    "Image-dark-dpr1": {
+      "size": [
+        240,
+        135
+      ],
+      "digest": "e9e9be3b844ddc999d7317dbe1f258e4d96c0d190a2dd7806c0689bf948bb13d"
+    },
+    "Image-dark-dpr2": {
+      "size": [
+        480,
+        270
+      ],
+      "digest": "130ec9cd0b335035e0f4b36368d04ad47d7518d7017365ba7095c4630165ff24"
+    },
+    "Avatar-dark-dpr1": {
+      "size": [
+        40,
+        40
+      ],
+      "digest": "581c6891956c459303378c4607cf4f6c3984f11850e092f796a5259c8411784b"
+    },
+    "Avatar-dark-dpr2": {
+      "size": [
+        80,
+        80
+      ],
+      "digest": "be9b016f2994b37fc105a1871d27615207196a7d57294dab3c677a4da38ae294"
+    },
+    "AvatarGroup-dark-dpr1": {
+      "size": [
+        180,
+        40
+      ],
+      "digest": "95e3d6fa988b3515457cbf0d1f1134623232befafa35c18366826ea989ac2499"
+    },
+    "AvatarGroup-dark-dpr2": {
+      "size": [
+        360,
+        80
+      ],
+      "digest": "36c97ace3b85ef8e782196055d104546be7e0920b6953e74e30aa5df9e6d7c76"
+    },
+    "CodeBlock-dark-dpr1": {
+      "size": [
+        880,
+        796
+      ],
+      "digest": "b191aa22ec8d11738e12ec7b7fc1497c1c4013d4e90cdad42719cdc48aa738cf"
+    },
+    "CodeBlock-dark-dpr2": {
+      "size": [
+        1760,
+        1592
+      ],
+      "digest": "e3f5bd6385980852f50f3bb10a659e7cd8450ef312d2f3220c05943b55f3d7ad"
+    },
+    "CodeEditor-dark-dpr1": {
+      "size": [
+        880,
+        600
+      ],
+      "digest": "385fcf33d5a48e9e08c6683dbe65fed0dd290fc207cb67829b8b37ed9ef465e3"
+    },
+    "CodeEditor-dark-dpr2": {
+      "size": [
+        1760,
+        1200
+      ],
+      "digest": "4abf2f3b8b96f022ba292ebf506f7461b556ac291b26f64467c59e574c37e4e7"
+    },
+    "Markdown-dark-dpr1": {
+      "size": [
+        880,
+        652
+      ],
+      "digest": "617ebd573567b16303c57bc1e8f866022e37846aca73ed3bbdcb29de9ed3ec81"
+    },
+    "Markdown-dark-dpr2": {
+      "size": [
+        1760,
+        1304
+      ],
+      "digest": "54df33e9b1256d7114821a3d0cd6df8cba94d6b361e4e94bbede7bf4f7bf9391"
+    },
+    "MenuBar-dark-dpr1": {
+      "size": [
+        481,
+        597
+      ],
+      "digest": "cfcdf421da31ee096ca10c3efbf8287687fb47e3629d3375d38c097836f26389"
+    },
+    "MenuBar-dark-dpr2": {
+      "size": [
+        962,
+        1194
+      ],
+      "digest": "1dd636c1783018f1df9902279c505b0c0c393e9a1c87d1cbd946db5435a46254"
+    },
+    "ColorPicker-dark-dpr1": {
+      "size": [
+        699,
+        800
+      ],
+      "digest": "17c8c7b55a94a1a7453c8f254ca579fe37ef4b385b89a4e8bd03b335d2f18d70"
+    },
+    "ColorPicker-dark-dpr2": {
+      "size": [
+        1398,
+        1600
+      ],
+      "digest": "c9a83ed40caa223adfd16b2ede86018683e21d81b20673b4f71fb4f1c786dcb8"
+    },
+    "ColorPalette-dark-dpr1": {
+      "size": [
+        413,
+        597
+      ],
+      "digest": "d04fa6b9ca3bc28b525b81f1f626e3ef48153fe996f5c5d3feedb2199bca85de"
+    },
+    "ColorPalette-dark-dpr2": {
+      "size": [
+        826,
+        1194
+      ],
+      "digest": "058c051816e1c6987832285a226f57fd5064bb858f020e098f3dee5e634dc85a"
+    },
+    "ScreenColorPicker-dark-dpr1": {
+      "size": [
+        880,
+        600
+      ],
+      "digest": "5c0d9ea06fe025d3b074cc9b33b25b6ede0f9d00c37b45d25309ad272d424f99"
+    },
+    "ScreenColorPicker-dark-dpr2": {
+      "size": [
+        1760,
+        1200
+      ],
+      "digest": "3ce1cc9e41053e213ac1fd4f81ba20250ed4d43994762ccddbce21aefb20c65c"
+    },
+    "AudioPlayer-dark-dpr1": {
+      "size": [
+        880,
+        165
+      ],
+      "digest": "43cdd57396cd62c93261369e76f12fe5cba9ecb14b1c3b71b4bd02e77e274c8f"
+    },
+    "AudioPlayer-dark-dpr2": {
+      "size": [
+        1760,
+        330
+      ],
+      "digest": "0854e7a2ab37caed66801ba89c4c6cd07543569ec16afae5eaa0fc3ad316f55b"
+    },
+    "VideoPlayer-dark-dpr1": {
+      "size": [
+        880,
+        600
+      ],
+      "digest": "338001c31e63486bd3e827a33fe7c498f88609e54d8c46391b67d66ed5c66d01"
+    },
+    "VideoPlayer-dark-dpr2": {
+      "size": [
+        1760,
+        1200
+      ],
+      "digest": "23dfd2deb09c1577758f8252c1f27d5f29225195d3967294b8dfdbfe7ce36f73"
+    },
+    "Window-dark-dpr1": {
+      "size": [
+        800,
+        600
+      ],
+      "digest": "1541fbb443919f3d1a3748629b7d0012798ee93b950fe21fd0eb4363bc1b426a"
+    },
+    "Window-dark-dpr2": {
+      "size": [
+        1600,
+        1200
+      ],
+      "digest": "ef94256f08e88cad1db01b838b5f85f7d04e7b26d6178065c6c9fbc44993e759"
+    },
+    "SplashScreen-dark-dpr1": {
+      "size": [
+        480,
+        280
+      ],
+      "digest": "01cc4484f574e52149ed79ab4f62a1f5f224adf541cf061c81abde66881f03e3"
+    },
+    "SplashScreen-dark-dpr2": {
+      "size": [
+        960,
+        560
+      ],
+      "digest": "a18884204300a04060234f419b3ae99c8105d8bb3d4329d00ac576e197837fe7"
+    }
+  }
+}

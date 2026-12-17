@@ -777,7 +777,7 @@ class ContextMenuItem(QWidget):
         """
         super().hideEvent(event)
         self._horizontal_offset = 0
-        if hasattr(self, "_check_anim"):
+        if hasattr(self, "_check_anim") and isValid(self._check_anim._anim):
             self._sync_check(animated=False)
 
     def enterEvent(self, event):
@@ -851,11 +851,12 @@ class ContextMenuItem(QWidget):
             if self._radius == "full"
             else float(RADIUS[self._radius].removesuffix("px"))
         )
-        painter.setBrush(StatePalette.bg(self._variant, self._color, self._theme, self._state()))
-        painter.setPen(
-            QPen(StatePalette.border(self._variant, self._color, self._theme, self._state()), 1)
-        )
-        painter.drawRoundedRect(rect, radius, radius)
+        background = StatePalette.bg(self._variant, self._color, self._theme, self._state())
+        border = StatePalette.border(self._variant, self._color, self._theme, self._state())
+        if background.alpha() or border.alpha():
+            painter.setBrush(background)
+            painter.setPen(QPen(border, 1))
+            painter.drawRoundedRect(rect, radius, radius)
         if not self._children and not self._hide_selected_icon and not self._marker.isHidden():
             color = StatePalette.selected_indicator(self._variant, self._color, self._theme)
             if not self.isEnabled():

@@ -1,0 +1,558 @@
+{
+  "baseline_commit": "7c3fe7194102f4af32d22fcba12e3d88139c6de7",
+  "branch": "main",
+  "archived_at_asia_shanghai": "2026-12-17T13:08:28.017991+08:00",
+  "source_snapshot_boundary": "Archive-time current worktree, per-file measurement-start hashes unavailable",
+  "source_files": {
+    "benchmarks/content_native.py": {
+      "sha256": "3abf7c3628655cb8d2550557046a6626df06f51c5d78a2180df7bcb0e32a12c1",
+      "bytes": 2973
+    },
+    "benchmarks/content_paths.py": {
+      "sha256": "db2e79748852144c34ccdb741c8309b7c9fa6c566dec660e329333e0ee9944bf",
+      "bytes": 19371
+    },
+    "benchmarks/shared.py": {
+      "sha256": "5b0d6fd9e209c3e62be5c4a33782486b38fcf463944d7481c2dfcc14f715a25c",
+      "bytes": 14841
+    },
+    "hero_side_ui/_shared/code/tokens.py": {
+      "sha256": "e8991912fb0282cd5b05796650da870c5f93182a819564a7c7a5a9d5bb296fd7",
+      "bytes": 1816
+    },
+    "hero_side_ui/_shared/images/loader.py": {
+      "sha256": "d9c9bc0822a1810aba462b9490154a9d833661deba4911a56c453414a8fcccee",
+      "bytes": 12073
+    },
+    "hero_side_ui/components/avatar/avatar.py": {
+      "sha256": "df493c3b597e8ff26dd5e4af1be255385d929756898c57e7025837098667f107",
+      "bytes": 25785
+    },
+    "hero_side_ui/components/carousel/_transition.py": {
+      "sha256": "dc70b5d7ca007ae75e9f00723ad2e95af07d8fa3a071230677fbbcccf23accff",
+      "bytes": 15709
+    },
+    "hero_side_ui/components/code_block/_header.py": {
+      "sha256": "d298b6ac25012ee101ddfc56315628f4bb7002618cf5e740cd5ae06cec9dcc8e",
+      "bytes": 5739
+    },
+    "hero_side_ui/components/code_block/_highlight.py": {
+      "sha256": "d015af3e0f57aec2f981d3b904fd2d9c5f67472983619d34c3b882b8cde37ca8",
+      "bytes": 3799
+    },
+    "hero_side_ui/components/code_block/_label.py": {
+      "sha256": "38c981cccec098e5dd48c79cb24320c1836c74545331cb5f0c9febce193edd93",
+      "bytes": 2694
+    },
+    "hero_side_ui/components/code_block/code_block.py": {
+      "sha256": "dc8c2d28664d9adfc8336ac896aa4d2ba1434dc5089601bf2f1ff1b80bb73d78",
+      "bytes": 15335
+    },
+    "hero_side_ui/components/code_editor/_gutter.py": {
+      "sha256": "ea24a22209360ebb935078812eb6379f51b31b1086b546eeeea505acb33334d2",
+      "bytes": 4109
+    },
+    "hero_side_ui/components/code_editor/_pygments_highlighter.py": {
+      "sha256": "24e6a05c591bf9d0106413b83a6504c4ac52f9b22cb5307edf73ac6507fdbdd4",
+      "bytes": 7072
+    },
+    "hero_side_ui/components/code_editor/_python_lexer.py": {
+      "sha256": "9da3cd85bec1eb1f0338c40e1fd55931f7353f85a634de7d6f1918e2abed410f",
+      "bytes": 2710
+    },
+    "hero_side_ui/components/code_editor/code_editor.py": {
+      "sha256": "1c53a0d4dda2557db74cefbbc5bb10635d678210dbe77339b80911d3e516d275",
+      "bytes": 25060
+    },
+    "hero_side_ui/components/color_palette/_swatches.py": {
+      "sha256": "a7e2a240db487b7a6908d111241902e9ea25a1efad4b7312eba36bfce698ba57",
+      "bytes": 5646
+    },
+    "hero_side_ui/components/color_palette/color_palette.py": {
+      "sha256": "93eb1ca61c01b7a9c097db94adb61576e28e2a2f062ffe38993792da8c1bdc71",
+      "bytes": 31617
+    },
+    "hero_side_ui/components/color_picker/_copy_button.py": {
+      "sha256": "dcbcd880225fbd8ccd86559ada9c8cece3dafd84ffe554c3484b62dd1ff3bce0",
+      "bytes": 4060
+    },
+    "hero_side_ui/components/color_picker/_editor.py": {
+      "sha256": "e5f40a756e2eec0dd027aa0741267d62c9cdbd707aec4fe0e02c05a78b00f7ca",
+      "bytes": 32556
+    },
+    "hero_side_ui/components/color_picker/_plane.py": {
+      "sha256": "fefd5108fad0989e6d36f66f1b3935fb0bf4cfdb87a220d8fc1e7b83b2bd8184",
+      "bytes": 10784
+    },
+    "hero_side_ui/components/color_picker/color_picker.py": {
+      "sha256": "b0a36b25fc752b5e5de52572e28537683f6425fdffd02867723021725493e540",
+      "bytes": 17756
+    },
+    "hero_side_ui/components/context_menu/item.py": {
+      "sha256": "ce7054501858a01d3c357bb2386fd9b42874356d2ae4ff97b38deb710f981833",
+      "bytes": 32793
+    },
+    "hero_side_ui/components/icon/icon.py": {
+      "sha256": "96e2d7e45b3bdc94aca5ccde5b686a2bc2c856311477bed1c096be00b976b0fa",
+      "bytes": 11289
+    },
+    "hero_side_ui/components/image/_blurred.py": {
+      "sha256": "f46bf6f8b5c7f7e9717bc74bb75790012ade00c92bd5caaa360cf5098efcd28b",
+      "bytes": 5409
+    },
+    "hero_side_ui/components/image/_rounded_image.py": {
+      "sha256": "aaa7f482291bc45aa60d28464a5d2438d1e389410227f0823992b0d23eb0973a",
+      "bytes": 6660
+    },
+    "hero_side_ui/components/input/input.py": {
+      "sha256": "5033ea2cc5d064b903e31a410c477239ac98211227a65e1389fcbea3b265743e",
+      "bytes": 27439
+    },
+    "hero_side_ui/components/markdown/_parser.py": {
+      "sha256": "7258e75ea55fa414caca0041ab5dad52854a59ae2cb3f0d211ec462e43cf0f2d",
+      "bytes": 2598
+    },
+    "hero_side_ui/components/markdown/_renderer.py": {
+      "sha256": "dea7a2f700c5619d896ac90a8d104ad49115ba5b76db0fb6b3c6a7daa5629360",
+      "bytes": 15523
+    },
+    "hero_side_ui/components/markdown/markdown.py": {
+      "sha256": "58ad348a976d9b79df89abe47a5ae7dcf07f4ac66c348ba5cc2925c744cca9e5",
+      "bytes": 11649
+    },
+    "hero_side_ui/components/media_player/_audio_slots.py": {
+      "sha256": "faa399552d8e402807cb9ccfa60bff116a35ce03150b5d46aa7044298800395e",
+      "bytes": 12136
+    },
+    "hero_side_ui/components/media_player/_controls.py": {
+      "sha256": "75fcd5abc1799fad014bfacb10ae536a42538b55ad913046acc8177ad644e485",
+      "bytes": 12426
+    },
+    "hero_side_ui/components/media_player/_video_controls.py": {
+      "sha256": "9490122053b4937052c4e0068de12708f031debead8275a77176817f19b33be4",
+      "bytes": 28390
+    },
+    "hero_side_ui/components/media_player/_video_options.py": {
+      "sha256": "095e1fa3c8c778180b8ca2d1f53622a1f8ef1ef00d5f6c219884cfe0d1adbd54",
+      "bytes": 5326
+    },
+    "hero_side_ui/components/media_player/_video_surface.py": {
+      "sha256": "8f0e63ac34b2d3b96830ee1636dd1e9534958ba005519da1bafc29c3f5a5ac8f",
+      "bytes": 13124
+    },
+    "hero_side_ui/components/media_player/video_player.py": {
+      "sha256": "85677fe8533dafcb50a1aad6a589cb2f906520b742c57686487f97d8e314900f",
+      "bytes": 38073
+    },
+    "hero_side_ui/components/menu_bar/_strip.py": {
+      "sha256": "b47987d759f81e2a99fa515eb068a0f60cf816d7aeff58d5e8fcfb2030861199",
+      "bytes": 7189
+    },
+    "hero_side_ui/components/number_input/number_input.py": {
+      "sha256": "1501797599b33fe769d52bfdd9845d34542a7bd382a757500c8056b5e65db4bd",
+      "bytes": 18041
+    },
+    "hero_side_ui/components/screen_color_picker/screen_color_picker.py": {
+      "sha256": "f75bcdcd73a11a8737693cac69239e54ef45f4e50475fd8c85d8a6b92ab399e1",
+      "bytes": 22842
+    },
+    "hero_side_ui/components/splash_screen/_logo_glow.py": {
+      "sha256": "9a5e5ca1ca43affcb9a300f3cca6b50adc5023a8e6f8b8505d37fa1789f3dac3",
+      "bytes": 2234
+    },
+    "hero_side_ui/components/splash_screen/_startup.py": {
+      "sha256": "a83d4a936d311ad349b06cf73502800c54315e35629882debcb2e0093cc185a4",
+      "bytes": 15891
+    },
+    "hero_side_ui/components/system_tray/system_tray.py": {
+      "sha256": "7d33c74c8543787c06bc20d6aef58a2b8a1892b1369090d048d6e4cb5b6d689b",
+      "bytes": 44240
+    },
+    "hero_side_ui/components/window/_title_bar.py": {
+      "sha256": "d64d244a08516fd9812e3aed6b8b181089b5d34931f858a397a4e1f22d99fee8",
+      "bytes": 15737
+    },
+    "hero_side_ui/core/smooth_scroll.py": {
+      "sha256": "82269c6e73d1443a26553eaf88a0e332118284f090c08d743b053fbe77562056",
+      "bytes": 16187
+    },
+    "tests/components/test_content_native_caches.py": {
+      "sha256": "b5f1eb7b1fcb5151202eccbddb06a81eed667f2ef63c48ef4520efd16f96e34c",
+      "bytes": 20029
+    },
+    "tests/core/test_smooth_scroll.py": {
+      "sha256": "3ff2fd41a4dcbd7ee88acff3884330ec8dd70da058116aeb2b212581537b30b0",
+      "bytes": 6334
+    }
+  },
+  "mirrors": [
+    {
+      "source": "C:\\Users\\lcjerrylu\\AppData\\Local\\Temp\\hsui-content-baseline-complete.json",
+      "archive": "components-before.json",
+      "source_sha256": "90b831f6801d178597db42ca1393a85faeed350defa6c758d96a7c1561c5c331",
+      "archive_sha256": "27e836cbb502c656a9bcd51036e4b0272d6336331222878bd3cc20da8482a927",
+      "source_bytes": 211841,
+      "archive_bytes": 204533,
+      "source_last_write_utc": "2026-12-17T12:41:40.711599+08:00",
+      "normalization": "UTF-8 BOM and line endings normalized, trailing whitespace and extra EOF blank lines removed"
+    },
+    {
+      "source": "C:\\Users\\lcjerrylu\\AppData\\Local\\Temp\\hsui-content-complete.json",
+      "archive": "components-after.json",
+      "source_sha256": "1286469d895fd59d07770199427fd4ad02a00fa35025a2333f19d1c39931b90d",
+      "archive_sha256": "bb1b9b2c9df6df05ca72e79a5c5a4580dc0881d2b6601eee9756385fb9fe7457",
+      "source_bytes": 212173,
+      "archive_bytes": 204865,
+      "source_last_write_utc": "2026-12-17T12:40:07.437723+08:00",
+      "normalization": "UTF-8 BOM and line endings normalized, trailing whitespace and extra EOF blank lines removed"
+    },
+    {
+      "source": "C:\\Users\\lcjerrylu\\AppData\\Local\\Temp\\hsui-content-paths-baseline-completed.json",
+      "archive": "paths-before.json",
+      "source_sha256": "6f6e7a7132dc989978ce5fa0025f59a17391d0f5a9f61d4a6914e67146f954a5",
+      "archive_sha256": "a3520279425276b020029f2c6936322f83f67067fe133d9127c31ea142b7d6b2",
+      "source_bytes": 79399,
+      "archive_bytes": 76656,
+      "source_last_write_utc": "2026-12-17T12:43:08.964305+08:00",
+      "normalization": "UTF-8 BOM and line endings normalized, trailing whitespace and extra EOF blank lines removed"
+    },
+    {
+      "source": "C:\\Users\\lcjerrylu\\AppData\\Local\\Temp\\hsui-content-paths-completed.json",
+      "archive": "paths-after.json",
+      "source_sha256": "26cd16ec068ec2c38cdb11932acfc85573f5ba4c771f1a63a5b8d424de807747",
+      "archive_sha256": "ba23df21f9a57f3d453351567d36e89c051deebcbfdd9fda525d6fba471ec2cf",
+      "source_bytes": 79918,
+      "archive_bytes": 77175,
+      "source_last_write_utc": "2026-12-17T12:40:28.810781+08:00",
+      "normalization": "UTF-8 BOM and line endings normalized, trailing whitespace and extra EOF blank lines removed"
+    },
+    {
+      "source": "C:\\Users\\lcjerrylu\\AppData\\Local\\Temp\\hsui-content-desktop-baseline-completed.json",
+      "archive": "desktop-before.json",
+      "source_sha256": "959a07b77d6079b60b6cd69bc3c585778bba4b317119d1324cfa819a9886490d",
+      "archive_sha256": "2a5e9fbe270f47cc2f54c362f60eeb7d9d1679ccb2beea31b92af8e0c917674b",
+      "source_bytes": 5429,
+      "archive_bytes": 5226,
+      "source_last_write_utc": "2026-12-17T12:43:28.111788+08:00",
+      "normalization": "UTF-8 BOM and line endings normalized, trailing whitespace and extra EOF blank lines removed"
+    },
+    {
+      "source": "C:\\Users\\lcjerrylu\\AppData\\Local\\Temp\\hsui-content-desktop-completed.json",
+      "archive": "desktop-after.json",
+      "source_sha256": "c268331a8c0f73bee14b265c516e6fe46a961e2087472183e6a99a1014be0591",
+      "archive_sha256": "e5f3bb56686d1be327cef2e756224db21144a6320806e10307a4613805c7d710",
+      "source_bytes": 5429,
+      "archive_bytes": 5226,
+      "source_last_write_utc": "2026-12-17T12:43:17.53586+08:00",
+      "normalization": "UTF-8 BOM and line endings normalized, trailing whitespace and extra EOF blank lines removed"
+    },
+    {
+      "source": "C:\\Users\\lcjerrylu\\AppData\\Local\\Temp\\hsui-content-baseline-complete.log",
+      "archive": "components-before.log",
+      "source_sha256": "af358648512187b9b17f6246ef159d39c93ae0960a0ea84d7ec534501bb89f59",
+      "archive_sha256": "6d285b68d4a8a945f271b8b54794d737f250eb9de832ed11db89aee78ef9328a",
+      "source_bytes": 1341,
+      "archive_bytes": 1324,
+      "source_last_write_utc": "2026-12-17T12:41:40.716522+08:00",
+      "normalization": "UTF-8 BOM and line endings normalized, trailing whitespace and extra EOF blank lines removed"
+    },
+    {
+      "source": "C:\\Users\\lcjerrylu\\AppData\\Local\\Temp\\hsui-content-complete.log",
+      "archive": "components-after.log",
+      "source_sha256": "1da520214d602d3f315e541e4a9386bd09d3b26d24a43f64c2de7cedcfd63a62",
+      "archive_sha256": "8440f100dbed327031b70897181ce59bbdf899cff69a39006ffdbbdb4db7d172",
+      "source_bytes": 1319,
+      "archive_bytes": 1302,
+      "source_last_write_utc": "2026-12-17T12:40:07.439733+08:00",
+      "normalization": "UTF-8 BOM and line endings normalized, trailing whitespace and extra EOF blank lines removed"
+    },
+    {
+      "source": "C:\\Users\\lcjerrylu\\AppData\\Local\\Temp\\hsui-content-before.json",
+      "archive": "history-components-initial.json",
+      "source_sha256": "94fd703b0756c1214eee73effd286f8a448e40d33dcf4c4679c60e7b8db1c712",
+      "archive_sha256": "b676448a4077a0c74f8a79d727973724be39fc929fb350f71ad2cb9adae23590",
+      "source_bytes": 205697,
+      "archive_bytes": 198606,
+      "source_last_write_utc": "2026-12-17T10:46:13.854957+08:00",
+      "normalization": "UTF-8 BOM and line endings normalized, trailing whitespace and extra EOF blank lines removed"
+    },
+    {
+      "source": "C:\\Users\\lcjerrylu\\AppData\\Local\\Temp\\hsui-content-ready.json",
+      "archive": "history-components-ready.json",
+      "source_sha256": "1e6197db741203030e7875b583453f85a22e62f74d82147aa3168d7591d1c374",
+      "archive_sha256": "c135d1497a1826d5521ff1e4a2d30b04c64a64d32f9d22e1834655224dd4205d",
+      "source_bytes": 212311,
+      "archive_bytes": 205003,
+      "source_last_write_utc": "2026-12-17T11:34:16.796521+08:00",
+      "normalization": "UTF-8 BOM and line endings normalized, trailing whitespace and extra EOF blank lines removed"
+    },
+    {
+      "source": "C:\\Users\\lcjerrylu\\AppData\\Local\\Temp\\hsui-content-delivery.json",
+      "archive": "history-components-delivery.json",
+      "source_sha256": "af33f79e678a5b662aa1c8e07540075811b57db0853176bdeb83fca60c077158",
+      "archive_sha256": "3c90c2897084b8157b0f037b1f82555e0032c579da6bf258ca8958a7614b5a7d",
+      "source_bytes": 211927,
+      "archive_bytes": 204619,
+      "source_last_write_utc": "2026-12-17T11:51:29.174184+08:00",
+      "normalization": "UTF-8 BOM and line endings normalized, trailing whitespace and extra EOF blank lines removed"
+    },
+    {
+      "source": "C:\\Users\\lcjerrylu\\AppData\\Local\\Temp\\hsui-content-final.json",
+      "archive": "history-components-final.json",
+      "source_sha256": "f4f27fc48ec612213a1f7667408b85eb4972f2261b3f5350100be44d40c9c7c9",
+      "archive_sha256": "eef9fa4c606a70eafc7b47b9ea930a188665ad8abe411bcff965268b2dce4753",
+      "source_bytes": 212012,
+      "archive_bytes": 204704,
+      "source_last_write_utc": "2026-12-17T12:05:23.345114+08:00",
+      "normalization": "UTF-8 BOM and line endings normalized, trailing whitespace and extra EOF blank lines removed"
+    },
+    {
+      "source": "C:\\Users\\lcjerrylu\\AppData\\Local\\Temp\\hsui-content-paths-baseline-final.json",
+      "archive": "history-paths-before.json",
+      "source_sha256": "11d0bd70569363f7d875f6991086033e9e35eedd11facddf8a3570e83bcfb278",
+      "archive_sha256": "a5d8d0d61538094fa3dd827edeabdfb0e0dd6b509f8696eb67a09937e847d66e",
+      "source_bytes": 79226,
+      "archive_bytes": 76493,
+      "source_last_write_utc": "2026-12-17T12:08:32.052403+08:00",
+      "normalization": "UTF-8 BOM and line endings normalized, trailing whitespace and extra EOF blank lines removed"
+    },
+    {
+      "source": "C:\\Users\\lcjerrylu\\AppData\\Local\\Temp\\hsui-content-paths-final.json",
+      "archive": "history-paths-after.json",
+      "source_sha256": "817c69ee6347dcca09ea1bd48fe6ad9bb15197bf0ca07286cde9f6197451ee2a",
+      "archive_sha256": "cfe0c1e0b38f0509c513ed07fb5b32e32598d407b0550bea5e58421b8394936a",
+      "source_bytes": 79578,
+      "archive_bytes": 76845,
+      "source_last_write_utc": "2026-12-17T12:06:44.370583+08:00",
+      "normalization": "UTF-8 BOM and line endings normalized, trailing whitespace and extra EOF blank lines removed"
+    },
+    {
+      "source": "C:\\Users\\lcjerrylu\\AppData\\Local\\Temp\\hsui-content-documents-incremental.json",
+      "archive": "history-documents-incremental.json",
+      "source_sha256": "da9d575b129c157b4946ee538cfe63cf5d719b6d2c75235d31deb64d425393dc",
+      "archive_sha256": "510310c2a02092b696155a11675c4407b997ceb7c2229d7c09ad7547caa491b8",
+      "source_bytes": 37428,
+      "archive_bytes": 36173,
+      "source_last_write_utc": "2026-12-17T12:27:27.301031+08:00",
+      "normalization": "UTF-8 BOM and line endings normalized, trailing whitespace and extra EOF blank lines removed"
+    },
+    {
+      "source": "C:\\Users\\lcjerrylu\\AppData\\Local\\Temp\\hsui-content-desktop-delivery.json",
+      "archive": "history-desktop.json",
+      "source_sha256": "b61b75f4a196bd4e162cd97ab1e26893f44cf957fb4d5eb7066027e990de9620",
+      "archive_sha256": "b58e1dd555ef6349e329b9b1d063c139f2b4d43188d383af6f4fb946625e18d8",
+      "source_bytes": 5409,
+      "archive_bytes": 5206,
+      "source_last_write_utc": "2026-12-17T11:52:36.908228+08:00",
+      "normalization": "UTF-8 BOM and line endings normalized, trailing whitespace and extra EOF blank lines removed"
+    },
+    {
+      "source": "C:\\Users\\lcjerrylu\\AppData\\Local\\Temp\\hsui-content-final-native.log",
+      "archive": "regression-native-final.log",
+      "source_sha256": "24a8e5eef4188e383b34b69a8038141ebe4e2a1e1e367a9f8badc757586450eb",
+      "archive_sha256": "d42e6101441d5e4126bf6a3c3f6fcf0d66485033d7ae84835fce5c04fb3bced5",
+      "source_bytes": 1223,
+      "archive_bytes": 1215,
+      "source_last_write_utc": "2026-12-17T12:46:00.652253+08:00",
+      "normalization": "UTF-8 BOM and line endings normalized, trailing whitespace and extra EOF blank lines removed"
+    },
+    {
+      "source": "C:\\Users\\lcjerrylu\\AppData\\Local\\Temp\\hsui-content-final-native.xml",
+      "archive": "regression-native-final.xml",
+      "source_sha256": "fe632e593fe34404127c9ee54192557858ceb9d1bd160e020dd2e988a1575ee7",
+      "archive_sha256": "2f5d641f6a85851f108ae169bcb8e6edb23f3f74038c4778d764ce124e3c58cf",
+      "source_bytes": 16516,
+      "archive_bytes": 16517,
+      "source_last_write_utc": "2026-12-17T12:46:00.473222+08:00",
+      "normalization": "UTF-8 BOM and line endings normalized, trailing whitespace and extra EOF blank lines removed"
+    },
+    {
+      "source": "C:\\Users\\lcjerrylu\\AppData\\Local\\Temp\\hsui-content-final-caches.log",
+      "archive": "regression-caches-final.log",
+      "source_sha256": "1352af4f9ca73e72c71609a02586a5adcd2799c05c3275011e6188142eeca1d6",
+      "archive_sha256": "20382ffcab25cf61ffc3bef5c6729abfee9f181522d0b2ffd85a2670a1db53f0",
+      "source_bytes": 1130,
+      "archive_bytes": 1123,
+      "source_last_write_utc": "2026-12-17T12:39:27.107738+08:00",
+      "normalization": "UTF-8 BOM and line endings normalized, trailing whitespace and extra EOF blank lines removed"
+    },
+    {
+      "source": "C:\\Users\\lcjerrylu\\AppData\\Local\\Temp\\hsui-content-final-regression.log",
+      "archive": "regression-fields-scroll-markdown.log",
+      "source_sha256": "b9bfa0d56f07c8686e4ef27a094fced6e1346a48398a3e02938338e9762a4f76",
+      "archive_sha256": "70c92ed7242f89d7c0900f0362939afdc864e065d637ed9e5a685655d4a92261",
+      "source_bytes": 1304,
+      "archive_bytes": 1295,
+      "source_last_write_utc": "2026-12-17T12:29:50.945205+08:00",
+      "normalization": "UTF-8 BOM and line endings normalized, trailing whitespace and extra EOF blank lines removed"
+    },
+    {
+      "source": "C:\\Users\\lcjerrylu\\AppData\\Local\\Temp\\hsui-content-final-regression.xml",
+      "archive": "regression-fields-scroll-markdown.xml",
+      "source_sha256": "61b93f95fc20c774d4822bc14fb09b8d6cb9e1a1ddc4620c010b759da46140b3",
+      "archive_sha256": "4d380c6b5a7f8684ca9c6537e348cb4243d3cbb3ed4c87fab62b14fa10f8d9dd",
+      "source_bytes": 19440,
+      "archive_bytes": 19441,
+      "source_last_write_utc": "2026-12-17T12:29:50.806095+08:00",
+      "normalization": "UTF-8 BOM and line endings normalized, trailing whitespace and extra EOF blank lines removed"
+    },
+    {
+      "source": "C:\\Users\\lcjerrylu\\AppData\\Local\\Temp\\hsui-content-images-final.log",
+      "archive": "regression-images.log",
+      "source_sha256": "dde00b3dc91288cb1bccb9ea251f1179dd34b20d49ee94353b5defd60f985c5d",
+      "archive_sha256": "cf3d9e92f0730ccd3d56d53324919a348cbbb0168e6b834853c10ac014a4b36d",
+      "source_bytes": 1241,
+      "archive_bytes": 1232,
+      "source_last_write_utc": "2026-12-17T11:44:31.366947+08:00",
+      "normalization": "UTF-8 BOM and line endings normalized, trailing whitespace and extra EOF blank lines removed"
+    },
+    {
+      "source": "C:\\Users\\lcjerrylu\\AppData\\Local\\Temp\\hsui-content-completion-regression.log",
+      "archive": "regression-markdown-palette.log",
+      "source_sha256": "35fe29f7ea8840a1b16554c079d8baacb036a2b96307f5cd342c54702bcf5a2c",
+      "archive_sha256": "7bc64d159a1566b67f61a681f9b1ab8227a550c9756f52b3aa6f328ef93553f5",
+      "source_bytes": 1223,
+      "archive_bytes": 1215,
+      "source_last_write_utc": "2026-12-17T12:37:42.054735+08:00",
+      "normalization": "UTF-8 BOM and line endings normalized, trailing whitespace and extra EOF blank lines removed"
+    },
+    {
+      "source": "C:\\Users\\lcjerrylu\\AppData\\Local\\Temp\\hsui-content-last-fixed-regression.log",
+      "archive": "regression-colors-font.log",
+      "source_sha256": "c74955b583355080461b6ebddceba9403e58184f8f7644b2fa09f5b243d49026",
+      "archive_sha256": "49c4e4cb99817b3cb1eeb0cf3aa141a1e3b22d16372060db458391da00e1dc14",
+      "source_bytes": 1981,
+      "archive_bytes": 1964,
+      "source_last_write_utc": "2026-12-17T12:35:31.445714+08:00",
+      "normalization": "UTF-8 BOM and line endings normalized, trailing whitespace and extra EOF blank lines removed"
+    },
+    {
+      "source": "C:\\Users\\lcjerrylu\\AppData\\Local\\Temp\\hsui-content-last-fixed-regression.xml",
+      "archive": "regression-colors-font.xml",
+      "source_sha256": "adbd355229acbc9c280c954e60bad78fe37a8f546620a08a91553f1171367f4e",
+      "archive_sha256": "741757431c555e1da2853659e299e6fe784da545cfd3df5c18b257d24f452038",
+      "source_bytes": 26061,
+      "archive_bytes": 26059,
+      "source_last_write_utc": "2026-12-17T12:35:31.235652+08:00",
+      "normalization": "UTF-8 BOM and line endings normalized, trailing whitespace and extra EOF blank lines removed"
+    },
+    {
+      "source": "C:\\Users\\lcjerrylu\\AppData\\Local\\Temp\\hsui-content-native-final.log",
+      "archive": "regression-native-earlier.log",
+      "source_sha256": "59d9d06e1862c83b92d686420b5f58009f1dcaa4af1c995a2738b03ab4eddfd8",
+      "archive_sha256": "9dd59b07c42366cbe094d9ec712cfeeace524daee49605ef882325687c762a12",
+      "source_bytes": 5136,
+      "archive_bytes": 5097,
+      "source_last_write_utc": "2026-12-17T12:00:54.257643+08:00",
+      "normalization": "UTF-8 BOM and line endings normalized, trailing whitespace and extra EOF blank lines removed"
+    },
+    {
+      "source": "C:\\Users\\lcjerrylu\\AppData\\Local\\Temp\\hsui-content-expanded-final.log",
+      "archive": "regression-earlier-failures.log",
+      "source_sha256": "cd84c2d08e0df85869876a63064f1810d5337247f7b918238b4f4773968ee80e",
+      "archive_sha256": "9286218afcc25ba1cbe5b34d7a521bfdfd612e84e943974698d2838a0c7dc5fa",
+      "source_bytes": 3595,
+      "archive_bytes": 3566,
+      "source_last_write_utc": "2026-12-17T12:01:38.034999+08:00",
+      "normalization": "UTF-8 BOM and line endings normalized, trailing whitespace and extra EOF blank lines removed"
+    },
+    {
+      "source": "C:\\Users\\lcjerrylu\\AppData\\Local\\Temp\\hsui-content-transitions-ready.log",
+      "archive": "regression-transitions.log",
+      "source_sha256": "89b766b63e2597c7a4213bcecad52f16020cb5c7b75b5721b7666c2526407184",
+      "archive_sha256": "6691de62dcda4d0bd1c773d290146845ef9d29293c21feade93177c821dc1390",
+      "source_bytes": 2116,
+      "archive_bytes": 2097,
+      "source_last_write_utc": "2026-12-17T11:40:37.904894+08:00",
+      "normalization": "UTF-8 BOM and line endings normalized, trailing whitespace and extra EOF blank lines removed"
+    },
+    {
+      "source": "C:\\Users\\lcjerrylu\\AppData\\Local\\Temp\\hsui-content-media-baseline.log",
+      "archive": "regression-media-before.log",
+      "source_sha256": "993ac987bfd8f72e050aadc60d6ca6d51e32c634a7e03a4ec3549d036c9aec4d",
+      "archive_sha256": "836027dc99c8173b1421b2d14f4d5f48f2cb5886b574e77706f317e50163d32a",
+      "source_bytes": 9650,
+      "archive_bytes": 9511,
+      "source_last_write_utc": "2026-12-17T11:09:12.782137+08:00",
+      "normalization": "UTF-8 BOM and line endings normalized, trailing whitespace and extra EOF blank lines removed"
+    },
+    {
+      "source": "C:\\Users\\lcjerrylu\\AppData\\Local\\Temp\\hsui-content-media-regression.log",
+      "archive": "regression-media-after.log",
+      "source_sha256": "7566b42603f1fd32852c1de9949353d3c5ebce95b632111635e24c293f91eb28",
+      "archive_sha256": "404d9a65add7113b6c7a81c3da51318de0085a87204286989fc739b682bbfa2b",
+      "source_bytes": 9650,
+      "archive_bytes": 9511,
+      "source_last_write_utc": "2026-12-17T11:06:13.983409+08:00",
+      "normalization": "UTF-8 BOM and line endings normalized, trailing whitespace and extra EOF blank lines removed"
+    },
+    {
+      "source": "C:\\Users\\lcjerrylu\\AppData\\Local\\Temp\\hsui-content-media-windows.log",
+      "archive": "regression-media-windows.log",
+      "source_sha256": "63430359655c2474ad320b4a6228e3bbd7862ef216a755082ecfa8f4df434e87",
+      "archive_sha256": "1feb9c75730580ee2008d47f7b00f4d4f755eea2b8c274612d9edd82ec5b188f",
+      "source_bytes": 6612,
+      "archive_bytes": 6514,
+      "source_last_write_utc": "2026-12-17T11:17:16.181677+08:00",
+      "normalization": "UTF-8 BOM and line endings normalized, trailing whitespace and extra EOF blank lines removed"
+    },
+    {
+      "source": "C:\\Users\\lcjerrylu\\AppData\\Local\\Temp\\hsui-content-media-probe-final.log",
+      "archive": "media-backend-probe.log",
+      "source_sha256": "ae2e896b572f7058ed84305d3290e9f53d5397460fcd344df3ca0c572f124752",
+      "archive_sha256": "eb63a33c8b89af5848258e8e368cd6e5bf687bb84f51c3d389bd518d74e9af69",
+      "source_bytes": 438,
+      "archive_bytes": 430,
+      "source_last_write_utc": "2026-12-17T13:04:18.477699+08:00",
+      "normalization": "UTF-8 BOM and line endings normalized, trailing whitespace and extra EOF blank lines removed"
+    },
+    {
+      "source": "C:\\Users\\lcjerrylu\\AppData\\Local\\Temp\\hsui-content-label-probe.log",
+      "archive": "experiment-label-failed.log",
+      "source_sha256": "b3a455bdf4f9ef8e6c4f6f0f127f1370ce174af64e0fb7ae3f330c7e1f068f5b",
+      "archive_sha256": "abfb0c3c3ad737b92870f816fc5dc3c1201b355fc01377861ba81b954577b555",
+      "source_bytes": 702,
+      "archive_bytes": 686,
+      "source_last_write_utc": "2026-12-17T12:31:20.158956+08:00",
+      "normalization": "UTF-8 BOM and line endings normalized, trailing whitespace and extra EOF blank lines removed"
+    },
+    {
+      "source": "C:\\Users\\lcjerrylu\\AppData\\Local\\Temp\\hsui-content-label-probe-fixed.log",
+      "archive": "experiment-label-fixed.log",
+      "source_sha256": "ef0a67bc233733ec8900720c002cd3419eba3a2aa809e7426213655313486258",
+      "archive_sha256": "2e60ce97077838ea2b56b76b138fc63ed4ed65e6131050b081dc635673b47c19",
+      "source_bytes": 46,
+      "archive_bytes": 44,
+      "source_last_write_utc": "2026-12-17T12:31:34.084333+08:00",
+      "normalization": "UTF-8 BOM and line endings normalized, trailing whitespace and extra EOF blank lines removed"
+    },
+    {
+      "source": "C:\\Users\\lcjerrylu\\AppData\\Local\\Temp\\hsui-content-last-regression.log",
+      "archive": "experiment-interrupted-regression.log",
+      "source_sha256": "2baf236b1ca7877a7e1b6a5110ba6d94c607d9615d5ada0bf753e263aaf5b922",
+      "archive_sha256": "01062cb37434930409d28ffc55c6e73d0df379354cbb9a3e0caa6755479c917e",
+      "source_bytes": 99,
+      "archive_bytes": 97,
+      "source_last_write_utc": "2026-12-17T12:31:53.101918+08:00",
+      "normalization": "UTF-8 BOM and line endings normalized, trailing whitespace and extra EOF blank lines removed"
+    },
+    {
+      "source": "C:\\Users\\lcjerrylu\\AppData\\Local\\Temp\\hsui-content-precommit-final.log",
+      "archive": "precommit-final.log",
+      "source_sha256": "53672589e075e7a03922e443feeafcfbcf5c8b751c1a0c8d92f7dc9cd378c1e8",
+      "archive_sha256": "7776956b16d5a4d7cad8d2cdd1cad46075a6249b48e5be44e068632577072292",
+      "source_bytes": 873,
+      "archive_bytes": 863,
+      "normalization": "UTF-8 BOM and line endings normalized, trailing whitespace and extra EOF blank lines removed"
+    }
+  ],
+  "external_load": "Desktop load not isolated or quantified. Performance tasks and task regressions serialized.",
+  "additional_temp_artifacts": "Baseline checkout, PNG snapshots and one-off probes stay in system TEMP",
+  "submission_cleanup": {
+    "removed_files": [
+      "profile-content.log",
+      "precommit-code.log"
+    ],
+    "reason": "Temporary profiling output and duplicate pre-commit output removed. Formal samples and final pre-commit output retained."
+  }
+}

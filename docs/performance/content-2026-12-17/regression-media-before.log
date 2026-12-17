@@ -1,0 +1,124 @@
+.FFF....FFFF.......F........F..F...FF.F...F......F.                      [100%]
+================================== FAILURES ===================================
+________________ test_media_reads_and_seeks_with_qt_multimedia ________________
+tests\components\test_media_controls.py:63: in test_media_reads_and_seeks_with_qt_multimedia
+    with qtbot.waitSignal(sample_output.audioBufferReceived, timeout=5000):
+E   pytestqt.exceptions.TimeoutError: Signal  not emitted after 5000 ms
+---------------------------- Captured Qt messages -----------------------------
+QtWarningMsg: QFontDatabase: Cannot find font directory D:/Code/HeroSideUI/.venv/Lib/site-packages/PySide6/lib/fonts.
+Note that Qt no longer ships fonts. Deploy some (from https://dejavu-fonts.github.io/ for example) or switch to fontconfig.
+_______________ test_media_controls_keep_preview_until_release ________________
+tests\components\test_media_controls.py:85: in test_media_controls_keep_preview_until_release
+    qtbot.waitUntil(bar._timeline.isEnabled)
+E   pytestqt.exceptions.TimeoutError: waitUntil timed out in 5000 milliseconds
+---------------------------- Captured Qt messages -----------------------------
+QtWarningMsg: This plugin does not support propagateSizeHints()
+QtWarningMsg: This plugin does not support propagateSizeHints()
+QtWarningMsg: This plugin does not support propagateSizeHints()
+_________________ test_media_controls_follow_volume_and_rate __________________
+tests\components\test_media_controls.py:121: in test_media_controls_follow_volume_and_rate
+    assert controller.rate() == 1.5
+E   assert 1.0 == 1.5
+E    +  where 1.0 = rate()
+E    +    where rate = <hero_side_ui._shared.media.controller.MediaController(0x27005d83060) at 0x0000027007BE0E40>.rate
+_________ test_playlist_natural_end_uses_playback_policy[True-False] __________
+tests\components\test_audio_player.py:169: in test_playlist_natural_end_uses_playback_policy
+    with qtbot.waitSignal(player.playlist_finished, timeout=5000):
+E   pytestqt.exceptions.TimeoutError: Signal  not emitted after 5000 ms
+_________ test_playlist_natural_end_uses_playback_policy[False-False] _________
+tests\components\test_audio_player.py:174: in test_playlist_natural_end_uses_playback_policy
+    with qtbot.waitSignal(player.ended, timeout=5000):
+E   pytestqt.exceptions.TimeoutError: Signal  not emitted after 5000 ms
+__________ test_playlist_natural_end_uses_playback_policy[True-True] __________
+tests\components\test_audio_player.py:163: in test_playlist_natural_end_uses_playback_policy
+    with qtbot.waitSignal(player.current_track_changed, timeout=5000):
+E   pytestqt.exceptions.TimeoutError: Signal  not emitted after 5000 ms
+_____ test_single_track_playlist_repeats_without_an_available_next_track ______
+tests\components\test_audio_player.py:195: in test_single_track_playlist_repeats_without_an_available_next_track
+    qtbot.waitUntil(lambda: ended.count() >= 2, timeout=5000)
+E   pytestqt.exceptions.TimeoutError: waitUntil timed out in 5000 milliseconds
+__________ test_audio_player_decodes_and_commits_preview_on_release ___________
+tests\components\test_audio_player.py:443: in test_audio_player_decodes_and_commits_preview_on_release
+    with qtbot.waitSignal(probe.audioBufferReceived, timeout=5000):
+E   pytestqt.exceptions.TimeoutError: Signal  not emitted after 5000 ms
+---------------------------- Captured Qt messages -----------------------------
+QtWarningMsg: This plugin does not support propagateSizeHints()
+QtWarningMsg: This plugin does not support propagateSizeHints()
+____________ test_real_video_decodes_subtitles_and_releases_source ____________
+tests\components\test_video_player.py:192: in test_real_video_decodes_subtitles_and_releases_source
+    qtbot.waitUntil(
+E   pytestqt.exceptions.TimeoutError: waitUntil timed out in 8000 milliseconds
+__________ test_picture_in_picture_controls_work_with_host_minimized __________
+tests\components\test_video_player.py:363: in test_picture_in_picture_controls_work_with_host_minimized
+    assert player._controls._position_label.text() == controls._position_label.text()
+E   AssertionError: assert '00:00' == '00:07'
+E
+E     - 00:07
+E     ?     ^
+E     + 00:00
+E     ?     ^
+---------------------------- Captured Qt messages -----------------------------
+QtWarningMsg: This plugin does not support raise()
+QtWarningMsg: This plugin does not support setting window masks
+QtWarningMsg: This plugin does not support raise()
+QtWarningMsg: This plugin does not support raise()
+QtWarningMsg: This plugin does not support setting window opacity
+QtWarningMsg: This plugin does not support setting window masks
+QtWarningMsg: This plugin does not support setting window opacity
+________________ test_overlay_stays_visible_only_while_hovered ________________
+tests\components\test_video_player.py:481: in test_overlay_stays_visible_only_while_hovered
+    qtbot.waitUntil(lambda: not player.controls_visible())
+E   pytestqt.exceptions.TimeoutError: waitUntil timed out in 5000 milliseconds
+___________________ test_settings_is_a_replaceable_popover ____________________
+tests\components\test_video_player.py:516: in test_settings_is_a_replaceable_popover
+    qtbot.waitUntil(lambda: not player.controls_visible())
+E   pytestqt.exceptions.TimeoutError: waitUntil timed out in 5000 milliseconds
+---------------------------- Captured Qt messages -----------------------------
+QtWarningMsg: This plugin does not support setting window masks
+QtWarningMsg: This plugin does not support raise()
+QtWarningMsg: This plugin does not support raise()
+QtWarningMsg: This plugin does not support setting window opacity
+_________ test_player_action_tooltip_uses_component_and_updates_text __________
+tests\components\test_video_player.py:548: in test_player_action_tooltip_uses_component_and_updates_text
+    assert tip._content.findChild(QLabel).text() == "�����ٶ� 1.75��"
+E   AssertionError: assert '�����ٶ� 1��' == '�����ٶ� 1.75��'
+E
+E     - �����ٶ� 1.75��
+E     ?       ---
+E     + �����ٶ� 1��
+---------------------------- Captured Qt messages -----------------------------
+QtWarningMsg: This plugin does not support raise()
+QtWarningMsg: This plugin does not support raise()
+____________ test_right_controls_fit_without_clipping_when_resized ____________
+tests\components\test_video_player.py:671: in test_right_controls_fit_without_clipping_when_resized
+    assert controls._rate_button.text() == "1.75��"
+E   AssertionError: assert '1��' == '1.75��'
+E
+E     - 1.75��
+E     + 1��
+__________ test_overlay_fade_reverses_when_the_pointer_leaves[False] __________
+tests\components\test_video_player.py:900: in test_overlay_fade_reverses_when_the_pointer_leaves
+    qtbot.waitUntil(lambda: not view.controls_visible())
+E   pytestqt.exceptions.TimeoutError: waitUntil timed out in 5000 milliseconds
+============================== warnings summary ===============================
+tests/components/test_media_controls.py::test_media_reads_and_seeks_with_qt_multimedia
+  D:\\Code\\HeroSideUI\\hero_side_ui\\_shared\\sliders\\elastic_slider.py:320: UserWarning: \n  \u26a0\ufe0f  HeroSideUI components were created before HeroSideUIProvider.setup().\n  Auto-initializing with defaults. For explicit control, recommended:\n      from hero_side_ui import HeroSideUIProvider\n      HeroSideUIProvider.setup(app)\n  at the start of your application.\n  \n  \u26a0\ufe0f  HeroSideUI \u7ec4\u4ef6\u5728 HeroSideUIProvider.setup() \u4e4b\u524d\u88ab\u521b\u5efa\u3002\n  \u5df2\u81ea\u52a8\u4ee5\u9ed8\u8ba4\u914d\u7f6e\u521d\u59cb\u5316\u3002\u63a8\u8350\u663e\u5f0f\u8c03\u7528\uff1a\n      from hero_side_ui import HeroSideUIProvider\n      HeroSideUIProvider.setup(app)\n    provider = ThemeProvider.instance()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/components/test_media_controls.py::test_media_reads_and_seeks_with_qt_multimedia
+FAILED tests/components/test_media_controls.py::test_media_controls_keep_preview_until_release
+FAILED tests/components/test_media_controls.py::test_media_controls_follow_volume_and_rate
+FAILED tests/components/test_audio_player.py::test_playlist_natural_end_uses_playback_policy[True-False]
+FAILED tests/components/test_audio_player.py::test_playlist_natural_end_uses_playback_policy[False-False]
+FAILED tests/components/test_audio_player.py::test_playlist_natural_end_uses_playback_policy[True-True]
+FAILED tests/components/test_audio_player.py::test_single_track_playlist_repeats_without_an_available_next_track
+FAILED tests/components/test_audio_player.py::test_audio_player_decodes_and_commits_preview_on_release
+FAILED tests/components/test_video_player.py::test_real_video_decodes_subtitles_and_releases_source
+FAILED tests/components/test_video_player.py::test_picture_in_picture_controls_work_with_host_minimized
+FAILED tests/components/test_video_player.py::test_overlay_stays_visible_only_while_hovered
+FAILED tests/components/test_video_player.py::test_settings_is_a_replaceable_popover
+FAILED tests/components/test_video_player.py::test_player_action_tooltip_uses_component_and_updates_text
+FAILED tests/components/test_video_player.py::test_right_controls_fit_without_clipping_when_resized
+FAILED tests/components/test_video_player.py::test_overlay_fade_reverses_when_the_pointer_leaves[False]
+15 failed, 36 passed, 1 warning in 106.19s (0:01:46)

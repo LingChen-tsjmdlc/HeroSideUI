@@ -32,6 +32,9 @@ class _RoundedImage(QLabel):
         self._object_fit: str = "cover"
         self._zoom: float = 1.0
         self._opacity: float = 0.0  # data-loaded 后 0→1
+        self._clip_key = None
+        self._clip_path = QPainterPath()
+        self._fit_key = None
 
     # ============== Qt Properties (供动画驱动) ==============
     def _get_zoom(self) -> float:
@@ -48,6 +51,8 @@ class _RoundedImage(QLabel):
         Args:
             v: 新倍率，由动画每帧调用。
         """
+        if self._zoom == v:
+            return
         self._zoom = v
         self.update()
 
@@ -67,6 +72,8 @@ class _RoundedImage(QLabel):
         Args:
             v: 新透明度，由动画每帧调用。
         """
+        if self._opacity == v:
+            return
         self._opacity = v
         self.update()
 
@@ -120,9 +127,12 @@ class _RoundedImage(QLabel):
         r_px = resolve_radius_px(self._radius, w, h)
 
         # 圆角裁剪
-        path = QPainterPath()
-        path.addRoundedRect(QRectF(0, 0, w, h), r_px, r_px)
-        painter.setClipPath(path)
+        clip_key = (w, h, r_px)
+        if self._clip_key != clip_key:
+            self._clip_key = clip_key
+            self._clip_path = QPainterPath()
+            self._clip_path.addRoundedRect(QRectF(0, 0, w, h), r_px, r_px)
+        painter.setClipPath(self._clip_path)
 
         # 按 object-fit 计算目标区域，再叠加 zoom 缩放
         pm = self._pixmap
@@ -130,7 +140,11 @@ class _RoundedImage(QLabel):
         scaled_h = int(h * self._zoom)
         # none / scale-down 依赖原图的逻辑尺寸，不能把 @2x 图片当成双倍大小。
         natural = pm.deviceIndependentSize()
-        target = self._fit_size(natural, QSize(scaled_w, scaled_h), self._object_fit)
+        key = (pm.cacheKey(), scaled_w, scaled_h, self._object_fit, pm.devicePixelRatioF())
+        if self._fit_key != key:
+            self._fit_key = key
+            self._fit_target = self._fit_size(natural, QSize(scaled_w, scaled_h), self._object_fit)
+        target = self._fit_target
         offset_x = (w - target.width()) // 2
         offset_y = (h - target.height()) // 2
         painter.drawPixmap(offset_x, offset_y, target.width(), target.height(), pm)

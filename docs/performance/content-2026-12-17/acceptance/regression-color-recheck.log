@@ -1,0 +1,19 @@
+........................................................................ [ 81%]
+................                                                         [100%]
+============================== warnings summary ===============================
+tests/components/test_content_native_caches.py::test_markdown_cache_preserves_block_identity_and_token_isolation
+  D:\Code\HeroSideUI\hero_side_ui\components\markdown\markdown.py:138: UserWarning:
+  ⚠️  HeroSideUI components were created before HeroSideUIProvider.setup().
+  Auto-initializing with defaults. For explicit control, recommended:
+      from hero_side_ui import HeroSideUIProvider
+      HeroSideUIProvider.setup(app)
+  at the start of your application.
+
+  ⚠️  HeroSideUI 组件在 HeroSideUIProvider.setup() 之前被创建。
+  已自动以默认配置初始化。推荐显式调用：
+      from hero_side_ui import HeroSideUIProvider
+      HeroSideUIProvider.setup(app)
+    return ThemeProvider.instance().current_theme
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+88 passed, 1 warning in 77.91s (0:01:17)

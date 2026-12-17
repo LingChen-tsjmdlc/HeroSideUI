@@ -5,8 +5,8 @@ from __future__ import annotations
 from functools import partial
 from math import isfinite
 
-from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtGui import QColor, QValidator
+from PySide6.QtCore import QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QFontMetrics, QValidator
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
 
 from ..._shared.color_paint import ColorSwatch
@@ -16,6 +16,8 @@ from ..._shared.color_selection import (
     hex_text,
     parse_hex,
 )
+from ...core import FontProvider, make_text_qfont
+from ...themes import LISTBOX_SIZES
 from ..button import Button
 from ..divider import Divider
 from ..dropdown import Dropdown
@@ -78,8 +80,23 @@ class ColorEditor(QWidget):
         slider_track_thickness: int,
         theme: str,
         disable_animation: bool,
+        parent: QWidget | None = None,
     ):
-        super().__init__()
+        """在最终容器内装配颜色编辑区。
+
+        Args:
+            title: 面板标题。
+            show_alpha: 是否显示透明度字段。
+            professional: 是否初始显示专业通道。
+            show_mode_switch: 是否显示模式切换按钮。
+            color_models: 要装配的专业颜色模型。
+            hex_format: HEX 通道排列。
+            slider_track_thickness: 滑轨厚度。
+            theme: 子控件主题。
+            disable_animation: 是否关闭交互过渡。
+            parent: 最终内容宿主。
+        """
+        super().__init__(parent)
         self._color = QColor("black")
         self._hue = self._saturation = 0.0
         self._active_model: tuple[str, tuple[float, ...]] | None = None
@@ -101,7 +118,9 @@ class ColorEditor(QWidget):
         layout.setContentsMargins(16, 13, 16, 13)
         layout.setSpacing(10)
         heading = QHBoxLayout()
-        heading.addWidget(Text(title, size="lg", weight="medium", selectable=False, theme=theme))
+        heading.addWidget(
+            Text(title, size="lg", weight="medium", selectable=False, theme=theme, parent=self)
+        )
         heading.addStretch(1)
         self._mode = Switch(
             "专业模式",
@@ -117,18 +136,20 @@ class ColorEditor(QWidget):
         heading.addWidget(self._mode)
         layout.addLayout(heading)
 
-        self.scroll = ScrollShadow(is_enabled=False, theme=theme)
+        self.scroll = ScrollShadow(is_enabled=False, theme=theme, parent=self)
         layout.addWidget(self.scroll)
         self._body = self.scroll.content()
         body = self.scroll.layout()
         body.setSpacing(8)
 
         colors = QHBoxLayout()
-        plane_heading = QWidget()
+        plane_heading = QWidget(self._body)
         plane_heading.setMinimumHeight(24)
         plane_row = QHBoxLayout(plane_heading)
         plane_row.setContentsMargins(0, 0, 0, 0)
-        self._plane_label = Text("色相与饱和度", size="sm", selectable=False, theme=theme)
+        self._plane_label = Text(
+            "色相与饱和度", size="sm", selectable=False, theme=theme, parent=plane_heading
+        )
         plane_row.addWidget(self._plane_label)
         plane_row.addStretch()
         plane_button = Button(
@@ -138,11 +159,12 @@ class ColorEditor(QWidget):
             radius="md",
             icon="icon-park-outline:setting-config",
             icon_only=True,
+            icon_only_side=24,
             icon_size=16,
             theme=theme,
             disable_animation=disable_animation,
+            parent=plane_heading,
         )
-        plane_button.set_icon_only_side(24)
         plane_button.setAccessibleName("色域显示模式")
         self._plane_modes = Dropdown(
             plane_button,
@@ -160,20 +182,22 @@ class ColorEditor(QWidget):
         # 先把下拉加入布局，避免初始专业模式将它显示成独立窗口。
         plane_row.addWidget(self._plane_modes)
         self._plane_modes.setVisible(professional)
-        self._plane = ColorPlane(theme)
+        self._plane = ColorPlane(theme, parent=self._body)
         self._plane.moved.connect(self._move_plane)
         plane_column = QVBoxLayout()
         plane_column.addWidget(plane_heading)
         plane_column.addWidget(self._plane, 1)
         colors.addLayout(plane_column, 4)
-        self._old = ColorSwatch(theme, radius="md")
-        self._new = ColorSwatch(theme, radius="md")
+        self._old = ColorSwatch(theme, radius="md", parent=self._body)
+        self._new = ColorSwatch(theme, radius="md", parent=self._body)
         previews = QVBoxLayout()
-        old_label = Text("原色", size="sm", selectable=False, theme=theme)
+        old_label = Text("原色", size="sm", selectable=False, theme=theme, parent=self._body)
         old_label.setMinimumHeight(24)
         previews.addWidget(old_label)
         previews.addWidget(self._old, 1)
-        previews.addWidget(Text("新色", size="sm", selectable=False, theme=theme))
+        previews.addWidget(
+            Text("新色", size="sm", selectable=False, theme=theme, parent=self._body)
+        )
         previews.addWidget(self._new, 1)
         colors.addLayout(previews, 1)
         body.addLayout(colors)
@@ -185,6 +209,7 @@ class ColorEditor(QWidget):
             value_formatter=self._percentage,
             disable_animation=disable_animation,
             theme=theme,
+            parent=self._body,
         )
         self._alpha = Slider(
             label="透明度",
@@ -193,6 +218,7 @@ class ColorEditor(QWidget):
             value_formatter=self._percentage,
             disable_animation=disable_animation,
             theme=theme,
+            parent=self._body,
         )
         self._brightness.value_changed.connect(self._change_plane_axis)
         self._alpha.value_changed.connect(self._change_alpha)
@@ -218,6 +244,7 @@ class ColorEditor(QWidget):
             icon_size=10,
             theme=theme,
             disable_animation=disable_animation,
+            parent=self._body,
         )
         format_button.setAccessibleName("HEX 格式")
         format_button.setToolTip(_FORMAT_PATTERNS[hex_format])
@@ -236,7 +263,7 @@ class ColorEditor(QWidget):
         self._formats.selection_changed.connect(self._change_format)
         self._formats.setSizePolicy(format_button.sizePolicy())
         hex_copy = self._make_copy_button("HEX")
-        hex_actions = QWidget()
+        hex_actions = QWidget(self._body)
         hex_actions_layout = QHBoxLayout(hex_actions)
         hex_actions_layout.setContentsMargins(0, 0, 0, 0)
         hex_actions_layout.setSpacing(4)
@@ -250,6 +277,7 @@ class ColorEditor(QWidget):
             label_placement="outside-top",
             theme=theme,
             end_content=hex_actions,
+            parent=self._body,
         )
         self._hex._outside_label.set_weight("bold")
         self._hex_validator = _HexValidator(self._hex.line_edit)
@@ -259,34 +287,24 @@ class ColorEditor(QWidget):
         self._hex.editing_finished.connect(self._commit_hex)
         body.addWidget(self._hex)
 
-        self._professional = QWidget(self)
+        self._professional = QWidget(self._body)
         grid = QGridLayout(self._professional)
         grid.setContentsMargins(0, 0, 0, 0)
         grid.setSpacing(10)
         self._groups: list[tuple[QWidget, list[NumberInput]]] = []
         self._group_columns = 0
-        for model in color_models:
-            title_text, channels = _CHANNELS[model]
-            group_widget = QWidget(self._professional)
-            group = QVBoxLayout(group_widget)
-            group.setContentsMargins(0, 0, 0, 0)
-            group.setSpacing(3)
-            group.addWidget(
-                Text(title_text, size="sm", weight="bold", selectable=False, theme=theme)
-            )
-            row = QGridLayout()
-            row.setSpacing(_CHANNEL_GAP)
-            fields = []
-            for index, (label, lower, upper) in enumerate(channels):
-                field = self._number_field((model, index), label, lower, upper)
-                fields.append(field)
-            group.addLayout(row)
-            self._groups.append((group_widget, fields))
-        self._layout_groups(_PREFERRED_WIDTH)
+        self._color_models = color_models
+        self._professional_ready = False
+        self._group_width = None
+        self._fit_ready = False
+        if professional:
+            self._ensure_professional()
         self._professional.setVisible(professional and bool(color_models))
         body.addWidget(self._professional)
 
-        self._status = Text("", size="sm", color="warning", selectable=False, theme=theme)
+        self._status = Text(
+            "", size="sm", color="warning", selectable=False, theme=theme, parent=self
+        )
         self._status.setFixedHeight(self._status.fontMetrics().height() + 2)
         self._status.hide()
         footer = QHBoxLayout()
@@ -301,6 +319,7 @@ class ColorEditor(QWidget):
             icon_size=16,
             theme=theme,
             disable_animation=disable_animation,
+            parent=self,
         )
         confirm = Button(
             "确定",
@@ -310,6 +329,7 @@ class ColorEditor(QWidget):
             icon_size=16,
             theme=theme,
             disable_animation=disable_animation,
+            parent=self,
         )
         cancel.clicked.connect(self.rejected)
         confirm.clicked.connect(self._confirm)
@@ -317,9 +337,48 @@ class ColorEditor(QWidget):
         footer.addWidget(confirm)
         actions = QVBoxLayout()
         actions.setSpacing(10)
-        actions.addWidget(Divider(theme=theme))
+        actions.addWidget(Divider(theme=theme, parent=self))
         actions.addLayout(footer)
         layout.addLayout(actions)
+        self._font_fit_timer = QTimer(self, singleShot=True, interval=0)
+        self._font_fit_timer.timeout.connect(self.size_changed.emit)
+        FontProvider.instance().register(self)
+
+    def _apply_font(self) -> None:
+        """全局字体变化后重新适配通道和格式菜单的实际宽度。"""
+        self._group_width = None
+        if self._fit_ready:
+            self._font_fit_timer.start()
+
+    def _ensure_professional(self) -> None:
+        """首次启用专业模式时装配通道字段，随后复用同一组控件。"""
+        if self._professional_ready:
+            return
+        for model in self._color_models:
+            title_text, channels = _CHANNELS[model]
+            group_widget = QWidget(self._professional)
+            group = QVBoxLayout(group_widget)
+            group.setContentsMargins(0, 0, 0, 0)
+            group.setSpacing(3)
+            group.addWidget(
+                Text(
+                    title_text,
+                    size="sm",
+                    weight="bold",
+                    selectable=False,
+                    theme=self._theme,
+                    parent=group_widget,
+                )
+            )
+            row = QGridLayout()
+            row.setSpacing(_CHANNEL_GAP)
+            fields = []
+            for index, (label, lower, upper) in enumerate(channels):
+                field = self._number_field((model, index), label, lower, upper, parent=group_widget)
+                fields.append(field)
+            group.addLayout(row)
+            self._groups.append((group_widget, fields))
+        self._professional_ready = True
 
     @staticmethod
     def _percentage(value: float) -> str:
@@ -327,12 +386,31 @@ class ColorEditor(QWidget):
 
     def _make_copy_button(self, label: str) -> CopyButton:
         """为颜色字段创建同样的内嵌复制按钮。"""
-        return CopyButton(label, theme=self._theme, disable_animation=self._disable_animation)
+        return CopyButton(
+            label, theme=self._theme, disable_animation=self._disable_animation, parent=self._body
+        )
 
     def _number_field(
-        self, key: tuple[str, int], label: str, lower: float, upper: float
+        self,
+        key: tuple[str, int],
+        label: str,
+        lower: float,
+        upper: float,
+        *,
+        parent: QWidget | None = None,
     ) -> NumberInput:
-        """装配一个复用现有键盘和右键菜单的数值输入。"""
+        """装配一个复用现有键盘和右键菜单的数值输入。
+
+        Args:
+            key: 模型与通道下标。
+            label: 字段标签。
+            lower: 通道下界。
+            upper: 通道上界。
+            parent: 所属专业色组，缺省使用主体区域。
+
+        Returns:
+            绑定提交与复制交互的数值字段。
+        """
         integer = key[0] == "rgb"
         copy_button = self._make_copy_button(label)
         field = NumberInput(
@@ -350,6 +428,7 @@ class ColorEditor(QWidget):
             end_content=copy_button,
             format_options={"maximum_fraction_digits": 0 if integer else 2, "use_grouping": False},
             theme=self._theme,
+            parent=parent or self._body,
         )
         copy_button.clicked.connect(lambda: copy_button.copy(field.text()))
         field.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
@@ -397,6 +476,13 @@ class ColorEditor(QWidget):
         """按字号与内容宽度安排专业色组，空间不足时改为单列。"""
         if not self._groups:
             return
+        signature = (
+            width,
+            tuple(field.minimumWidth() for _, fields in self._groups for field in fields),
+        )
+        if signature == self._group_width:
+            return
+        self._group_width = signature
         grid = self._professional.layout()
         columns = 2 if 0 < self._two_group_columns_width() <= width else 1
         if columns != self._group_columns:
@@ -424,11 +510,14 @@ class ColorEditor(QWidget):
 
     def fit(self, available: QSize) -> QSize:
         """按内容缩放编辑面板，小屏幕仅滚动中间内容。"""
+        self._fit_ready = True
         # 用菜单项实际字号测宽，为格式文字和右侧选中图标留足空间。
-        row_width = max(item.sizeHint().width() for item in self._formats.items())
-        menu_margins = self._formats.menu().layout().contentsMargins()
+        cfg = LISTBOX_SIZES["sm"]
+        metrics = QFontMetrics(make_text_qfont(cfg["title_font_size"], "normal"))
+        row_width = max(metrics.boundingRect(text).width() for text in _FORMAT_PATTERNS.values())
+        row_width = max(80, row_width + cfg["item_padding_x"] * 2 + 32)
         self._formats.set_min_width(
-            max(_HEX_MENU_MIN_WIDTH, row_width + menu_margins.left() + menu_margins.right() + 12)
+            max(_HEX_MENU_MIN_WIDTH, row_width + 2 * cfg["list_padding"] + 12)
         )
         for field, samples in self._samples.items():
             edit = field.line_edit
@@ -483,6 +572,7 @@ class ColorEditor(QWidget):
 
     def set_theme(self, theme: str) -> None:
         """同步各子控件的主题设置。"""
+        self._theme = theme
         self.scroll.set_theme(theme)
         for kind in (Button, Divider, Input, Slider, Switch, Dropdown, Text):
             for widget in self.findChildren(kind):
@@ -503,10 +593,12 @@ class ColorEditor(QWidget):
             self._mode.set_is_selected(enabled)
         if enabled == self._is_professional:
             return
+        if enabled:
+            self._ensure_professional()
         self._is_professional = enabled
         self._plane_modes.setVisible(enabled)
         self._professional.setVisible(enabled and any(model != "rgb" for model, _ in self._fields))
-        self._refresh_plane()
+        self._refresh()
         self.size_changed.emit()
 
     def _change_plane_mode(self, key: str | None) -> None:

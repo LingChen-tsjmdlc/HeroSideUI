@@ -1,0 +1,36 @@
+{
+  "status": "passed",
+  "source_hashes_verified": 47,
+  "unchanged_source_runs": 6,
+  "json_files_parsed": 13,
+  "snapshots_verified": 80,
+  "local_links_verified": 72,
+  "budget_passed": 1,
+  "budget_total": 7,
+  "regressions": [
+    {
+      "file": "regression.xml",
+      "name": "pytest",
+      "errors": "0",
+      "failures": "0",
+      "skipped": "2",
+      "tests": "285",
+      "time": "383.745",
+      "timestamp": "2026-12-17T14:40:42.158723+08:00",
+      "hostname": "JerryLu"
+    },
+    {
+      "file": "regression-windows.xml",
+      "name": "pytest",
+      "errors": "0",
+      "failures": "0",
+      "skipped": "0",
+      "tests": "12",
+      "time": "11.190",
+      "timestamp": "2026-12-17T14:47:07.674977+08:00",
+      "hostname": "JerryLu"
+    }
+  ],
+  "files_over_500_kib": [],
+  "errors": []
+}

@@ -1,0 +1,8 @@
+mediaStatusChanged (<MediaStatus.LoadingMedia: 1>,)
+playbackStateChanged (<PlaybackState.PlayingState: 1>,)
+seekableChanged (True,)
+durationChanged (4000,)
+mediaStatusChanged (<MediaStatus.InvalidMedia: 7>,)
+playbackStateChanged (<PlaybackState.StoppedState: 0>,)
+errorOccurred (<Error.ResourceError: 1>, 'Unable to play.')
+END MediaStatus.InvalidMedia PlaybackState.StoppedState Error.ResourceError Unable to play. 4000 True 1.0

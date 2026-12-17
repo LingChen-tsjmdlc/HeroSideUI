@@ -266,6 +266,7 @@ class CodeEditor(QWidget):
         if value:
             self._edit.setPlainText(value)
 
+        self._last_notified_text = self.value()
         self._edit.cursorPositionChanged.connect(self._on_cursor)
         self._edit.textChanged.connect(self._on_text_changed)
         self._edit.verticalScrollBar().valueChanged.connect(lambda _v: self._sync_gutter())
@@ -305,6 +306,8 @@ class CodeEditor(QWidget):
         """防抖重扫入口（文本变化 / 切语言 / 切主题后调用）。"""
         if self._highlighter is not None:
             self._highlighter.rescan()
+            self._invalidate_metrics()
+            self._sync_gutter()
 
     # ------------------------------------------------------------
     # 公共 API（与 Input / Textarea 的值 API 同构）
@@ -463,7 +466,11 @@ class CodeEditor(QWidget):
             防抖窗口 150ms，停顿后才跑 pygments 全文重扫。
         """
         self._clamp_lines()
-        self.text_changed.emit(self.value())
+        source = self.value()
+        if source == self._last_notified_text:
+            return
+        self._last_notified_text = source
+        self.text_changed.emit(source)
         self._invalidate_metrics()
         self._sync_gutter()
         self._rescan_timer.start()  # 防抖：停顿 150ms 后重扫（pygments 语言）
@@ -596,6 +603,7 @@ class CodeEditor(QWidget):
         Note:
             从 auto 切回固定主题时先 unregister，避免广播覆盖设定。
         """
+        previous = self._theme
         if theme == "auto":
             self._theme_mode = "auto"
             self._theme = self._resolve_theme("auto")
@@ -605,7 +613,8 @@ class CodeEditor(QWidget):
                 ThemeProvider.instance().unregister(self)
             self._theme_mode = theme
             self._theme = theme
-        self._rebuild_theme()
+        if previous != self._theme:
+            self._rebuild_theme()
 
     def _apply_provider_theme(self, theme: str) -> None:
         """接收 ThemeProvider 的主题变更广播。
@@ -616,19 +625,20 @@ class CodeEditor(QWidget):
         Note:
             广播入口不重新 register/unregister，也不改 _theme_mode。
         """
-        self._theme = theme
-        self._rebuild_theme()
+        if self._theme != theme:
+            self._theme = theme
+            self._rebuild_theme()
 
     def _rebuild_theme(self) -> None:
         """主题变更后只换配色，不重建编辑区。
 
         Note:
-            文本 / 光标 / 撤销栈全部保留；高亮器 set_theme 内部已含重扫。
+            文本 / 光标 / 撤销栈全部保留，高亮器复用词法结果重新着色。
         """
         # 编辑区不重建：文本/光标/撤销栈全保留，只换配色
         self._apply_palette()
         if self._highlighter is not None:
-            self._highlighter.set_theme(self._theme)  # set_theme 内部含重扫
+            self._highlighter.set_theme(self._theme)
         self._on_cursor()
 
     # ------------------------------------------------------------

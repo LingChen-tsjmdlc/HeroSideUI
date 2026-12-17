@@ -155,6 +155,7 @@ class StartupContent(QWidget):
             text: 状态文字。
             value: 0 到 100 的值或未知进度。
         """
+        changed = self._status != text or self._value != value
         self._status = text
         self._value = value
         if self._progress is not None:
@@ -163,7 +164,8 @@ class StartupContent(QWidget):
             if indeterminate != self._indeterminate:
                 self._indeterminate = indeterminate
                 self._progress.set_is_indeterminate(indeterminate)
-        self.update()
+        if changed:
+            self.update()
 
     def reset_entrance(self) -> None:
         """把内置品牌元素恢复为首帧的入场位置。"""

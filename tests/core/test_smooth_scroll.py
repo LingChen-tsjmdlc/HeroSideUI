@@ -1,12 +1,57 @@
 """SmoothScroll 平滑滚动测试"""
 
 import pytest
-from PySide6.QtCore import QEasingCurve, QEvent
+from PySide6.QtCore import QEasingCurve, QEvent, QPoint, QPointF, Qt
+from PySide6.QtGui import QWheelEvent
 from PySide6.QtWidgets import QPlainTextEdit, QScrollArea, QScrollBar
 
 from hero_side_ui import SmoothScroll
 from hero_side_ui.core.scroll_style import ScrollStyle
 from hero_side_ui.core.smooth_scroll import _ATTACHED
+
+
+@pytest.mark.parametrize("horizontal", [False, True])
+@pytest.mark.parametrize("phase", [Qt.ScrollPhase.NoScrollPhase, Qt.ScrollPhase.ScrollUpdate])
+def test_pixel_input_preserves_pending_wheel_or_takes_over_touchpad(qtbot, horizontal, phase):
+    """无阶段增量累加待滚目标，触控板阶段立即接管当前位置。"""
+    area = QScrollArea()
+    qtbot.addWidget(area)
+    bar = area.horizontalScrollBar() if horizontal else area.verticalScrollBar()
+    bar.setRange(0, 1000)
+    bar.setSingleStep(20)
+    driver = SmoothScroll.attach(
+        area, duration=80, lines_per_step=2, wheel_to_horizontal=horizontal
+    )
+    wheel = QWheelEvent(
+        QPointF(),
+        QPointF(),
+        QPoint(),
+        QPoint(0, -120),
+        Qt.MouseButton.NoButton,
+        Qt.KeyboardModifier.NoModifier,
+        Qt.ScrollPhase.NoScrollPhase,
+        False,
+    )
+    assert driver._handle_wheel(wheel)
+    assert driver._handle_wheel(wheel)
+    pixel = QWheelEvent(
+        QPointF(),
+        QPointF(),
+        QPoint(0, -17),
+        QPoint(),
+        Qt.MouseButton.NoButton,
+        Qt.KeyboardModifier.NoModifier,
+        phase,
+        False,
+    )
+    assert driver._handle_wheel(pixel)
+    if phase == Qt.ScrollPhase.NoScrollPhase:
+        assert bar.value() == 0
+        qtbot.waitUntil(lambda: bar.value() == 97)
+    else:
+        assert bar.value() == 17
+        qtbot.wait(100)
+        assert bar.value() == 17
 
 
 class TestSmoothScrollAttach:

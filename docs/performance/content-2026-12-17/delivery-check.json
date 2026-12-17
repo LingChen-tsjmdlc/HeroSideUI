@@ -1,0 +1,95 @@
+{
+  "status": "passed",
+  "baseline_commit": "7c3fe7194102f4af32d22fcba12e3d88139c6de7",
+  "source_hashes_verified": 45,
+  "evidence_source_and_mirror_hashes_verified": 38,
+  "json_files_parsed": 18,
+  "local_links_verified": 58,
+  "component_count": 17,
+  "all_primary_sample_statistics_verified": true,
+  "regression_xml_and_media_failures": {
+    "regression-colors-font.xml": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "1",
+        "skipped": "2",
+        "tests": "169",
+        "time": "216.981",
+        "timestamp": "2026-12-17T12:31:54.11686+08:00"
+      }
+    ],
+    "regression-fields-scroll-markdown.xml": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "0",
+        "skipped": "0",
+        "tests": "157",
+        "time": "125.153",
+        "timestamp": "2026-12-17T12:27:45.457435+08:00"
+      }
+    ],
+    "regression-native-final.xml": [
+      {
+        "name": "pytest",
+        "errors": "0",
+        "failures": "0",
+        "skipped": "0",
+        "tests": "108",
+        "time": "122.341",
+        "timestamp": "2026-12-17T12:43:57.966326+08:00"
+      }
+    ],
+    "regression-media-before.log": [
+      "tests/components/test_audio_player.py::test_audio_player_decodes_and_commits_preview_on_release",
+      "tests/components/test_audio_player.py::test_playlist_natural_end_uses_playback_policy[False-False]",
+      "tests/components/test_audio_player.py::test_playlist_natural_end_uses_playback_policy[True-False]",
+      "tests/components/test_audio_player.py::test_playlist_natural_end_uses_playback_policy[True-True]",
+      "tests/components/test_audio_player.py::test_single_track_playlist_repeats_without_an_available_next_track",
+      "tests/components/test_media_controls.py::test_media_controls_follow_volume_and_rate",
+      "tests/components/test_media_controls.py::test_media_controls_keep_preview_until_release",
+      "tests/components/test_media_controls.py::test_media_reads_and_seeks_with_qt_multimedia",
+      "tests/components/test_video_player.py::test_overlay_fade_reverses_when_the_pointer_leaves[False]",
+      "tests/components/test_video_player.py::test_overlay_stays_visible_only_while_hovered",
+      "tests/components/test_video_player.py::test_picture_in_picture_controls_work_with_host_minimized",
+      "tests/components/test_video_player.py::test_player_action_tooltip_uses_component_and_updates_text",
+      "tests/components/test_video_player.py::test_real_video_decodes_subtitles_and_releases_source",
+      "tests/components/test_video_player.py::test_right_controls_fit_without_clipping_when_resized",
+      "tests/components/test_video_player.py::test_settings_is_a_replaceable_popover"
+    ],
+    "regression-media-after.log": [
+      "tests/components/test_audio_player.py::test_audio_player_decodes_and_commits_preview_on_release",
+      "tests/components/test_audio_player.py::test_playlist_natural_end_uses_playback_policy[False-False]",
+      "tests/components/test_audio_player.py::test_playlist_natural_end_uses_playback_policy[True-False]",
+      "tests/components/test_audio_player.py::test_playlist_natural_end_uses_playback_policy[True-True]",
+      "tests/components/test_audio_player.py::test_single_track_playlist_repeats_without_an_available_next_track",
+      "tests/components/test_media_controls.py::test_media_controls_follow_volume_and_rate",
+      "tests/components/test_media_controls.py::test_media_controls_keep_preview_until_release",
+      "tests/components/test_media_controls.py::test_media_reads_and_seeks_with_qt_multimedia",
+      "tests/components/test_video_player.py::test_overlay_fade_reverses_when_the_pointer_leaves[False]",
+      "tests/components/test_video_player.py::test_overlay_stays_visible_only_while_hovered",
+      "tests/components/test_video_player.py::test_picture_in_picture_controls_work_with_host_minimized",
+      "tests/components/test_video_player.py::test_player_action_tooltip_uses_component_and_updates_text",
+      "tests/components/test_video_player.py::test_real_video_decodes_subtitles_and_releases_source",
+      "tests/components/test_video_player.py::test_right_controls_fit_without_clipping_when_resized",
+      "tests/components/test_video_player.py::test_settings_is_a_replaceable_popover"
+    ]
+  },
+  "archive_file_count_including_this_report": 42,
+  "git_diff_check_exit_code": 0,
+  "files_over_500_kib": [],
+  "errors": [],
+  "scope": "Evidence/source consistency and deliverable hygiene. Budget misses and incomplete implementation are documented separately.",
+  "submission_cleanup": {
+    "original_report_boundary": "Original counters describe the historical archive before submission cleanup.",
+    "removed_files": [
+      "profile-content.log",
+      "precommit-code.log",
+      "followup/precommit-cleanup.log",
+      "followup/snapshots.log"
+    ],
+    "retained_mirror_records": 36,
+    "retained_root_files": 40
+  }
+}

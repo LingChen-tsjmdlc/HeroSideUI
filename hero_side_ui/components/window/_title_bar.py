@@ -329,6 +329,10 @@ class _TitleBar(QWidget):
             title_bar_height: 标题栏高度。
             visible: 三个控制按钮是否可见。
         """
+        signature = (system, theme, title_bar_height, tuple(visible.items()))
+        if getattr(self, "_configuration", None) == signature:
+            return
+        self._configuration = signature
         self._system = system
         self._theme = theme
         self._height = title_bar_height

@@ -13,6 +13,7 @@ from PySide6.QtCore import (
     QEvent,
     QObject,
     QPropertyAnimation,
+    Qt,
 )
 from PySide6.QtWidgets import QAbstractScrollArea, QApplication, QScrollBar
 
@@ -130,6 +131,14 @@ class _SmoothScrollFilter(QObject):
             for bar, axis, delta in ((v_bar, "v", pixels.y()), (h_bar, "h", pixels.x())):
                 if delta and bar is not None and bar.maximum() > bar.minimum():
                     animation = getattr(self, f"_{axis}_anim")
+                    if (
+                        event.phase() == Qt.ScrollPhase.NoScrollPhase
+                        and animation is not None
+                        and animation.state() == QPropertyAnimation.State.Running
+                    ):
+                        self._scroll_to(bar, axis=axis, delta=-delta)
+                        consumed = True
+                        continue
                     if animation is not None:
                         animation.stop()
                     bar.setValue(bar.value() - delta)
@@ -152,10 +161,17 @@ class _SmoothScrollFilter(QObject):
             if target is None or target.maximum() <= target.minimum():
                 return False
             if not pixels.isNull():
-                if driver._h_anim is not None:
-                    driver._h_anim.stop()
-                target.setValue(target.value() - delta)
-                driver._h_target = target.value()
+                if (
+                    event.phase() == Qt.ScrollPhase.NoScrollPhase
+                    and driver._h_anim is not None
+                    and driver._h_anim.state() == QPropertyAnimation.State.Running
+                ):
+                    driver._scroll_to(target, axis="h", delta=-delta)
+                else:
+                    if driver._h_anim is not None:
+                        driver._h_anim.stop()
+                    target.setValue(target.value() - delta)
+                    driver._h_target = target.value()
             else:
                 driver._scroll_to(target, axis="h", delta=-delta)
             event.accept()

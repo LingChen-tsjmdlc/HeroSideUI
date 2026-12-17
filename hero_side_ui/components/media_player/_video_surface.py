@@ -131,7 +131,10 @@ class VideoSurface(QWidget):
             "contain": Qt.AspectRatioMode.KeepAspectRatio,
             "cover": Qt.AspectRatioMode.KeepAspectRatioByExpanding,
         }
-        self._paint_options.aspectRatioMode = modes[fit]
+        mode = modes[fit]
+        if mode == self._paint_options.aspectRatioMode:
+            return
+        self._paint_options.aspectRatioMode = mode
         self._glass.invalidate()
         self.picture_geometry_changed.emit()
         self._position_labels()
@@ -143,6 +146,8 @@ class VideoSurface(QWidget):
         Args:
             text: 提示文本，空字符串隐藏。
         """
+        if self._status.text() == text:
+            return
         self._status.setText(text)
         self._status.setVisible(bool(text))
         self._position_labels()
@@ -162,6 +167,8 @@ class VideoSurface(QWidget):
         Args:
             inset: 控制条占用的逻辑像素。
         """
+        if self._bottom_inset == inset:
+            return
         self._bottom_inset = inset
         self._position_labels()
 
@@ -231,6 +238,8 @@ class VideoSurface(QWidget):
     def _refresh_caption(self):
         """同步后端字幕文本。"""
         text = self._sink.subtitleText() if self._subtitles_enabled else ""
+        if self._caption.text() == text:
+            return
         self._caption.setText(text)
         self._caption.setVisible(bool(text))
         self._position_labels()

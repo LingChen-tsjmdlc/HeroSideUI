@@ -1,0 +1,83 @@
+........................................................................ [ 19%]
+........................................................................ [ 38%]
+........................................................................ [ 57%]
+........................................................................ [ 76%]
+.................................................F...................... [ 95%]
+.................                                                        [100%]
+================================== FAILURES ===================================
+_ test_picker_popover_preserves_flat_fill_plane_ratio_and_channel_width[800-2-True] _
+
+qtbot = <pytestqt.qtbot.QtBot object at 0x000002E6C709F4D0>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002E6C1F2C0D0>
+host_width = 800, columns = 2, reserve_shadow = True
+
+    @pytest.mark.parametrize("reserve_shadow", [False, True])
+    @pytest.mark.parametrize("host_width, columns", [(800, 2), (460, 1), (365, 1)])
+    def test_picker_popover_preserves_flat_fill_plane_ratio_and_channel_width(
+        qtbot, monkeypatch, host_width, columns, reserve_shadow
+    ):
+        picker = ColorPicker(
+            "#060C0F",
+            presentation="popover",
+            show_alpha=True,
+            professional=True,
+            theme="dark",
+            disable_animation=True,
+        )
+        standard = Input(variant="flat", theme="dark")
+        host = _host(qtbot, picker, standard)
+        host.resize(host_width, 530)
+        host.move(host.screen().availableGeometry().topLeft() + QPoint(64, 64))
+        # 让可用屏幕与宿主客户区重合，两种平台的阴影边距规则都能在本地检查。
+        screen = QRect(host.mapToGlobal(QPoint()), host.size())
+        monkeypatch.setattr(overlay_bounds, "screen_rect", lambda _widget: screen)
+        monkeypatch.setattr(overlay_bounds, "system_confines_windows", lambda: reserve_shadow)
+        picker.open()
+        editor = picker._editor
+        viewport = editor.scroll.viewport()
+        qtbot.waitUntil(lambda: editor._body.width() == viewport.width())
+
+        popup = picker._container
+        ml, mt, mr, mb = popup.frame_margins()
+        available = screen.adjusted(ml, mt, -mr, -mb) if reserve_shadow else screen
+        assert available.contains(popup._body_global())
+        assert min(available.width(), 560) <= editor.width() <= available.width()
+>       assert editor._group_columns == columns
+E       assert 1 == 2
+E        +  where 1 = <hero_side_ui.components.color_picker._editor.ColorEditor(0x2e6c27e60e0) at 0x000002E6C7075E80>._group_columns
+
+tests\components\test_color_selection.py:473: AssertionError
+---------------------------- Captured Qt messages -----------------------------
+QtWarningMsg: This plugin does not support raise()
+QtWarningMsg: This plugin does not support raise()
+============================== warnings summary ===============================
+tests/components/test_content_acceptance.py::test_avatar_group_single_member_preserves_other_members_and_count[False]
+  D:\Code\HeroSideUI\hero_side_ui\components\avatar\avatar.py:163: UserWarning:
+  ⚠️  HeroSideUI components were created before HeroSideUIProvider.setup().
+  Auto-initializing with defaults. For explicit control, recommended:
+      from hero_side_ui import HeroSideUIProvider
+      HeroSideUIProvider.setup(app)
+  at the start of your application.
+
+  ⚠️  HeroSideUI 组件在 HeroSideUIProvider.setup() 之前被创建。
+  已自动以默认配置初始化。推荐显式调用：
+      from hero_side_ui import HeroSideUIProvider
+      HeroSideUIProvider.setup(app)
+    self._theme = ThemeProvider.instance().current_theme if theme == "auto" else theme
+
+tests/components/test_carousel.py::TestMotion::test_vertical_rtl_and_keyboard_focus
+  D:\Code\HeroSideUI\tests\components\test_carousel.py:701: DeprecationWarning: Function: 'QApplication.setActiveWindow(QWidget *act)' is marked as deprecated, please check the documentation for more information.
+    QApplication.setActiveWindow(host)
+
+tests/components/test_carousel.py::TestMotion::test_vertical_rtl_and_keyboard_focus
+  D:\Code\HeroSideUI\tests\components\test_carousel.py:716: DeprecationWarning: Function: 'QApplication.setActiveWindow(QWidget *act)' is marked as deprecated, please check the documentation for more information.
+    QApplication.setActiveWindow(other)
+
+tests/components/test_carousel.py::TestAutoplay::test_hover_focus_hide_and_manual_pause
+  D:\Code\HeroSideUI\tests\components\test_carousel.py:976: DeprecationWarning: Function: 'QApplication.setActiveWindow(QWidget *act)' is marked as deprecated, please check the documentation for more information.
+    QApplication.setActiveWindow(host)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/components/test_color_selection.py::test_picker_popover_preserves_flat_fill_plane_ratio_and_channel_width[800-2-True]
+1 failed, 376 passed, 4 warnings in 415.98s (0:06:55)

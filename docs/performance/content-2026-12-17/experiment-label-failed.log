@@ -1,0 +1,15 @@
+start
+app
+import
+D:\Code\HeroSideUI\hero_side_ui\components\code_block\code_block.py:343: UserWarning:
+\u26a0\ufe0f  HeroSideUI components were created before HeroSideUIProvider.setup().
+Auto-initializing with defaults. For explicit control, recommended:
+    from hero_side_ui import HeroSideUIProvider
+    HeroSideUIProvider.setup(app)
+at the start of your application.
+
+\u26a0\ufe0f  HeroSideUI ����� HeroSideUIProvider.setup() ֮ǰ��������
+���Զ���Ĭ�����ó�ʼ�����Ƽ���ʽ���ã�
+    from hero_side_ui import HeroSideUIProvider
+    HeroSideUIProvider.setup(app)
+  return ThemeProvider.instance().current_theme

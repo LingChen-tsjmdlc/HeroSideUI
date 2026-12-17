@@ -72,12 +72,13 @@ COMPONENTS = (
 )
 
 
-def component(name: str, repeats: int) -> dict:
+def component(name: str, repeats: int, *, record_reopen: bool = False) -> dict:
     """测量组件构建、主题及重复样式请求。
 
     Args:
         name: 公开组件名。
         repeats: 独立构建次数。
+        record_reopen: 是否在关闭后测量已构建弹层的再次打开。
 
     Returns:
         各项毫秒分布和原始样本。
@@ -98,6 +99,8 @@ def component(name: str, repeats: int) -> dict:
         )
     }
     provider = ui.ThemeProvider.instance()
+    if record_reopen:
+        samples["reopen"] = []
     for iteration in range(repeats + 1):
         provider.set_mode("dark")
         initial = set(QApplication.topLevelWidgets())
@@ -180,6 +183,14 @@ def component(name: str, repeats: int) -> dict:
             drain()
             if iteration:
                 samples["close"].append((perf_counter() - start) * 1000)
+            if record_reopen and fixture.open_action is not None:
+                start = perf_counter()
+                fixture.open_action()
+                drain()
+                if iteration:
+                    samples["reopen"].append((perf_counter() - start) * 1000)
+                fixture.close_action()
+                drain()
         for root in QApplication.topLevelWidgets():
             for animation in root.findChildren(QAbstractAnimation):
                 animation.stop()

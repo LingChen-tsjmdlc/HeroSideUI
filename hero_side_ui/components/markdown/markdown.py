@@ -1,19 +1,47 @@
-"""Markdown 组件：解析树 → 块级 widget 纵向堆叠；行内拼富文本不拆 widget。
-主题切换整树重建。API 见 docs/markdown.md。
+"""解析 Markdown 并以块级控件和行内富文本显示。
+
+主题切换复用默认文本块。API 见 docs/markdown.md。
 """
 
 from __future__ import annotations
 
+from collections import defaultdict, deque
+
+from markdown_it.token import Token
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from ...core import ThemeProvider
 from ...themes import MARKDOWN_SPACING
-from ...utils import clear_layout
 from ._inline import InlineOverride
 from ._inline_flow import InlineWidget
 from ._parser import parse
 from ._renderer import BlockRenderer, MarkdownRenderer
+
+
+def _token_key(token: Token) -> tuple:
+    """提取与行号无关的完整渲染内容，供默认块复用。
+
+    Args:
+        token: 当前文档块的 token。
+
+    Returns:
+        包含内联子项、链接属性和插件元数据的不可变签名。
+    """
+    return (
+        token.type,
+        token.tag,
+        token.nesting,
+        tuple(token.attrs.items()),
+        token.level,
+        token.content,
+        token.markup,
+        token.info,
+        repr(token.meta),
+        token.block,
+        token.hidden,
+        tuple(_token_key(child) for child in token.children or ()),
+    )
 
 
 class Markdown(QWidget):
@@ -78,6 +106,9 @@ class Markdown(QWidget):
         self._inline_overrides = dict(inline_overrides) if inline_overrides else {}
         self._block_renderers = dict(block_renderers) if block_renderers else {}
         self._inline_widgets = dict(inline_widgets) if inline_widgets else {}
+        self._blocks: list[tuple[tuple, QWidget]] = []
+        self._rendered_theme: str | None = None
+        self._root = None
 
         self._layout = QVBoxLayout(self)
         self._layout.setContentsMargins(0, 0, 0, 0)
@@ -109,11 +140,22 @@ class Markdown(QWidget):
     # ------------------------------------------------------------
     # 重建
     # ------------------------------------------------------------
-    def _rebuild(self) -> None:
-        """整树重建：清空布局、重新解析文本并渲染所有块级 widget。"""
+    def _rebuild(self, *, reuse: bool = False) -> None:
+        """解析当前文档，内容更新时保留未变化的默认块。
+
+        Args:
+            reuse: 允许复用未变化块，并同步默认文本块主题。
+        """
+        from ._footnote import collect_footnote_texts
+
+        custom = bool(self._block_renderers or self._inline_overrides or self._inline_widgets)
+        root = parse(self._text) if self._root is None or custom else self._root
+        self._root = root
+        reusable = defaultdict(deque)
+        if reuse and not (self._block_renderers or self._inline_overrides or self._inline_widgets):
+            for key, widget in self._blocks:
+                reusable[key].append(widget)
         self.setUpdatesEnabled(False)
-        clear_layout(self._layout)
-        root = parse(self._text)
         renderer = MarkdownRenderer(
             self._theme,
             inline_overrides=self._inline_overrides,
@@ -121,10 +163,40 @@ class Markdown(QWidget):
             inline_widgets=self._inline_widgets,
             inline_styles=self._inline_styles,
         )
-        for w in renderer.render(root, self):
-            self._layout.addWidget(w)
-            w.show()
-        self.setUpdatesEnabled(True)
+        renderer.footnote_texts = collect_footnote_texts(root)
+        footnotes = tuple(sorted(renderer.footnote_texts.items()))
+        blocks = []
+        try:
+            for node in root.children:
+                key = (
+                    (tuple(_token_key(token) for token in node.to_tokens()), footnotes)
+                    if not custom
+                    else ()
+                )
+                widget = reusable[key].popleft() if reusable[key] else None
+                if widget is not None and self._rendered_theme != self._theme:
+                    if not renderer.refresh_text(node, widget):
+                        widget = None
+                if widget is None:
+                    widget = renderer.render_node(node, self)
+                if widget is not None:
+                    blocks.append((key, widget))
+            retained = {widget for _, widget in blocks}
+            for _, widget in self._blocks:
+                if widget not in retained:
+                    self._layout.removeWidget(widget)
+                    widget.hide()
+                    widget.deleteLater()
+            for index, (_, widget) in enumerate(blocks):
+                current = self._layout.itemAt(index)
+                if current is None or current.widget() is not widget:
+                    self._layout.insertWidget(index, widget)
+                if self.isVisible():
+                    widget.show()
+            self._blocks = blocks
+            self._rendered_theme = self._theme
+        finally:
+            self.setUpdatesEnabled(True)
 
     # ------------------------------------------------------------
     # 公共 API
@@ -135,8 +207,14 @@ class Markdown(QWidget):
         Args:
             text: 新的 Markdown 文本。
         """
-        self._text = str(text or "")
-        self._rebuild()
+        text = str(text or "")
+        if text == self._text and not (
+            self._block_renderers or self._inline_overrides or self._inline_widgets
+        ):
+            return
+        self._text = text
+        self._root = None
+        self._rebuild(reuse=True)
 
     def markdown(self) -> str:
         """返回当前 Markdown 源文本。
@@ -191,6 +269,7 @@ class Markdown(QWidget):
         Args:
             theme: auto 跟随全局；light/dark 硬锁主题。
         """
+        previous = self._theme
         if theme == "auto":
             self._theme_mode = "auto"
             self._theme = self._resolve_theme("auto")
@@ -200,12 +279,14 @@ class Markdown(QWidget):
                 ThemeProvider.instance().unregister(self)
             self._theme_mode = theme
             self._theme = theme
-        self._rebuild()
+        if previous != self._theme:
+            self._rebuild(reuse=True)
 
     def _apply_provider_theme(self, theme: str) -> None:
         """ThemeProvider 回调：auto 模式下跟随全局主题切换并重建。"""
-        self._theme = theme
-        self._rebuild()
+        if self._theme != theme:
+            self._theme = theme
+            self._rebuild(reuse=True)
 
     @property
     def theme(self) -> str:

@@ -151,7 +151,10 @@ class ColorPicker(QWidget):
         else:
             self.hide()
 
-        self._editor = ColorEditor(
+        self._editor_widget: ColorEditor | None = None
+        self._container_widget: _PickerPopover | _PickerWindow | None = None
+        self._placement = placement
+        self._editor_options = dict(
             title=title,
             show_alpha=show_alpha,
             professional=professional,
@@ -162,28 +165,41 @@ class ColorPicker(QWidget):
             theme=theme,
             disable_animation=disable_animation,
         )
-        self._editor.preview_changed.connect(self._preview)
-        self._editor.accepted.connect(self._accept)
-        self._editor.rejected.connect(self.close)
-        self._editor.size_changed.connect(self._fit_container)
+        self.setDisabled(is_disabled)
+        if theme == "auto":
+            ThemeProvider.instance().register(self)
+        else:
+            self._apply_provider_theme(theme)
 
-        if presentation == "popover":
-            self._container = _PickerPopover(
-                placement=placement,
+    @property
+    def _editor(self) -> ColorEditor:
+        """在首次打开或访问编辑器时创建并复用面板。"""
+        self._ensure_panel()
+        return self._editor_widget
+
+    @property
+    def _container(self) -> _PickerPopover | _PickerWindow:
+        """返回编辑器共用的稳定容器。"""
+        self._ensure_panel()
+        return self._container_widget
+
+    def _ensure_panel(self) -> None:
+        """物化当前颜色和主题对应的编辑面板。"""
+        if self._editor_widget is not None:
+            return
+        if self._presentation == "popover":
+            container = _PickerPopover(
+                placement=self._placement,
                 parent=self,
-                theme=theme,
-                disable_animation=disable_animation,
+                theme=self._theme,
+                disable_animation=self._disable_animation,
                 trigger_scale_on_open=False,
             )
-            self._container.set_content(self._editor)
-            if self._trigger is not None:
-                self._container.attach(self._trigger, event="manual")
-                self._container.closing.connect(self._collapse_arrow)
-            self._container.closed.connect(self._finish)
+            editor_parent = container
         else:
-            self._container = _PickerWindow(
+            container = _PickerWindow(
                 parent=self,
-                theme=theme,
+                theme=self._theme,
                 width=430,
                 height=460,
                 min_width=365,
@@ -192,18 +208,32 @@ class ColorPicker(QWidget):
                 show_close=False,
                 resizable=False,
             )
-            self._container.setWindowTitle(title)
-            self._container.set_content(self._editor)
-            self._container.hidden.connect(self._finish)
-        self._escape = QShortcut(QKeySequence(Qt.Key.Key_Escape), self._editor)
+            container.setWindowTitle(self._editor_options["title"])
+            editor_parent = container.content_widget()
+        try:
+            editor = ColorEditor(**self._editor_options, parent=editor_parent)
+            container.set_content(editor)
+            editor.begin(self._value)
+            editor.apply_swatch_theme(self._active_theme)
+        except Exception:
+            container.deleteLater()
+            raise
+        self._container_widget = container
+        self._editor_widget = editor
+        editor.preview_changed.connect(self._preview)
+        editor.accepted.connect(self._accept)
+        editor.rejected.connect(self.close)
+        editor.size_changed.connect(self._fit_container)
+        if self._presentation == "popover":
+            if self._trigger is not None:
+                container.attach(self._trigger, event="manual")
+                container.closing.connect(self._collapse_arrow)
+            container.closed.connect(self._finish)
+        else:
+            container.hidden.connect(self._finish)
+        self._escape = QShortcut(QKeySequence(Qt.Key.Key_Escape), editor)
         self._escape.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
         self._escape.activated.connect(self.close)
-        self._editor.begin(self._value)
-        self.setDisabled(is_disabled)
-        if theme == "auto":
-            ThemeProvider.instance().register(self)
-        else:
-            self._apply_provider_theme(theme)
 
     def trigger_widget(self) -> Button | None:
         """返回内置触发按钮。关闭内置按钮时返回 None。"""
@@ -218,17 +248,21 @@ class ColorPicker(QWidget):
         color = normalize_color(value, self._show_alpha)
         changed = self._value != color
         self._value = color
-        self._editor.begin(color)
+        if self._editor_widget is not None:
+            self._editor_widget.begin(color)
         self._refresh_trigger()
         self._publish_color(color, preview=self._active and not changed)
 
     def set_professional(self, enabled: bool) -> None:
         """切换专业通道显示。"""
-        self._editor.set_professional(enabled)
+        self._editor_options["professional"] = bool(enabled)
+        if self._editor_widget is not None:
+            self._editor_widget.set_professional(enabled)
 
     def set_theme(self, theme: str) -> None:
         """设置主题并同步所有现有子控件。"""
         self._theme = theme
+        self._editor_options["theme"] = theme
         if theme == "auto":
             ThemeProvider.instance().register(self)
         else:
@@ -236,15 +270,18 @@ class ColorPicker(QWidget):
             if provider is not None:
                 provider.unregister(self)
             self._apply_provider_theme(theme)
-        self._container.set_theme(theme)
+        if self._container_widget is not None:
+            self._container_widget.set_theme(theme)
         if self._trigger is not None:
             self._trigger.set_theme(theme)
-        self._editor.set_theme(theme)
+        if self._editor_widget is not None:
+            self._editor_widget.set_theme(theme)
 
     def _apply_provider_theme(self, theme: str) -> None:
         self._active_theme = theme
         self._refresh_trigger()
-        self._editor.apply_swatch_theme(theme)
+        if self._editor_widget is not None:
+            self._editor_widget.apply_swatch_theme(theme)
 
     def _refresh_trigger(self) -> None:
         if self._trigger is None:
@@ -301,13 +338,16 @@ class ColorPicker(QWidget):
         if self._presentation == "popover" and origin is None:
             return
         self._origin = origin
+        ready = self._editor_widget is not None
+        self._ensure_panel()
         reference = origin or self
         host = reference.window()
         source = reference if self._presentation == "popover" else host
         if source is not self:
             self._visibility_source = source
             source.installEventFilter(self)
-        self._editor.begin(self._value)
+        if ready:
+            self._editor_widget.begin(self._value)
         self._last_preview = QColor(self._value)
         self._active = True
         self._fit_container()

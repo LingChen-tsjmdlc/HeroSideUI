@@ -83,8 +83,14 @@ class _Gutter(QWidget):
 
         painter.setPen(text_normal)
         w = self.width()
-        y = self._first_visible_top
-        for n in range(self._visible_from, self._visible_to + 1):
+        top = self._first_visible_top
+        height = self._line_height
+        clip = event.rect()
+        skipped = max(0, (clip.top() - top) // height)
+        first = self._visible_from + skipped
+        last = min(self._visible_to, self._visible_from + (clip.bottom() - top) // height)
+        y = top + skipped * height
+        for n in range(first, last + 1):
             painter.setPen(text_current if n == self._current_line else text_normal)
             painter.drawText(
                 0,

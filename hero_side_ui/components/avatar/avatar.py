@@ -627,6 +627,8 @@ class Avatar(QWidget):
         Args:
             color: 语义色名。
         """
+        if self._color == color:
+            return
         self._color = color
         self._apply_styles()
 
@@ -636,6 +638,8 @@ class Avatar(QWidget):
         Args:
             radius: 圆角档位名。
         """
+        if self._radius == radius:
+            return
         self._radius = radius
         self.update()
 
@@ -645,7 +649,7 @@ class Avatar(QWidget):
         Args:
             size: 尺寸档位名；非法值忽略。
         """
-        if size not in VALID_AVATAR_SIZES:
+        if size not in VALID_AVATAR_SIZES or self._size == size:
             return
         self._size = size
         self._apply_styles()
@@ -656,6 +660,8 @@ class Avatar(QWidget):
         Args:
             bordered: True 画 ring + offset。
         """
+        if self._is_bordered == bordered:
+            return
         self._is_bordered = bordered
         self._apply_styles()
 
@@ -665,6 +671,8 @@ class Avatar(QWidget):
         Args:
             disabled: True 表示禁用。
         """
+        if self._is_disabled == disabled:
+            return
         self._is_disabled = disabled
         self._apply_styles()
 

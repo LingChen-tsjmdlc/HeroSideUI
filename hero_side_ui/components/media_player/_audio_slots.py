@@ -4,10 +4,16 @@ import math
 from collections.abc import Sequence
 
 from PySide6.QtCore import QEvent, QSize, Qt
-from PySide6.QtWidgets import QBoxLayout, QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QBoxLayout,
+    QHBoxLayout,
+    QScrollArea,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
 
-from ...core import SmoothScroll
-from ..scroll_shadow import ScrollShadow
+from ...core import SmoothScroll, ThemeProvider
 
 
 def stretch_factors(weights: Sequence[float]) -> tuple[int, int, int]:
@@ -31,7 +37,7 @@ def stretch_factors(weights: Sequence[float]) -> tuple[int, int, int]:
     return left, center, right
 
 
-class _SlotViewport(ScrollShadow):
+class _SlotViewport(QScrollArea):
     """在分配到的宽度内显示一个独立可滚动的分区。"""
 
     def __init__(
@@ -42,6 +48,7 @@ class _SlotViewport(ScrollShadow):
         stacked: bool = False,
         fit_content: bool = False,
         spacing: int = 6,
+        parent: QWidget | None = None,
     ):
         """配置透明视口和内容对齐。
 
@@ -51,13 +58,21 @@ class _SlotViewport(ScrollShadow):
             stacked: 是否将追加控件和内置控件上下排列。
             fit_content: 是否按内容建议宽度，供时间轴两侧使用。
             spacing: 视口内控件的逻辑像素间距。
+            parent: 最终插槽宿主。
         """
-        super().__init__(
-            orientation="horizontal",
-            is_enabled=False,
-            hide_scrollbar=True,
-            theme=theme,
-        )
+        super().__init__(parent)
+        self.setFrameShape(QScrollArea.Shape.NoFrame)
+        self.setWidgetResizable(True)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._content = QWidget()
+        QHBoxLayout(self._content)
+        self._content.layout().setContentsMargins(0, 0, 0, 0)
+        self.setWidget(self._content)
+        for widget in (self.viewport(), self._content):
+            widget.setAutoFillBackground(False)
+            widget.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.set_theme(theme)
         # 此区域在滚动边缘交回滚轮，避免接管外层页面的纵向滚动。
         SmoothScroll.opt_out(self)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -71,6 +86,59 @@ class _SlotViewport(ScrollShadow):
         layout.setSpacing(spacing)
         self.content().installEventFilter(self)
         self.horizontalScrollBar().setSingleStep(16)
+
+    def content(self) -> QWidget:
+        """返回用于装配内置和自定义控件的内容区。
+
+        Returns:
+            稳定的插槽内容控件。
+        """
+        return self._content
+
+    def layout(self):
+        """返回插槽内容布局。
+
+        Returns:
+            内容区的 QBoxLayout。
+        """
+        return self._content.layout()
+
+    def add_widget(self, widget: QWidget) -> None:
+        """把控件追加到内容区。
+
+        Args:
+            widget: 需要装配的控件。
+        """
+        self.layout().addWidget(widget)
+
+    def insert_widget(self, index: int, widget: QWidget) -> None:
+        """按指定位置插入内容。
+
+        Args:
+            index: 插入位置。
+            widget: 需要装配的控件。
+        """
+        self.layout().insertWidget(index, widget)
+
+    def set_theme(self, theme: str) -> None:
+        """同步透明插槽的主题登记。
+
+        Args:
+            theme: auto、light 或 dark。
+        """
+        if theme == "auto":
+            ThemeProvider.instance().register(self)
+        else:
+            provider = ThemeProvider.peek()
+            if provider is not None:
+                provider.unregister(self)
+
+    def _apply_provider_theme(self, theme: str) -> None:
+        """透明插槽继承宿主背景，内容控件各自响应主题。
+
+        Args:
+            theme: 当前有效主题。
+        """
 
     def sizeHint(self) -> QSize:
         """按当前分区布局给出建议尺寸。
@@ -175,7 +243,9 @@ class SlotRow(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
         self.areas = tuple(
-            _SlotViewport(alignment, theme, stacked=stack_left and index == 0, spacing=spacing)
+            _SlotViewport(
+                alignment, theme, stacked=stack_left and index == 0, spacing=spacing, parent=self
+            )
             for index, alignment in enumerate(
                 (
                     Qt.AlignmentFlag.AlignLeft,
@@ -246,8 +316,8 @@ class TimelineRow(QWidget):
         """
         super().__init__()
         self.areas = (
-            _SlotViewport(Qt.AlignmentFlag.AlignLeft, theme, fit_content=True),
-            _SlotViewport(Qt.AlignmentFlag.AlignRight, theme, fit_content=True),
+            _SlotViewport(Qt.AlignmentFlag.AlignLeft, theme, fit_content=True, parent=self),
+            _SlotViewport(Qt.AlignmentFlag.AlignRight, theme, fit_content=True, parent=self),
         )
         center = QWidget()
         center_layout = QVBoxLayout(center)

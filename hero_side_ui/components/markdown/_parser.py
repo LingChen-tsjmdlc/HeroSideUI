@@ -4,7 +4,11 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
+from functools import lru_cache
+
 from markdown_it import MarkdownIt
+from markdown_it.token import Token
 from markdown_it.tree import SyntaxTreeNode
 
 
@@ -34,8 +38,52 @@ _PARSER = _build_parser()
 
 def parse(text: str) -> SyntaxTreeNode:
     """把 Markdown 文本解析为 SyntaxTreeNode 根节点。"""
-    tokens = _PARSER.parse(text or "")
+    text = text or ""
+    tokens = (
+        [_copy_token(token) for token in _tokens(text)]
+        if len(text) <= 131072
+        else _PARSER.parse(text)
+    )
     return SyntaxTreeNode(tokens)
+
+
+@lru_cache(maxsize=8)
+def _tokens(text: str) -> list[Token]:
+    """缓存有限长度文档的解析结果，调用方获得独立副本。
+
+    Args:
+        text: Markdown 源文本。
+
+    Returns:
+        仅供内部缓存的 token 序列。
+    """
+    return _PARSER.parse(text)
+
+
+def _copy_token(token: Token) -> Token:
+    """复制 token 的可变字段，使渲染回调独立于解析缓存。
+
+    Args:
+        token: 缓存中的原始 token。
+
+    Returns:
+        子 token、属性、行号和插件元数据均独立的副本。
+    """
+    return Token(
+        token.type,
+        token.tag,
+        token.nesting,
+        token.attrs.copy(),
+        token.map.copy() if token.map is not None else None,
+        token.level,
+        [_copy_token(child) for child in token.children] if token.children is not None else None,
+        token.content,
+        token.markup,
+        token.info,
+        deepcopy(token.meta) if token.meta else {},
+        token.block,
+        token.hidden,
+    )
 
 
 __all__ = ["parse"]

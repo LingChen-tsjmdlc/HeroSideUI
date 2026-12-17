@@ -159,7 +159,9 @@ class MarkdownRenderer:
         Returns:
             Text: 配置好的富文本标签。
         """
-        label = Text(size=size, weight=weight, theme=self.theme, rich_text=True, parent=parent)
+        label = Text(
+            html, size=size, weight=weight, theme=self.theme, rich_text=True, parent=parent
+        )
         label.setTextFormat(Qt.TextFormat.RichText)
         label.setWordWrap(True)
         label.setOpenExternalLinks(True)
@@ -167,7 +169,6 @@ class MarkdownRenderer:
         pal = label.palette()
         pal.setColor(QPalette.ColorRole.Link, QColor(HEROUI_COLORS["primary"][500]))
         label.setPalette(pal)
-        label.setText(html)
         return label
 
     # ------------------------------------------------------------
@@ -240,6 +241,26 @@ class MarkdownRenderer:
             inline_to_html(inline, self.theme, self.inline_overrides, self.sheet) if inline else ""
         )
         return self._rich_label(html, parent, size=size, weight=weight)
+
+    def refresh_text(self, node: SyntaxTreeNode, widget: QWidget) -> bool:
+        """为未变化的默认文本块更新主题并保留原控件。
+
+        Args:
+            node: 与已有控件对应的原始节点。
+            widget: 当前块控件。
+
+        Returns:
+            True 表示已同步主题，其他块继续走正常渲染入口。
+        """
+        if type(widget) is not Text or node.type not in {"heading", "paragraph"}:
+            return False
+        inline = _first_inline(node)
+        html = (
+            inline_to_html(inline, self.theme, self.inline_overrides, self.sheet) if inline else ""
+        )
+        widget.set_theme(self.theme)
+        widget.setText(html)
+        return True
 
     def _render_paragraph(self, node: SyntaxTreeNode, parent: QWidget) -> QWidget | None:
         """渲染段落：单张图→Image；含 widget 行内→_InlineFlow；否则富文本。"""

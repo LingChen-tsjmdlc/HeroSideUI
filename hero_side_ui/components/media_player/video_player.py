@@ -579,7 +579,7 @@ class VideoPlayer(QWidget, PlaybackApi):
         Returns:
             设置 Popover 中的 QWidget。
         """
-        return self._controls.settings.content()
+        return self._controls.settings_content()
 
     def set_settings_content(self, widget: QWidget | None):
         """替换设置 Popover 的内容，None 恢复内置设置。
@@ -592,7 +592,7 @@ class VideoPlayer(QWidget, PlaybackApi):
         """
         if (
             widget is not None
-            and widget is not self.settings_content()
+            and widget is not self._controls.settings.content()
             and (
                 widget is self
                 or self.isAncestorOf(widget)

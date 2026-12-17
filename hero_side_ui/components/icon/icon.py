@@ -291,6 +291,8 @@ class Icon(IconWidget):
         background = "default-900" if theme == "dark" else "default-50"
         palette.setColor(QPalette.ColorRole.Window, resolve_text_color(background, theme))
         palette.setColor(QPalette.ColorRole.WindowText, resolve_text_color(None, theme))
+        if palette == self.palette():
+            return
         # Clear Qt's stylesheet palette snapshot before replacing local colors.
         # Otherwise IconWidget's repolish can restore the previous theme palette.
         style = self.style()

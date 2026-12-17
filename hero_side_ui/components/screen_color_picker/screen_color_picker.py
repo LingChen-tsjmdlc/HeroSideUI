@@ -152,7 +152,12 @@ class _SampleTip(QWidget):
         """更新提示的内容，并在屏幕边缘将提示挪到指针另一边。"""
         overlay = self.parentWidget()
         margin = 4
-        width = min(self.fontMetrics().horizontalAdvance(label) + 49, max(1, overlay.width() - 8))
+        font = self.font().key()
+        key = (label, font, self.logicalDpiX(), self.devicePixelRatioF())
+        if getattr(self, "_width_key", None) != key:
+            self._width_key = key
+            self._label_width = self.fontMetrics().horizontalAdvance(label) + 49
+        width = min(self._label_width, max(1, overlay.width() - 8))
         height = 34
         x, y = int(position.x()), int(position.y())
         left = x + 16 if x + 16 + width <= overlay.width() - margin else x - width - 14
@@ -244,7 +249,12 @@ class _SamplingOverlay(QWidget):
             return
         color = self.frame.color_at(position)
         if color.isValid():
-            self._tip.set_sample(position, color, _format_color(color, self._format))
+            label = (
+                self._tip._label
+                if color == self._tip._color
+                else _format_color(color, self._format)
+            )
+            self._tip.set_sample(position, color, label)
             self.sampled.emit(color)
         else:
             self.hide_sample()
@@ -375,6 +385,7 @@ class ScreenColorPicker(QWidget):
                 color="default",
                 variant="flat",
                 theme=theme,
+                parent=self,
             )
             self._trigger.setAccessibleName(text or "屏幕取色")
             self._trigger.clicked.connect(self.start)
@@ -384,9 +395,10 @@ class ScreenColorPicker(QWidget):
         else:
             self.hide()
         self.setDisabled(is_disabled)
-        self._refresh()
         if theme == "auto":
             ThemeProvider.instance().register(self)
+        else:
+            self._refresh()
 
     def trigger_widget(self) -> Button | None:
         """返回内置取色按钮。关闭内置按钮时返回 None。"""

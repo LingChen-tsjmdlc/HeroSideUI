@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
 from math import ceil
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt
@@ -20,10 +21,34 @@ def paint_checkerboard(painter: QPainter, rect: QRectF, theme: str, cell: int = 
     base, alternate = (800, 600) if theme == "dark" else (50, 200)
     painter.fillRect(rect, QColor(palette[base]))
     alternate_color = QColor(palette[alternate])
-    for row in range(ceil(rect.height() / cell)):
-        for column in range(row % 2, ceil(rect.width() / cell), 2):
-            tile = QRectF(rect.x() + column * cell, rect.y() + row * cell, cell, cell)
-            painter.fillRect(tile.intersected(rect), alternate_color)
+    tiles = _checker_tiles(rect.x(), rect.y(), rect.width(), rect.height(), cell)
+    painter.save()
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(alternate_color)
+    painter.drawRects(tiles)
+    painter.restore()
+
+
+@lru_cache(maxsize=32)
+def _checker_tiles(x: float, y: float, width: float, height: float, cell: int) -> list[QRectF]:
+    """复用透明底纹的矩形批次。
+
+    Args:
+        x: 区域左边界。
+        y: 区域上边界。
+        width: 区域宽度。
+        height: 区域高度。
+        cell: 单格逻辑像素边长。
+
+    Returns:
+        与逐格 fillRect 相同的裁切矩形。
+    """
+    rect = QRectF(x, y, width, height)
+    return [
+        QRectF(x + column * cell, y + row * cell, cell, cell).intersected(rect)
+        for row in range(ceil(height / cell))
+        for column in range(row % 2, ceil(width / cell), 2)
+    ]
 
 
 def paint_swatch(

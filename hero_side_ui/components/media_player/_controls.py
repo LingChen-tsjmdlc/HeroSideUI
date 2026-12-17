@@ -203,6 +203,10 @@ class MediaControls(QWidget):
         duration = self._controller.duration()
         total = format_time(duration) if duration > 0 else "—"
         label = f"{format_time(position)} / {total}"
+        signature = (label, self._position_label.font().key(), self._position_label.logicalDpiX())
+        if signature == getattr(self, "_position_signature", None):
+            return
+        self._position_signature = signature
         metrics = self._position_label.fontMetrics()
         # 预留整段时长的宽度，避免异步载入后首帧裁字。
         width = max(

@@ -1,0 +1,29 @@
+........................................................................ [ 38%]
+........................................................................ [ 76%]
+....................................F....FF.                             [100%]
+================================== FAILURES ===================================
+______ test_every_component_that_sets_a_font_registers_for_font_changes _______
+tests\shared\test_font_contract.py:224: in test_every_component_that_sets_a_font_registers_for_font_changes
+    assert not missing, f"Add _apply_font() and register with FontProvider: {missing}"
+E   AssertionError: Add _apply_font() and register with FontProvider: ['color_picker', 'table']
+E   assert not ['color_picker', 'table']
+______ test_components_do_not_import_private_modules_of_other_components ______
+tests\shared\test_import_boundaries.py:60: in test_components_do_not_import_private_modules_of_other_components
+    assert not violations, "Move the capability to _shared/ or use a public entry: " + ", ".join(
+E   AssertionError: Move the capability to _shared/ or use a public entry: components/context_menu/item.py:18 -> hero_side_ui.components.text._elided, components/listbox/_empty.py:9 -> hero_side_ui.components.text._elided, components/listbox/_item_slots.py:13 -> hero_side_ui.components.text._elided, components/listbox/item.py:31 -> hero_side_ui.components.text._elided
+E   assert not ['components/context_menu/item.py:18 -> hero_side_ui.components.text._elided', 'components/listbox/_empty.py:9 -> hero...y:13 -> hero_side_ui.components.text._elided', 'components/listbox/item.py:31 -> hero_side_ui.components.text._elided']
+__________ test_shared_layer_has_no_runtime_dependency_on_components __________
+tests\shared\test_import_boundaries.py:80: in test_shared_layer_has_no_runtime_dependency_on_components
+    assert not violations, "_shared must not import components at runtime: " + ", ".join(violations)
+E   AssertionError: _shared must not import components at runtime: _shared/selection/trigger_paint.py:29
+E   assert not ['_shared/selection/trigger_paint.py:29']
+============================== warnings summary ===============================
+tests/components/test_color_selection.py::test_color_value_preserves_precision_and_can_be_used_as_a_component_value
+  D:\\Code\\HeroSideUI\\hero_side_ui\\components\\button\\button.py:739: UserWarning: \n  \u26a0\ufe0f  HeroSideUI components were created before HeroSideUIProvider.setup().\n  Auto-initializing with defaults. For explicit control, recommended:\n      from hero_side_ui import HeroSideUIProvider\n      HeroSideUIProvider.setup(app)\n  at the start of your application.\n  \n  \u26a0\ufe0f  HeroSideUI \u7ec4\u4ef6\u5728 HeroSideUIProvider.setup() \u4e4b\u524d\u88ab\u521b\u5efa\u3002\n  \u5df2\u81ea\u52a8\u4ee5\u9ed8\u8ba4\u914d\u7f6e\u521d\u59cb\u5316\u3002\u63a8\u8350\u663e\u5f0f\u8c03\u7528\uff1a\n      from hero_side_ui import HeroSideUIProvider\n      HeroSideUIProvider.setup(app)\n    return ThemeProvider.instance().current_theme
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/shared/test_font_contract.py::test_every_component_that_sets_a_font_registers_for_font_changes
+FAILED tests/shared/test_import_boundaries.py::test_components_do_not_import_private_modules_of_other_components
+FAILED tests/shared/test_import_boundaries.py::test_shared_layer_has_no_runtime_dependency_on_components
+3 failed, 185 passed, 1 warning in 182.40s (0:03:02)

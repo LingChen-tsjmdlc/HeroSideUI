@@ -120,6 +120,16 @@ class _CodeHeaderBar(QWidget):
         lay.addWidget(self._copy_btn)
 
     # ---- tab ----
+    def set_theme(self, theme: str) -> None:
+        """更新现有标题栏的主题并保留选项状态。
+
+        Args:
+            theme: 当前有效主题。
+        """
+        self._theme = theme
+        for widget in self.findChildren(Button) + self.findChildren(Text):
+            widget.set_theme(theme)
+
     def _select_tab(self, idx: int) -> None:
         """切换激活 tab 并通知宿主。
 

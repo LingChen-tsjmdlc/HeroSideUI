@@ -293,7 +293,14 @@ class Input(SuggestedWidthMixin, InputStylingMixin, InputLayoutMixin, QWidget):
         Returns:
             用于上方或左侧布局的标签控件。
         """
-        label = Text(self._label_text, weight="medium", selectable=False)
+        label = Text(
+            self._label_text,
+            size=self._size_config()["outside_label_font_size"],
+            weight="medium",
+            selectable=False,
+            theme=self._theme_mode,
+            parent=self,
+        )
         label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         label.setContentsMargins(0, 0, 0, 0)
         label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)

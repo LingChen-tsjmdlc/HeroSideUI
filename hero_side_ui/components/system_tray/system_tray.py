@@ -28,7 +28,7 @@ import sys
 import warnings
 
 from PySide6.QtCore import QObject, QPoint, QRect, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QCursor, QGuiApplication, QIcon, QPixmap
+from PySide6.QtGui import QCursor, QGuiApplication, QIcon, QPixmap, QPixmapCache
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget
 from shiboken6 import isValid
 
@@ -767,10 +767,13 @@ class SystemTray(QObject):
             渲染好的 QIcon。
         """
         if icon is None:
-            image = brand_image(
-                _MAC_TRAY_ICON_PX if is_mac() else _TRAY_ICON_PX, device_pixel_ratio=2.0
-            )
-            return QIcon(QPixmap.fromImage(image))
+            size = _MAC_TRAY_ICON_PX if is_mac() else _TRAY_ICON_PX
+            key = f"hsui:tray-brand:{size}:2"
+            pixmap = QPixmapCache.find(key)
+            if pixmap is None:
+                pixmap = QPixmap.fromImage(brand_image(size, device_pixel_ratio=2.0))
+                QPixmapCache.insert(key, pixmap)
+            return QIcon(pixmap)
         if is_mac():
             return get_icon(icon, size=_MAC_TRAY_ICON_PX)
         return get_icon(icon, size=_TRAY_ICON_PX)

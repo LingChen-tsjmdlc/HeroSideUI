@@ -1,0 +1,127 @@
+{
+  "normalization": "UTF8 without BOM, LF, trailing whitespace and extra final blank lines removed",
+  "files": [
+    {
+      "file": "components-after-1.json",
+      "original_sha256": "2d1e23801407d1ab0b854222a553c51a84d4866add79859398be71f115595a3f",
+      "normalized_sha256": "2d1e23801407d1ab0b854222a553c51a84d4866add79859398be71f115595a3f"
+    },
+    {
+      "file": "components-after-1.log",
+      "original_sha256": "389dda2b453fce159c92e636346761c15573200294a137dd956eb0919cd91160",
+      "normalized_sha256": "389dda2b453fce159c92e636346761c15573200294a137dd956eb0919cd91160"
+    },
+    {
+      "file": "components-after-2.json",
+      "original_sha256": "11719ba46e8b54426a3a4f7ee43e94936e4972ff4796298cf21bab2294838e4a",
+      "normalized_sha256": "11719ba46e8b54426a3a4f7ee43e94936e4972ff4796298cf21bab2294838e4a"
+    },
+    {
+      "file": "components-after-2.log",
+      "original_sha256": "c774e8da47c45636864a834913846ca358cb6adb5ca69f7eb7bee7eb2ec00d84",
+      "normalized_sha256": "c774e8da47c45636864a834913846ca358cb6adb5ca69f7eb7bee7eb2ec00d84"
+    },
+    {
+      "file": "components-after-3.json",
+      "original_sha256": "32b7d1496559c350d1deccc23905c9d90cc2b0fa150a1a5c620128039f2b2f39",
+      "normalized_sha256": "32b7d1496559c350d1deccc23905c9d90cc2b0fa150a1a5c620128039f2b2f39"
+    },
+    {
+      "file": "components-after-3.log",
+      "original_sha256": "419de3b8c381b3d90bc196576c9a02c7fa1ca1e38721d925ae53d73f8aa5508f",
+      "normalized_sha256": "419de3b8c381b3d90bc196576c9a02c7fa1ca1e38721d925ae53d73f8aa5508f"
+    },
+    {
+      "file": "components-before-1.json",
+      "original_sha256": "ec81dda092b7c2b033ea8da04d20968c5c8eadb70000f6941e3c205c304cfe15",
+      "normalized_sha256": "ec81dda092b7c2b033ea8da04d20968c5c8eadb70000f6941e3c205c304cfe15"
+    },
+    {
+      "file": "components-before-1.log",
+      "original_sha256": "ada57361ec700a79410f4908bd0e169203881fe4b9a2194129b8314bd28e2d44",
+      "normalized_sha256": "ada57361ec700a79410f4908bd0e169203881fe4b9a2194129b8314bd28e2d44"
+    },
+    {
+      "file": "components-before-2.json",
+      "original_sha256": "26052240208e1e811e8c8678342395c8c5f391f313aeb083207349eb384341eb",
+      "normalized_sha256": "26052240208e1e811e8c8678342395c8c5f391f313aeb083207349eb384341eb"
+    },
+    {
+      "file": "components-before-2.log",
+      "original_sha256": "db0d17ba423dd250a5b1332ad5f1bf03859ba93e5f27b061e0c8853de264788c",
+      "normalized_sha256": "db0d17ba423dd250a5b1332ad5f1bf03859ba93e5f27b061e0c8853de264788c"
+    },
+    {
+      "file": "components-before-3.json",
+      "original_sha256": "fcd6e86fbcdcefeb21a8e2035a2bdf91fa456a1e03fe36da9178542510604143",
+      "normalized_sha256": "fcd6e86fbcdcefeb21a8e2035a2bdf91fa456a1e03fe36da9178542510604143"
+    },
+    {
+      "file": "components-before-3.log",
+      "original_sha256": "4e94b72791396f42bca0fe8749bf0d790eab6c2a83276ba42400383ee9633371",
+      "normalized_sha256": "4e94b72791396f42bca0fe8749bf0d790eab6c2a83276ba42400383ee9633371"
+    },
+    {
+      "file": "correctness.log",
+      "original_sha256": "c5f71fa41824876d5eb99248c064020976aee99b3422648edf32908109f5d45b",
+      "normalized_sha256": "c5f71fa41824876d5eb99248c064020976aee99b3422648edf32908109f5d45b"
+    },
+    {
+      "file": "execution.json",
+      "original_sha256": "85131f3506c4a6fb49415e0a2cb005025f8be6b745e61c7b3e42f72b75ade827",
+      "normalized_sha256": "85131f3506c4a6fb49415e0a2cb005025f8be6b745e61c7b3e42f72b75ade827"
+    },
+    {
+      "file": "measurement-before-execution.json",
+      "original_sha256": "baa6551dea1c13dda163d32b690071280a489f9256809cb067f52a0315f22350",
+      "normalized_sha256": "baa6551dea1c13dda163d32b690071280a489f9256809cb067f52a0315f22350"
+    },
+    {
+      "file": "pixel-comparison.json",
+      "original_sha256": "08aadbe436f5565b901919e4f61ad44b9a736f19000226742aa3b4805ab23310",
+      "normalized_sha256": "08aadbe436f5565b901919e4f61ad44b9a736f19000226742aa3b4805ab23310"
+    },
+    {
+      "file": "regression-windows.log",
+      "original_sha256": "49a583406a64bfc29273562b848a6f2c45fbc1ff2f6a0ca6dd949d93b840ec83",
+      "normalized_sha256": "49a583406a64bfc29273562b848a6f2c45fbc1ff2f6a0ca6dd949d93b840ec83"
+    },
+    {
+      "file": "regression-windows.xml",
+      "original_sha256": "60774b32c4fb0e3ec2c1ecb328540c30c1a1c5b4ac0ee2522bcc3db3bda276c6",
+      "normalized_sha256": "1de0bc754bd66bd7e1e8a0ebd04fda30048c26d62dc73e619974beb86b8b688c"
+    },
+    {
+      "file": "regression.log",
+      "original_sha256": "1848c2c0a31778d4b15f691594ee6e3669f5df3b63fe5ae6d70bf1e765a588f0",
+      "normalized_sha256": "1848c2c0a31778d4b15f691594ee6e3669f5df3b63fe5ae6d70bf1e765a588f0"
+    },
+    {
+      "file": "regression.xml",
+      "original_sha256": "b651b7bd875de95c76dada0eeb8293769e79033d43660441d24da9afc4a421ef",
+      "normalized_sha256": "f24f39dcc61b875d60dcd614f03e9ed3ef5f0b049478f564fd9eaf5126d0ebd9"
+    },
+    {
+      "file": "rejected-experiments.json",
+      "original_sha256": "370b14df1578078d5c6a21198d4f4be313f1f4e7b84c3fdbd16c35dd9bae0e51",
+      "normalized_sha256": "370b14df1578078d5c6a21198d4f4be313f1f4e7b84c3fdbd16c35dd9bae0e51"
+    },
+    {
+      "file": "snapshots.json",
+      "original_sha256": "1dfbcab5631a34eef75f8a48288289c920d058df9bf5d0764fb01d339a86196e",
+      "normalized_sha256": "1dfbcab5631a34eef75f8a48288289c920d058df9bf5d0764fb01d339a86196e"
+    },
+    {
+      "file": "summary.json",
+      "original_sha256": "9b51477c9fcbe0f5cde942832992a1157c34b49c364e35d0a12adf55ca346520",
+      "normalized_sha256": "9b51477c9fcbe0f5cde942832992a1157c34b49c364e35d0a12adf55ca346520"
+    }
+  ],
+  "submission_cleanup": {
+    "removed_files": [
+      "precommit-cleanup.log",
+      "snapshots.log"
+    ],
+    "reason": "Duplicate pre-commit output and empty snapshot log removed. Final checks and snapshot JSON retained."
+  }
+}

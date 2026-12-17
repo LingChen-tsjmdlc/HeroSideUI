@@ -1,19 +1,20 @@
-"""QSyntaxHighlighter 桥接：文档变化全文 lex 缓存成每 block 片段，
-highlightBlock 查缓存上色；超 _MAX_LEX_LINES 不重扫防卡 UI。
-"""
+"""缓存文档块高亮，Python 长文从变化前的安全词法状态恢复扫描。"""
 
 from __future__ import annotations
 
+from pygments.token import _TokenType
 from PySide6.QtGui import QColor, QSyntaxHighlighter, QTextCharFormat, QTextDocument
 
 from ..._shared.code import token_color
+from ..._shared.code.tokens import lex_tokens
 from ...themes import CODE_EDITOR_SYNTAX
+from ._python_lexer import PythonDocumentLexer
 
 _MAX_LEX_LINES = 20000
 
 
 class PygmentsHighlighter(QSyntaxHighlighter):
-    """任意 pygments 语言的实时高亮器（全文重扫 + block 缓存）。
+    """保留 Pygments 语言规则，复用文档块和长文 Python 词法前缀。
 
     Args:
         doc:      编辑器的 document()
@@ -32,8 +33,10 @@ class PygmentsHighlighter(QSyntaxHighlighter):
         """
         super().__init__(doc)
         self._theme = theme
+        self._language = language
+        self._source: str | None = None
         self._lexer = None
-        self._cache: dict[int, list[tuple[int, int, str]]] = {}  # blockNumber → [(start,end,hex)]
+        self._cache: dict[int, list[tuple[int, int, _TokenType]]] = {}
         try:
             from pygments.lexers import get_lexer_by_name
 
@@ -41,18 +44,21 @@ class PygmentsHighlighter(QSyntaxHighlighter):
         except Exception:
             self._lexer = None
         self._fmt_cache: dict[str, QTextCharFormat] = {}
+        self._token_formats: dict[_TokenType, QTextCharFormat] = {}
+        self._python_lexer = None
 
     # -- 对外 --------------------------------------------------------------
 
     def set_theme(self, theme: str) -> None:
-        """切换主题：清格式缓存后全文重扫。
+        """切换主题并复用现有词法结果重新着色。
 
         Args:
             theme: light / dark。
         """
         self._theme = theme
         self._fmt_cache.clear()
-        self.rescan()
+        self._token_formats.clear()
+        self.rehighlight()
 
     def set_language(self, language: str) -> None:
         """切换语言并重建高亮缓存。
@@ -66,52 +72,78 @@ class PygmentsHighlighter(QSyntaxHighlighter):
             self._lexer = get_lexer_by_name(language, stripnl=False)
         except Exception:
             self._lexer = None
-        self._cache.clear()
-        self.rehighlight()
+        self._language = language
+        self._source = None
+        self._python_lexer = None
+        self.rescan()
+        if self._lexer is None:
+            self.rehighlight()
 
     def rescan(self) -> None:
-        """全文跑一遍 lexer 重建缓存并重画。
+        """更新词法缓存，仅对格式变化的块重新着色。
 
         Note:
             lexer 为空或文档块数超过 _MAX_LEX_LINES 时直接跳过，
             避免大文件重扫卡住 UI。
         """
-        if self._lexer is None:
-            return
         doc = self.document()
-        if doc.blockCount() > _MAX_LEX_LINES:
+        if self._lexer is None or doc.blockCount() > _MAX_LEX_LINES:
+            if self._cache:
+                self._cache.clear()
+                self._source = None
+                self._python_lexer = None
+                self.rehighlight()
             return
-        syn = CODE_EDITOR_SYNTAX["dark" if self._theme == "dark" else "light"]
+        source = doc.toPlainText()
+        if source == self._source:
+            self.rehighlight()
+            return
+        new_cache = {}
+        block, position = 0, 0
+        from pygments.lexers.python import PythonLexer
 
-        # block 起始位置表（用于绝对偏移 → block 归属换算）
-        block_starts: list[int] = []
-        blk = doc.firstBlock()
-        while blk.isValid():
-            block_starts.append(blk.position())
-            blk = blk.next()
-
-        new_cache: dict[int, list[tuple[int, int, str]]] = {}
-        import bisect
-
-        from pygments import lex
-
-        pos = 0  # 跨 token 累加；每个 token 内部的 \n 段间再各 +1
-        for ttype, value in lex(doc.toPlainText(), self._lexer):
-            color = token_color(ttype, syn)
-            first = True
-            for seg in value.split("\n"):
-                if not first:
-                    pos += 1  # 跨过 token 内的换行符
-                first = False
+        if (
+            type(self._lexer) is PythonLexer
+            and not self._lexer.filters
+            and not source.startswith("\ufeff")
+            and (len(source) > 4096 or self._python_lexer is not None)
+        ):
+            if self._python_lexer is None:
+                self._python_lexer = PythonDocumentLexer(self._lexer)
+            scanned = self._python_lexer.scan(source)
+            start = self._python_lexer.start
+            if start:
+                block = source.count("\n", 0, start)
+                prefix = source[source.rfind("\n", 0, start) + 1 : start]
+                position = len(prefix.encode("utf-16-le")) // 2
+                new_cache = {
+                    number: spans for number, spans in self._cache.items() if number <= block
+                }
+            tokens = (
+                (token, value) for _, token, value in scanned[self._python_lexer.reused_tokens :]
+            )
+        else:
+            self._python_lexer = None
+            tokens = lex_tokens(source, self._language)
+        for ttype, value in tokens:
+            for index, seg in enumerate(value.split("\n")):
+                if index:
+                    block += 1
+                    position = 0
+                length = len(seg) if seg.isascii() else len(seg.encode("utf-16-le")) // 2
                 if seg:
-                    bno = bisect.bisect_right(block_starts, pos) - 1
-                    if 0 <= bno < len(block_starts):
-                        rel = pos - block_starts[bno]
-                        new_cache.setdefault(bno, []).append((rel, rel + len(seg), color))
-                pos += len(seg)
-
-        self._cache = new_cache
-        self.rehighlight()
+                    new_cache.setdefault(block, []).append((position, position + length, ttype))
+                position += length
+        previous, self._cache = self._cache, new_cache
+        self._source = source
+        if not previous:
+            self.rehighlight()
+            return
+        for number in previous.keys() | new_cache.keys():
+            if previous.get(number) != new_cache.get(number):
+                target = doc.findBlockByNumber(number)
+                if target.isValid():
+                    self.rehighlightBlock(target)
 
     # -- 内部 --------------------------------------------------------------
 
@@ -142,9 +174,14 @@ class PygmentsHighlighter(QSyntaxHighlighter):
         spans = self._cache.get(self.currentBlock().blockNumber())
         if not spans:
             return
-        for start, end, color in spans:
+        syntax = CODE_EDITOR_SYNTAX["dark" if self._theme == "dark" else "light"]
+        for start, end, token in spans:
             if end > start:
-                self.setFormat(start, end - start, self._fmt(color))
+                fmt = self._token_formats.get(token)
+                if fmt is None:
+                    fmt = self._fmt(token_color(token, syntax))
+                    self._token_formats[token] = fmt
+                self.setFormat(start, end - start, fmt)
 
 
 __all__ = ["PygmentsHighlighter"]

@@ -1,0 +1,39 @@
+........................................................................ [ 16%]
+........................................................................ [ 33%]
+...............................................ssssssssssssss........... [ 50%]
+........................................................................ [ 67%]
+........................................................................ [ 84%]
+..............................F..................................        [100%]
+================================== FAILURES ===================================
+______ test_markdown_cache_preserves_block_identity_and_token_isolation _______
+tests\components\test_content_native_caches.py:92: in test_markdown_cache_preserves_block_identity_and_token_isolation
+    assert block.grab().toImage() == expected.grab().toImage()
+E   assert <PySide6.QtGui.QImage(QSize(95, 53),format=QImage::Format_ARGB32_Premultiplied,depth=32,devicePixelRatio=1,bytesPerLine=380,sizeInBytes=20140) at 0x000002736BA32880> == <PySide6.QtGui.QImage(QSize(120, 53),format=QImage::Format_ARGB32_Premultiplied,depth=32,devicePixelRatio=1,bytesPerLine=480,sizeInBytes=25440) at 0x000002736BA38180>
+E    +  where <PySide6.QtGui.QImage(QSize(95, 53),format=QImage::Format_ARGB32_Premultiplied,depth=32,devicePixelRatio=1,bytesPerLine=380,sizeInBytes=20140) at 0x000002736BA32880> = <built-in method toImage of PySide6.QtGui.QPixmap object at 0x000002736B927480>()
+E    +    where <built-in method toImage of PySide6.QtGui.QPixmap object at 0x000002736B927480> = <PySide6.QtGui.QPixmap(QSize(95, 53),depth=32,devicePixelRatio=1,cacheKey=0x10e100000002) at 0x000002736B927480>.toImage
+E    +      where <PySide6.QtGui.QPixmap(QSize(95, 53),depth=32,devicePixelRatio=1,cacheKey=0x10e100000002) at 0x000002736B927480> = <built-in method grab of Text object at 0x000002736B8681C0>()
+E    +        where <built-in method grab of Text object at 0x000002736B8681C0> = <hero_side_ui.components.text.text.Text(0x2737e5f54e0) at 0x000002736B8681C0>.grab
+E    +  and   <PySide6.QtGui.QImage(QSize(120, 53),format=QImage::Format_ARGB32_Premultiplied,depth=32,devicePixelRatio=1,bytesPerLine=480,sizeInBytes=25440) at 0x000002736BA38180> = <built-in method toImage of PySide6.QtGui.QPixmap object at 0x000002736BA381C0>()
+E    +    where <built-in method toImage of PySide6.QtGui.QPixmap object at 0x000002736BA381C0> = <PySide6.QtGui.QPixmap(QSize(120, 53),depth=32,devicePixelRatio=1,cacheKey=0x10f700000002) at 0x000002736BA381C0>.toImage
+E    +      where <PySide6.QtGui.QPixmap(QSize(120, 53),depth=32,devicePixelRatio=1,cacheKey=0x10f700000002) at 0x000002736BA381C0> = <built-in method grab of Text object at 0x000002736BA33540>()
+E    +        where <built-in method grab of Text object at 0x000002736BA33540> = <hero_side_ui.components.text.text.Text(0x2737e5eea90) at 0x000002736BA33540>.grab
+============================== warnings summary ===============================
+tests/components/test_window.py::TestConstruct::test_defaults
+  D:\\Code\\HeroSideUI\\hero_side_ui\\components\\window\\window.py:442: UserWarning: \n  \u26a0\ufe0f  HeroSideUI components were created before HeroSideUIProvider.setup().\n  Auto-initializing with defaults. For explicit control, recommended:\n      from hero_side_ui import HeroSideUIProvider\n      HeroSideUIProvider.setup(app)\n  at the start of your application.\n  \n  \u26a0\ufe0f  HeroSideUI \u7ec4\u4ef6\u5728 HeroSideUIProvider.setup() \u4e4b\u524d\u88ab\u521b\u5efa\u3002\n  \u5df2\u81ea\u52a8\u4ee5\u9ed8\u8ba4\u914d\u7f6e\u521d\u59cb\u5316\u3002\u63a8\u8350\u663e\u5f0f\u8c03\u7528\uff1a\n      from hero_side_ui import HeroSideUIProvider\n      HeroSideUIProvider.setup(app)\n    return ThemeProvider.instance().current_theme
+
+tests/components/test_carousel.py::TestMotion::test_vertical_rtl_and_keyboard_focus
+  D:\Code\HeroSideUI\tests\components\test_carousel.py:701: DeprecationWarning: Function: 'QApplication.setActiveWindow(QWidget *act)' is marked as deprecated, please check the documentation for more information.
+    QApplication.setActiveWindow(host)
+
+tests/components/test_carousel.py::TestMotion::test_vertical_rtl_and_keyboard_focus
+  D:\Code\HeroSideUI\tests\components\test_carousel.py:716: DeprecationWarning: Function: 'QApplication.setActiveWindow(QWidget *act)' is marked as deprecated, please check the documentation for more information.
+    QApplication.setActiveWindow(other)
+
+tests/components/test_carousel.py::TestAutoplay::test_hover_focus_hide_and_manual_pause
+  D:\Code\HeroSideUI\tests\components\test_carousel.py:976: DeprecationWarning: Function: 'QApplication.setActiveWindow(QWidget *act)' is marked as deprecated, please check the documentation for more information.
+    QApplication.setActiveWindow(host)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/components/test_content_native_caches.py::test_markdown_cache_preserves_block_identity_and_token_isolation
+1 failed, 410 passed, 14 skipped, 4 warnings in 429.15s (0:07:09)

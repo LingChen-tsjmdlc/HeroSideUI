@@ -1,0 +1,214 @@
+{
+  "baseline_commit": "7c3fe7194102f4af32d22fcba12e3d88139c6de7",
+  "primary_files": [
+    "components-before.json",
+    "components-after.json",
+    "paths-before.json",
+    "paths-after.json",
+    "desktop-before.json",
+    "desktop-after.json"
+  ],
+  "percent_formula": "(before-after)/before*100, raw samples before rounding",
+  "percentile": "nearest rank, p50 median",
+  "components": {
+    "ColorPicker": {
+      "before_build_p50": 129.67714993283153,
+      "after_build_p50": 1.3367000501602888,
+      "build_p50_reduction_percent": 98.96920926250102,
+      "before_build_p95": 146.42130001448095,
+      "after_build_p95": 2.02730018645525,
+      "build_budget_ms": 10,
+      "build_judgment": "通过",
+      "before_paint_dpr2_p95": 6.699,
+      "after_paint_dpr2_p95": 6.509
+    },
+    "ColorPalette": {
+      "before_build_p50": 54.539900040254,
+      "after_build_p50": 1.9789000507444143,
+      "build_p50_reduction_percent": 96.3716470890415,
+      "before_build_p95": 60.56129978969693,
+      "after_build_p95": 2.5311000645160675,
+      "build_budget_ms": 10,
+      "build_judgment": "通过",
+      "before_paint_dpr2_p95": 10.581,
+      "after_paint_dpr2_p95": 12.806
+    },
+    "ScreenColorPicker": {
+      "before_build_p50": 1.5078498981893063,
+      "after_build_p50": 1.557550043798983,
+      "build_p50_reduction_percent": -3.2960937072953347,
+      "before_build_p95": 2.241599839180708,
+      "after_build_p95": 2.8599000070244074,
+      "build_budget_ms": 2,
+      "build_judgment": "超标",
+      "before_paint_dpr2_p95": 0.834,
+      "after_paint_dpr2_p95": 1.064
+    },
+    "Icon": {
+      "before_build_p50": 0.22785004694014788,
+      "after_build_p50": 0.2181499730795622,
+      "build_p50_reduction_percent": 4.257218284942344,
+      "before_build_p95": 0.5360001232475042,
+      "after_build_p95": 0.3200999926775694,
+      "build_budget_ms": 2,
+      "build_judgment": "通过",
+      "before_paint_dpr2_p95": 0.049,
+      "after_paint_dpr2_p95": 0.029
+    },
+    "Image": {
+      "before_build_p50": 0.3775499062612653,
+      "after_build_p50": 0.45849999878555536,
+      "build_p50_reduction_percent": -21.44089858898613,
+      "before_build_p95": 0.6216000765562057,
+      "after_build_p95": 0.7106999401003122,
+      "build_budget_ms": 2,
+      "build_judgment": "通过",
+      "before_paint_dpr2_p95": 0.437,
+      "after_paint_dpr2_p95": 0.441
+    },
+    "Avatar": {
+      "before_build_p50": 0.6125500658527017,
+      "after_build_p50": 0.6014499813318253,
+      "build_p50_reduction_percent": 1.8121105750636906,
+      "before_build_p95": 0.9347999002784491,
+      "after_build_p95": 0.8620000444352627,
+      "build_budget_ms": 2,
+      "build_judgment": "通过",
+      "before_paint_dpr2_p95": 0.073,
+      "after_paint_dpr2_p95": 0.078
+    },
+    "AvatarGroup": {
+      "before_build_p50": 4.350600065663457,
+      "after_build_p50": 3.5562500124797225,
+      "build_p50_reduction_percent": 18.258402086945168,
+      "before_build_p95": 5.543299950659275,
+      "after_build_p95": 4.42870007827878,
+      "build_budget_ms": 10,
+      "build_judgment": "通过",
+      "before_paint_dpr2_p95": 0.259,
+      "after_paint_dpr2_p95": 0.309
+    },
+    "CodeBlock": {
+      "before_build_p50": 17.887800000607967,
+      "after_build_p50": 4.518800065852702,
+      "build_p50_reduction_percent": 74.73808928040833,
+      "before_build_p95": 19.25179990939796,
+      "after_build_p95": 5.707400152459741,
+      "build_budget_ms": 10,
+      "build_judgment": "通过",
+      "before_paint_dpr2_p95": 4.818,
+      "after_paint_dpr2_p95": 4.989
+    },
+    "CodeEditor": {
+      "before_build_p50": 7.2532499907538295,
+      "after_build_p50": 3.4373499220237136,
+      "build_p50_reduction_percent": 52.60952088504438,
+      "before_build_p95": 8.880999870598316,
+      "after_build_p95": 4.19300002977252,
+      "build_budget_ms": 10,
+      "build_judgment": "通过",
+      "before_paint_dpr2_p95": 4.022,
+      "after_paint_dpr2_p95": 4.041
+    },
+    "Markdown": {
+      "before_build_p50": 8.516049943864346,
+      "after_build_p50": 6.510150036774576,
+      "build_p50_reduction_percent": 23.554346443622997,
+      "before_build_p95": 10.365599999204278,
+      "after_build_p95": 8.964499924331903,
+      "build_budget_ms": 10,
+      "build_judgment": "通过",
+      "before_paint_dpr2_p95": 1.739,
+      "after_paint_dpr2_p95": 2.128
+    },
+    "AudioPlayer": {
+      "before_build_p50": 32.62084990274161,
+      "after_build_p50": 29.169499990530312,
+      "build_p50_reduction_percent": 10.580196170551739,
+      "before_build_p95": 37.16790000908077,
+      "after_build_p95": 33.648000098764896,
+      "build_budget_ms": null,
+      "build_judgment": "专项另测",
+      "before_paint_dpr2_p95": 1.381,
+      "after_paint_dpr2_p95": 1.256
+    },
+    "VideoPlayer": {
+      "before_build_p50": 68.589249975048,
+      "after_build_p50": 59.51620009727776,
+      "build_p50_reduction_percent": 13.228093150269055,
+      "before_build_p95": 83.64640013314784,
+      "after_build_p95": 63.789199804887176,
+      "build_budget_ms": null,
+      "build_judgment": "专项另测",
+      "before_paint_dpr2_p95": 2.571,
+      "after_paint_dpr2_p95": 2.328
+    },
+    "Window": {
+      "before_build_p50": 3.1851500971242785,
+      "after_build_p50": 2.171300002373755,
+      "build_p50_reduction_percent": 31.830528039035926,
+      "before_build_p95": 4.187399987131357,
+      "after_build_p95": 2.7982001192867756,
+      "build_budget_ms": 10,
+      "build_judgment": "通过",
+      "before_paint_dpr2_p95": 1.834,
+      "after_paint_dpr2_p95": 0.955
+    },
+    "SplashScreen": {
+      "before_build_p50": 0.32629992347210646,
+      "after_build_p50": 0.26569992769509554,
+      "build_p50_reduction_percent": 18.571869442130367,
+      "before_build_p95": 0.42940001003444195,
+      "after_build_p95": 0.4855000879615545,
+      "build_budget_ms": 2,
+      "build_judgment": "通过",
+      "before_paint_dpr2_p95": 0.507,
+      "after_paint_dpr2_p95": 0.452
+    },
+    "SystemTray": {
+      "before_build_p50": 3.9857998490333557,
+      "after_build_p50": 2.022349974140525,
+      "build_p50_reduction_percent": 49.26112572785136,
+      "before_build_p95": 6.812900071963668,
+      "after_build_p95": 3.2019999343901873,
+      "build_budget_ms": null,
+      "build_judgment": "专项另测",
+      "before_paint_dpr2_p95": null,
+      "after_paint_dpr2_p95": null
+    },
+    "Carousel": {
+      "before_build_p50": 6.2966999830678105,
+      "after_build_p50": 6.583150010555983,
+      "build_p50_reduction_percent": -4.549208764248776,
+      "before_build_p95": 8.329599862918258,
+      "after_build_p95": 9.45089990273118,
+      "build_budget_ms": 10,
+      "build_judgment": "通过",
+      "before_paint_dpr2_p95": 2.681,
+      "after_paint_dpr2_p95": 1.968
+    },
+    "MenuBar": {
+      "before_build_p50": 4.260800080373883,
+      "after_build_p50": 3.43634991440922,
+      "build_p50_reduction_percent": 19.349656177539266,
+      "before_build_p95": 6.48629991337657,
+      "after_build_p95": 4.851499805226922,
+      "build_budget_ms": 10,
+      "build_judgment": "通过",
+      "before_paint_dpr2_p95": 6.502,
+      "after_paint_dpr2_p95": 4.414
+    }
+  },
+  "build_p50_reduced": 14,
+  "build_p50_increased": 3,
+  "paint_dpr2_exceeds_3_2_ms": [
+    "ColorPicker",
+    "ColorPalette",
+    "CodeBlock",
+    "CodeEditor",
+    "MenuBar"
+  ],
+  "snapshots_equal": 80,
+  "planes_equal": 27,
+  "scope_status": "Implementation and measurement delivered with explicit implementation and validation gaps"
+}

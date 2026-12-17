@@ -1,7 +1,7 @@
 """Popover paintEvent mixin：颜色/圆角解析 + 阴影主体箭头自绘。"""
 
 from PySide6.QtCore import QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QPainter, QPainterPath, QPixmap, QPixmapCache, QTransform
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPixmap, QPixmapCache
 
 from ...core.shadow_paint import layers_for, paint_inset, paint_shadow
 from ...themes import HEROUI_COLORS
@@ -124,27 +124,36 @@ class _PopoverPaintMixin:
         layers = layers_for(self._shadow, self._theme)
         # 浮层内容滚动时，背景和阴影通常保持原样。复用同一套框架绘制结果。
         transform = painter.deviceTransform()
+        scale = transform.m11()
         size = self.size()
         if (
             not self._arrow
             and bg.alpha() == 255
-            and transform.type().value <= QTransform.TransformationType.TxTranslate.value
+            and scale in (1.0, 2.0, 3.0)
+            and transform.m22() == scale
+            and transform.m12() == transform.m21() == 0
+            and transform.isAffine()
             and transform.dx().is_integer()
             and transform.dy().is_integer()
             and 0 < size.width() <= 768
-            and 0 < size.height() <= 768
+            and 0 < size.height() <= 1024
         ):
-            frame_key = (size, m, radius, bg.rgba(), layers)
+            frame_key = (size, m, radius, bg.rgba(), layers, scale, self.devicePixelRatioF())
             pixmap_key = getattr(self, "_paint_frame_pixmap_key", None)
             pixmap = None
             if pixmap_key is not None and self._paint_frame_key == frame_key:
                 pixmap = QPixmapCache.find(pixmap_key)
             if pixmap is None:
-                pixmap = QPixmap(size)
+                pixmap = QPixmap(round(size.width() * scale), round(size.height() * scale))
+                pixmap.setDevicePixelRatio(self.devicePixelRatioF())
                 pixmap.fill(Qt.GlobalColor.transparent)
                 frame_painter = QPainter(pixmap)
+                frame_painter.scale(
+                    scale / self.devicePixelRatioF(), scale / self.devicePixelRatioF()
+                )
                 self._paint_frame(frame_painter, content_rect, radius, bg, layers)
                 frame_painter.end()
+                pixmap.setDevicePixelRatio(scale)
                 self._paint_frame_key = frame_key
                 self._paint_frame_pixmap_key = QPixmapCache.insert(pixmap)
             painter.drawPixmap(0, 0, pixmap)

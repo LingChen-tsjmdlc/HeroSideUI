@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QEvent, Qt
-from PySide6.QtGui import QColor, QImage, QPainter, QPixmap
+from PySide6.QtGui import QColor, QImage, QPainter, QPixmap, QPixmapCache
 from PySide6.QtWidgets import QGraphicsBlurEffect, QLabel, QWidget
 
 # 处理前先缩放到的最大边长。模糊副本会被 blur 抹掉细节，
@@ -142,10 +142,14 @@ class BlurredImage(QLabel):
             self._processed = None
             self.clear()
             return
-        small = _shrink_for_processing(pixmap)
-        sat_image = _saturate(small.toImage(), 1.5)
-        sat_pixmap = QPixmap.fromImage(sat_image)
-        self._processed = _apply_alpha(sat_pixmap, 0.30)
+        key = f"hsui:blur:{pixmap.cacheKey()}:{pixmap.devicePixelRatioF()}:{_MAX_PROCESS_SIZE}"
+        self._processed = QPixmapCache.find(key)
+        if self._processed is None:
+            small = _shrink_for_processing(pixmap)
+            sat_image = _saturate(small.toImage(), 1.5)
+            sat_pixmap = QPixmap.fromImage(sat_image)
+            self._processed = _apply_alpha(sat_pixmap, 0.30)
+            QPixmapCache.insert(key, self._processed)
         self.setPixmap(self._processed)
 
 
