@@ -8,6 +8,7 @@ from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPale
 from PySide6.QtWidgets import QHBoxLayout, QLayout, QScrollArea, QVBoxLayout, QWidget
 
 from ...core import ThemeProvider
+from ...core.style_apply import apply_palette
 
 # visibility 合法值
 _VISIBILITY = ("auto", "both", "top", "bottom", "left", "right", "none")
@@ -650,7 +651,7 @@ class ScrollShadow(QScrollArea):
         for w in (self, vp):
             pal = w.palette()
             pal.setColor(QPalette.ColorRole.Window, color)
-            w.setPalette(pal)
+            apply_palette(w, pal)
             w.setAutoFillBackground(True)
 
     # ============================================================
@@ -685,7 +686,13 @@ class ScrollShadow(QScrollArea):
         self._theme = theme
         # 推迟到事件循环末尾再重绘: 保证此时其他组件(如父级 Card)也已经
         # 完成 palette 同步,我们读 self.palette().Window 能拿到最新色。
-        QTimer.singleShot(0, self, self._refresh_shadow)
+        QTimer.singleShot(0, self, self._sync_theme_background)
+
+    def _sync_theme_background(self) -> None:
+        """在父级样式稳定后重申显式底色并刷新阴影。"""
+        if self._fade_color_user is not None:
+            self._apply_user_bg()
+        self._refresh_shadow()
 
     # --- 响应 palette 变化 (覆盖 QWidget.changeEvent) ---
     def changeEvent(self, event):

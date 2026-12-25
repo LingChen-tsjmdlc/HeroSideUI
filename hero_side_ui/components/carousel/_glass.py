@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QPoint, QRectF, QSize, Qt
+from PySide6.QtCore import QPoint, QRectF, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPixmap
 from shiboken6 import isValid
 
@@ -99,7 +99,7 @@ class _GlassButton(Button):
         """
         if not self._icon_rotation:
             return super()._render_icon(size, color)
-        icon = get_icon(
+        return get_icon(
             self._icon_src,
             size=size,
             color=color,
@@ -109,7 +109,6 @@ class _GlassButton(Button):
             rotate=self._icon_rotation,
             rotate_overflow=True,
         )
-        return QIcon(icon.pixmap(QSize(size, size), 1.0))
 
     def _get_variant_styles(self, colors: dict) -> tuple:
         """首尾不可用的箭头也沿用扁平按钮的半透明底色。

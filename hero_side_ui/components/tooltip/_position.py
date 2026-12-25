@@ -104,6 +104,24 @@ def compute_pos_for(
     return QPoint(x, y + tr_h)
 
 
+def fit_body(pos: QPoint, size: tuple[int, int], margins: tuple, area: QRect) -> QPoint:
+    """将提示主体移入可用区域。
+
+    Args:
+        pos: 浮层原始位置。
+        size: 浮层宽高。
+        margins: 左、上、右、下外框留白。
+        area: 主体可用区域。
+
+    Returns:
+        避边后的位置。
+    """
+    ml, mt, mr, mb = margins
+    x = max(area.left() - ml, min(pos.x(), area.right() + mr - size[0] + 1))
+    y = max(area.top() - mt, min(pos.y(), area.bottom() + mb - size[1] + 1))
+    return QPoint(x, y)
+
+
 def calc_position(
     trigger: QWidget,
     placement: str,

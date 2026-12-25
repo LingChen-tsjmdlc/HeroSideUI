@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..._shared.overlays.bounds import clip_to_host, register_host
+from ..._shared.overlays.bounds import clip_to_host, popup_area, register_host
 from ..._shared.overlays.hit_test import HitThroughMixin
 from ..._shared.overlays.native_frame import suppress_native_frame
 from ...animation import FadeScaleAnimation, PixmapScaleProxy
@@ -97,6 +97,7 @@ class Tooltip(
         self._shadow = shadow
         self._placement = placement
         self._actual_placement = placement
+        self._arrow_shift = QPoint()
         self._offset = offset
         self._open_delay = open_delay
         self._close_delay = close_delay
@@ -324,6 +325,7 @@ class Tooltip(
         self.resize(self.sizeHint())
         pos = self._calc_position(self._trigger)
         self.move(pos)
+        self._update_clip()
 
         # trigger 视觉反馈
         if self._trigger_scale and self._trigger is not None:
@@ -532,7 +534,16 @@ class Tooltip(
             )
         else:
             self._outer.setContentsMargins(*margins)
-        return pos
+        margins = self._frame_margins()
+        area = (
+            self._anchor_ancestor.rect()
+            if self._embedded and self._anchor_ancestor is not None
+            else popup_area(trigger, margins)
+        )
+        fitted = _pos.fit_body(pos, self.size().toTuple(), margins, area)
+        self._arrow_shift = pos - fitted
+        self.update()
+        return fitted
 
     @staticmethod
     def _flip_placement(p: str) -> str:

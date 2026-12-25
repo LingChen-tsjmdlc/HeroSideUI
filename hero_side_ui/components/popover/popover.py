@@ -357,6 +357,12 @@ class Popover(
         if reopening and self._scale_proxy.is_active():
             self._scale_proxy.end()
 
+        self.ensurePolished()
+        self.adjustSize()
+        pos = self._calc_position(target)
+        self.move(pos)
+        self._update_clip()
+
         if not reopening:
             # 1) backdrop —— 作为 trigger 所在 window 的子 widget，
             # 只覆盖应用客户区，不影响其他屏幕 / 其他应用。
@@ -382,10 +388,6 @@ class Popover(
             if self._backdrop is not None:
                 self._backdrop.play_in()
 
-        # 2) 布局 + 位置：严格按内容 sizeHint 撅开，不受 trigger 宽度限制
-        # reopening 时也要重算 trigger 位置（可能因滚动而变）
-        pos = self._calc_position(target)
-        self.move(pos)
         # 记录 popover 相对 trigger 全局坐标的偏移量。后续滚动跟随
         # （_do_scroll_reposition）只需 trigger_global + offset，不再调用
         # _calc_position / _compute_pos_for —— 否则会用受 _scale_proxy 影响

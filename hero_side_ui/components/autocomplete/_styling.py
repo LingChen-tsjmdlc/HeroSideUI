@@ -3,7 +3,7 @@
 from PySide6.QtGui import QColor
 
 from ...themes import AUTOCOMPLETE_SIZES, HEROUI_COLORS
-from ...utils import load_svg_icon
+from ...utils.icon_utils import _load_svg_qicon
 
 
 class _AutocompleteStylingMixin:
@@ -52,13 +52,9 @@ class _AutocompleteStylingMixin:
         else:
             sel_color = QColor(HEROUI_COLORS["default"][500])
 
-        sel_pix = load_svg_icon(
-            self._selector_icon,
-            size=cfg["selector_icon_size"],
-            color=sel_color,
-            stroke_width=2.5,
-        )
-        self._end.selector_btn.set_pixmap(sel_pix)
+        size = cfg["selector_icon_size"]
+        icon = _load_svg_qicon(self._selector_icon, size, sel_color, stroke_width=2.5)
+        self._end.selector_btn.set_svg_icon(icon, size)
 
     def _refresh_clear_visibility(self):
         """按四条规则刷新 clear 按钮显隐。

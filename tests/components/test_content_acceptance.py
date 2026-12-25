@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QApplication, QScrollArea
 
 from hero_side_ui import Avatar, AvatarGroup, CodeBlock, CodeEditor, Icon, Image, Markdown
 from hero_side_ui.components.color_picker._plane import PLANE_MODES, ColorPlane, _plane_image
+from hero_side_ui.utils.icon_utils import _SvgIconLabel
 from tests._waits import flush
 
 
@@ -50,6 +51,37 @@ def test_icon_shared_raster_tracks_size_theme_color_and_source(qtbot, dpr):
         change(second)
         assert changed.cacheKey() == second._pixmap().cacheKey()
         assert changed.toImage() == second._pixmap().toImage()
+
+
+def test_svg_label_reuses_snapshot_for_rotation_and_refreshes_for_dpr(qtbot):
+    """旋转复用 SVG 快照，换屏时替换为目标设备像素比的快照。"""
+
+    class RasterLabel(_SvgIconLabel):
+        """提供可控的设备像素比。"""
+
+        test_dpr = 1.0
+
+        def devicePixelRatioF(self):
+            """返回模拟的像素比。
+
+            Returns:
+                测试设定的像素比。
+            """
+            return self.test_dpr
+
+    label = RasterLabel()
+    qtbot.addWidget(label)
+    label._set_svg("heroicons--chevron-right", 15, "#ff00ff")
+    initial = label._svg_pixmap.cacheKey()
+    label._set_svg_rotation(90)
+    assert label._svg_pixmap.cacheKey() == initial
+    label.test_dpr = 1.5
+    QApplication.sendEvent(label, QEvent(QEvent.Type.DevicePixelRatioChange))
+    assert abs(label._svg_pixmap.width() - 15 * 1.5) <= 0.5
+    assert label._svg_pixmap.devicePixelRatio() == 1.5
+    assert label._svg_rotation == 90
+    label.clear()
+    assert label._svg_pixmap is None
 
 
 @pytest.mark.parametrize("grid", [False, True])

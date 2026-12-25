@@ -2,13 +2,13 @@
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QLabel, QWidget
+from PySide6.QtWidgets import QWidget
 
-from ...utils import load_svg_icon
+from ...utils.icon_utils import _SvgIconLabel
 
 
-class _DotsIcon(QLabel):
-    """DOTS 图标载体: hover 切换 ellipsis ↔ double-chevron。"""
+class _DotsIcon(_SvgIconLabel):
+    """悬停时在省略号与双箭头间切换。"""
 
     def __init__(self, *, is_before: bool, size: int = 16, parent: QWidget | None = None):
         super().__init__(parent)
@@ -47,8 +47,7 @@ class _DotsIcon(QLabel):
             )
         else:
             name = "heroicons--ellipsis-horizontal"
-        pm = load_svg_icon(name, size=self._icon_size, color=self._color)
-        self.setPixmap(pm)
+        self._set_svg(name, self._icon_size, self._color)
         self.setFixedSize(self._icon_size, self._icon_size)
 
 

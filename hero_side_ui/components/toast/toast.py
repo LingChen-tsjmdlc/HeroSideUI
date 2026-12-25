@@ -38,7 +38,8 @@ from ...themes import (
     TOAST_SEVERITY_ICONS,
     TOAST_SPEC,
 )
-from ...utils import load_svg_icon, safe_delete
+from ...utils import safe_delete
+from ...utils.icon_utils import _SvgIconLabel
 from ..button import Button
 from ..spinner import Spinner
 from ..text import Text
@@ -170,7 +171,7 @@ class Toast(QWidget):
         self._root.setSpacing(TOAST_SPEC["content_gap"])
 
         # icon（loading 时换成 Spinner）
-        self._icon_label = Text(size="md", theme=self._theme, parent=self)
+        self._icon_label = _SvgIconLabel(self)
         self._icon_label.setFixedSize(spec["icon"], spec["icon"])
         self._icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._root.addWidget(self._icon_label, 0, Qt.AlignmentFlag.AlignTop)
@@ -534,16 +535,7 @@ class Toast(QWidget):
         name = self._resolve_icon_name()
         if not name:
             return
-        size = TOAST_SPEC["icon"]
-        pix = load_svg_icon(name, size=size, color=self._styles["icon_color"])
-        self._icon_label.setPixmap(
-            pix.scaled(
-                size,
-                size,
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            )
-        )
+        self._icon_label._set_svg(name, TOAST_SPEC["icon"], self._styles["icon_color"])
 
     # ============================================================
     # 倒计时

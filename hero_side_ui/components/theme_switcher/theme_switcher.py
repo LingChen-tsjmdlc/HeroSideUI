@@ -6,10 +6,10 @@
 from typing import ClassVar
 
 from PySide6.QtCore import QObject, QSize
-from PySide6.QtGui import QColor, QIcon
+from PySide6.QtGui import QColor
 
 from ...core import ThemeProvider
-from ...utils import load_svg_icon
+from ...utils.icon_utils import _load_svg_qicon
 from ..button import Button
 
 # 默认 icon（内置）
@@ -105,20 +105,11 @@ class ThemeSwitcher(Button):
 
     def _refresh_icon(self):
         """根据当前实际主题刷新 icon。"""
-        theme = self._theme
-        if theme == "dark":
-            pixmap = load_svg_icon(
-                self._moon_icon_src,
-                size=self._icon_size,
-                color=self._moon_color,
-            )
+        if self._theme == "dark":
+            source, color = self._moon_icon_src, self._moon_color
         else:
-            pixmap = load_svg_icon(
-                self._sun_icon_src,
-                size=self._icon_size,
-                color=self._sun_color,
-            )
-        self.setIcon(QIcon(pixmap))
+            source, color = self._sun_icon_src, self._sun_color
+        self.setIcon(_load_svg_qicon(source, self._icon_size, color))
 
     # ============================================================
     # 公共 API

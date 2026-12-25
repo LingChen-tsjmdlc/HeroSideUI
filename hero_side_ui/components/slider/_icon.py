@@ -5,13 +5,12 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import QLabel, QWidget
+from PySide6.QtWidgets import QWidget
 
-from ...utils.icon_utils import load_svg_icon
+from ...utils.icon_utils import _SvgIconLabel
 
 
-class _SliderIconLabel(QLabel):
+class _SliderIconLabel(_SvgIconLabel):
     """Slider 内部静态图标 QLabel，按当前主题着色 SVG。
 
     Note:
@@ -39,7 +38,6 @@ class _SliderIconLabel(QLabel):
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self.setFixedSize(size, size)
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        # 首次渲染：color=None 让 load_svg_icon 自动跟主题
         self._render()
 
     @property
@@ -55,9 +53,8 @@ class _SliderIconLabel(QLabel):
         self._render()
 
     def _render(self):
-        """按当前主题渲染 SVG；color=None 时由 load_svg_icon 自动选对比色。"""
-        pm: QPixmap = load_svg_icon(self._icon_name, size=self._icon_size, color=None)
-        self.setPixmap(pm)
+        """按当前主题刷新图标。"""
+        self._set_svg(self._icon_name, self._icon_size)
 
     # 由 Slider 在 ThemeProvider 广播时调用
     def apply_theme(self):

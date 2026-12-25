@@ -11,7 +11,6 @@ from collections.abc import Callable, Iterable
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QGridLayout,
     QHBoxLayout,
     QScrollArea,
     QSizePolicy,
@@ -38,7 +37,7 @@ from ._constants import (
 from ._data import _DataMixin
 from ._engine import _RowRenderer
 from ._header_cell import _TableColumnHeader
-from ._hosts import _CheckboxCell, _GridHost
+from ._hosts import _CheckboxCell, _GridHost, _StickyHeaderBacking, _TableGrid
 from ._props import _PropsMixin
 from ._selection import _SelectionMixin
 from ._sorting import _SortingMixin
@@ -190,6 +189,7 @@ class Table(_SelectionMixin, _SortingMixin, _VirtualMixin, _PropsMixin, _DataMix
         self._cells: dict[str, dict[str, _TableCell]] = {}  # row_key -> col_key -> cell
         self._row_checkboxes: dict[str, Checkbox] = {}
         self._select_all_cb: Checkbox | None = None
+        self._selection_header: _TableColumnHeader | None = None
 
         self._build_ui()
 
@@ -259,10 +259,13 @@ class Table(_SelectionMixin, _SortingMixin, _VirtualMixin, _PropsMixin, _DataMix
         # 套滚动区时必须有实心底色（_GridHost 自绘），否则黑底+重影。
         self._scroll: QScrollArea | None = None  # paintEvent 会读，先占位
         self._grid_host = _GridHost(self)
-        self._grid = QGridLayout(self._grid_host)
+        self._grid = _TableGrid(self._grid_host)
         self._grid.setContentsMargins(0, 0, 0, 0)
         self._grid.setHorizontalSpacing(0)
         self._grid.setVerticalSpacing(0)
+        self._sticky_backing = (
+            _StickyHeaderBacking(self._grid_host) if self._is_header_sticky else None
+        )
 
         # max_height：grid_host 套进 ScrollShadow（滚动 + 边缘渐隐）
         if self._max_height is not None:
@@ -302,16 +305,15 @@ class Table(_SelectionMixin, _SortingMixin, _VirtualMixin, _PropsMixin, _DataMix
 
     def _on_scroll_sticky(self, value: int):
         """sticky 表头：滚动时把表头行 widget 上移 value，钉在视口顶部。"""
-        col_offset = 1 if self._selection_mode == "multiple" else 0
-        widgets = []
-        if self._select_all_cb is not None:
-            holder = self._grid.itemAtPosition(0, 0)
-            if holder and holder.widget():
-                widgets.append(holder.widget())
-        for ci in range(len(self._columns)):
-            it = self._grid.itemAtPosition(0, ci + col_offset)
-            if it and it.widget():
-                widgets.append(it.widget())
+        widgets = list(self._headers.values())
+        if self._selection_header is not None:
+            widgets.append(self._selection_header)
+        backing = self._sticky_backing
+        if backing is not None:
+            height = max((w.height() for w in widgets if not w.isHidden()), default=0)
+            backing.setGeometry(0, value, self._grid_host.width(), height)
+            backing.setVisible(value > 0 and height > 0)
+            backing.raise_()
         for w in widgets:
             w.move(w.x(), value)
             w.raise_()
@@ -400,13 +402,11 @@ class Table(_SelectionMixin, _SortingMixin, _VirtualMixin, _PropsMixin, _DataMix
             header.hide()
             header.deleteLater()
         self._headers.clear()
-        if self._select_all_cb is not None:
-            holder = self._select_all_cb.parentWidget()
-            self._grid.removeWidget(self._select_all_cb)
-            if holder is not None:
-                self._grid.removeWidget(holder)
-                holder.hide()
-                holder.deleteLater()
+        if self._selection_header is not None:
+            self._grid.removeWidget(self._selection_header)
+            self._selection_header.hide()
+            self._selection_header.deleteLater()
+            self._selection_header = None
             self._select_all_cb = None
 
     def _rebuild(self):
@@ -431,13 +431,15 @@ class Table(_SelectionMixin, _SortingMixin, _VirtualMixin, _PropsMixin, _DataMix
             self._select_all_cb = Checkbox(
                 color=self._color,
                 size=self._size,
-                theme="auto",
+                theme=self._theme,
                 disable_animation=self._disable_animation,
                 parent=self._grid_host,
             )
             self._select_all_cb.clicked.connect(lambda *_: self._on_select_all_clicked())
-            holder = self._checkbox_holder(self._select_all_cb, self._on_select_all_clicked)
-            self._grid.addWidget(holder, 0, 0)
+            self._selection_header = _TableColumnHeader(
+                "", align="center", checkbox=self._select_all_cb, parent=self._grid_host
+            )
+            self._grid.addWidget(self._selection_header, 0, 0)
 
         for ci, col in enumerate(self._columns):
             header = _TableColumnHeader(
@@ -502,10 +504,20 @@ class Table(_SelectionMixin, _SortingMixin, _VirtualMixin, _PropsMixin, _DataMix
         """把当前样式维度下发到表头与各数据单元格。"""
         cfg = TABLE_SIZES.get(self._size, TABLE_SIZES["md"])
         self._inside_v.setSpacing(cfg["wrapper_gap"])
-        if self._select_all_cb is not None:
-            self._select_all_cb.set_size(self._size)
-            self._select_all_cb.parentWidget().setFixedWidth(
+        if self._sticky_backing is not None:
+            self._sticky_backing.update()
+        if self._selection_header is not None:
+            self._selection_header.setFixedWidth(
                 CHECKBOX_SIZES[self._size]["box"] + 2 * cfg["cell_padding_x"]
+            )
+            self._selection_header.apply_style(
+                color=self._color,
+                size=self._size,
+                theme=self._theme,
+                radius=self._radius,
+                is_first_col=True,
+                is_last_col=not self._columns,
+                hide_header=self._hide_header,
             )
         for slot in self._renderer._pool:
             if slot.checkbox is not None:
@@ -523,7 +535,7 @@ class Table(_SelectionMixin, _SortingMixin, _VirtualMixin, _PropsMixin, _DataMix
                     size=self._size,
                     theme=self._theme,
                     radius=self._radius,
-                    is_first_col=(ci == 0),
+                    is_first_col=(ci == 0 and self._selection_header is None),
                     is_last_col=(ci == n_cols - 1),
                     hide_header=self._hide_header,
                 )
@@ -568,6 +580,8 @@ class Table(_SelectionMixin, _SortingMixin, _VirtualMixin, _PropsMixin, _DataMix
         if self._is_virtualized and self._scroll is not None:
             self._virtual_window = None
             self._render_virtual(force=True)
+        if self._is_header_sticky and self._scroll is not None:
+            self._on_scroll_sticky(self._scroll.verticalScrollBar().value())
 
     def _apply_row_states(self, *, animated: bool = True, only_rows=None):
         """重绘行的 hover/selected/striped 视觉。

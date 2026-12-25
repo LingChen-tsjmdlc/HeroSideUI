@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (
 )
 
 from ...core.style_apply import apply_stylesheet
-from ...utils import load_svg_icon
+from ...utils.icon_utils import _load_svg_qicon
 
 # 资源库中成对的上下箭头（heroicons 无 chevron-up，故选 teenyicons 成对）
 UP_ICON = "teenyicons--up-solid"
@@ -47,7 +47,7 @@ class _StepperButton(QPushButton):
 
     def set_icon_color(self, color: QColor):
         """重新渲染 SVG 图标（语义色 / 主题变化时调用）。"""
-        self.setIcon(load_svg_icon(self._icon_name, size=self._icon_size, color=color))
+        self.setIcon(_load_svg_qicon(self._icon_name, self._icon_size, color))
 
     def enterEvent(self, event):
         """鼠标进入：未禁用时降到 0.7 透明度。"""

@@ -5,7 +5,8 @@ from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 from ...core import StatePalette
 from ...themes import LISTBOX_SIZES
-from ...utils import load_svg_icon, safe_delete
+from ...utils import safe_delete
+from ...utils.icon_utils import _SvgIconLabel
 from ..text._elided import _ElidedText
 
 
@@ -109,13 +110,11 @@ class _EmptyContentMixin:
 
         icon_size = cfg["title_font_size"] * 3
         icon_color = StatePalette.text_description(self._theme)
-        icon_label = QLabel(w)
+        icon_label = _SvgIconLabel(w)
         icon_label.setObjectName("heroEmptyIcon")
         icon_label.setAttribute(Qt.WA_TranslucentBackground, True)
         icon_label.setAlignment(Qt.AlignCenter)
-        icon_label.setPixmap(
-            load_svg_icon("mingcute--empty-box-line", size=icon_size, color=icon_color)
-        )
+        icon_label._set_svg("mingcute--empty-box-line", icon_size, icon_color)
         icon_label.setFixedSize(icon_size, icon_size)
         v.addWidget(icon_label, 0, Qt.AlignCenter)
 

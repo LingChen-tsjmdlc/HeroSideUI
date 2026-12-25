@@ -278,16 +278,21 @@ class ElasticSlider(QWidget):
         value = self._normalize(value)
         changed = value != self._value
         self._value = value
-        self._update_text()
-        tween_value(
-            self,
-            "_fill_tween",
-            self._progress,
-            self._ratio(value),
-            self._set_progress,
-            duration=65 if self._drag else 150,
-            animated=self._animate and animated and self.isVisible(),
-        )
+        if changed:
+            self._update_text()
+        target = self._ratio(value)
+        animate = self._animate and animated and self.isVisible()
+        runner = getattr(self, "_fill_tween", None)
+        if not (animate and runner is not None and runner.endValue() == target):
+            tween_value(
+                self,
+                "_fill_tween",
+                self._progress,
+                target,
+                self._set_progress,
+                duration=65 if self._drag else 150,
+                animated=animate,
+            )
         self._refresh_preview()
         if changed:
             self.value_changed.emit(value)
@@ -384,8 +389,9 @@ class ElasticSlider(QWidget):
         Args:
             stretch: 当前伸长距离，单位为像素。
         """
-        self._stretch = stretch
-        self._refresh_preview()
+        if self._stretch != stretch:
+            self._stretch = stretch
+            self._refresh_preview()
 
     def _refresh_preview(self):
         """重绘当前帧，并在拖动时通知提示跟随填充末端。"""

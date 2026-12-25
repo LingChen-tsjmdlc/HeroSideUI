@@ -107,6 +107,7 @@ class _CarouselMotion:
         width, height = self._viewport.width(), self._viewport.height()
         radius = self._viewport.corner_radius()
         shown = set()
+        shown_changed = False
         for page, position in positions.items():
             if not -1 < position < 1 or not isValid(page):
                 continue
@@ -137,6 +138,7 @@ class _CarouselMotion:
             if not isValid(self) or positions is not self._positions:
                 return
             if host.isHidden():
+                shown_changed = True
                 host.show()
                 if not isValid(self) or positions is not self._positions:
                     return
@@ -152,6 +154,8 @@ class _CarouselMotion:
                 page.hide()
                 if not isValid(self) or positions is not self._positions:
                     return
+        if shown_changed:
+            self._raise_controls()
         self._schedule_glass()
 
     def _set_page_positions(

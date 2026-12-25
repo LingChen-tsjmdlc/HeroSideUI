@@ -21,7 +21,7 @@ from ...themes import (
     VALID_BREADCRUMBS_UNDERLINES,
     VALID_BREADCRUMBS_VARIANTS,
 )
-from ...utils import load_svg_icon
+from ...utils.icon_utils import _SvgIconLabel
 from ._styling import build_item_styles, build_list_styles, separator_color
 
 # radius 档位（官方 default-layout：small 8 / medium 12 / large 14）
@@ -134,7 +134,7 @@ class _Chevron(QWidget):
         p.drawLine(8, 6, 4, 9)
 
 
-class _EllipsisIcon(QLabel):
+class _EllipsisIcon(_SvgIconLabel):
     """官方省略号图标（横向三点）。"""
 
     def __init__(self, color: str, parent: QWidget | None = None):
@@ -147,7 +147,7 @@ class _EllipsisIcon(QLabel):
         super().__init__(parent)
         self.setFixedSize(20, 20)
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.setPixmap(load_svg_icon("heroicons--ellipsis-horizontal", size=18, color=color))
+        self._set_svg("heroicons--ellipsis-horizontal", 18, color)
 
 
 class _TextLabel(QWidget):

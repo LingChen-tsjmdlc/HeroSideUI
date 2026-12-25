@@ -93,6 +93,7 @@ class CardBody(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self._layout = QVBoxLayout(self)
         self._layout.setContentsMargins(12, 12, 12, 12)
+        self._managed_margins = self._layout.contentsMargins()
         self._layout.setSpacing(4)
         self._layout.setAlignment(Qt.AlignmentFlag.AlignTop)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
@@ -106,6 +107,16 @@ class CardBody(QWidget):
         margins = self._layout.contentsMargins()
         if (margins.left(), margins.top(), margins.right(), margins.bottom()) != (p, p, p, p):
             self._layout.setContentsMargins(p, p, p, p)
+
+    def _apply_default_padding(self, padding: int) -> None:
+        """只更新仍由 Card 管理的边距。
+
+        Args:
+            padding: 默认内边距，单位为逻辑像素。
+        """
+        if self._layout.contentsMargins() == self._managed_margins:
+            self.set_padding(padding)
+            self._managed_margins = self._layout.contentsMargins()
 
     def resizeEvent(self, event):
         """尺寸变化后同步内部换行 label 的最小高度。
@@ -550,7 +561,7 @@ class Card(CardPressMixin, QWidget):
             )
 
         if self._body:
-            self._body.set_padding(p)
+            self._body._apply_default_padding(p)
             apply_stylesheet(
                 self._body,
                 f"""

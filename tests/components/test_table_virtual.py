@@ -28,6 +28,42 @@ def test_virtual_viewport_background_follows_table_theme(qtbot):
         )
 
 
+def test_sticky_select_all_remains_clickable_after_scroll_and_resize(qtbot):
+    """吸顶全选保持可点，背板底色跟随主题。"""
+    from hero_side_ui.components.table._palette import wrapper_bg
+
+    table = Table(
+        is_virtualized=True,
+        is_header_sticky=True,
+        selection_mode="multiple",
+        max_height=320,
+        disable_animation=True,
+        theme="dark",
+    )
+    qtbot.addWidget(table)
+    table.set_columns([{"key": "a", "label": "Name"}])
+    table.set_rows([{"key": str(i), "a": str(i)} for i in range(100)])
+    table.resize(460, 360)
+    table.show()
+    flush(qtbot)
+    bar = table._scroll.verticalScrollBar()
+    bar.setValue(330)
+    table.resize(580, 380)
+    flush(qtbot)
+    checkbox = table._select_all_cb
+    header = checkbox.parentWidget()
+    assert header.y() == table._headers["a"].y() == bar.value()
+    backing = table._sticky_backing
+    for theme in ("dark", "light", "dark"):
+        table.set_theme(theme)
+        flush(qtbot)
+        image = backing.grab().toImage()
+        assert image.pixelColor(2, 2) == wrapper_bg(theme)
+    qtbot.mouseMove(header, checkbox.geometry().center())
+    qtbot.mouseClick(checkbox, Qt.MouseButton.LeftButton)
+    assert len(table.selected_keys()) == 100
+
+
 @pytest.mark.parametrize("rtl", [False, True])
 @pytest.mark.parametrize("full_width", [False, True])
 def test_virtual_body_matches_grid_at_all_scroll_positions(qtbot, rtl, full_width):

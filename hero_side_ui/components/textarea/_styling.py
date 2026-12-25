@@ -9,7 +9,8 @@ from ..._shared.fields.fg_override import input_fg_overrides
 from ...core.style_apply import apply_font, apply_palette, apply_stylesheet
 from ...themes import HEROUI_COLORS, RADIUS, TEXTAREA_SIZES
 from ...themes.width import SUGGESTED_WIDTH
-from ...utils import hex_to_rgba, load_svg_icon
+from ...utils import hex_to_rgba
+from ...utils.icon_utils import _load_svg_qicon
 
 
 class _TextareaStylingMixin:
@@ -238,8 +239,7 @@ class _TextareaStylingMixin:
         if self._is_clearable:
             ic_size = size_config["clear_icon_size"]
             ic_color = QColor(dc[400] if is_dark else dc[500])
-            pix = load_svg_icon("heroicons--x-circle-solid", size=ic_size, color=ic_color)
-            self._clear_btn.setIcon(pix)
+            self._clear_btn.setIcon(_load_svg_qicon("heroicons--x-circle-solid", ic_size, ic_color))
             self._clear_btn.setIconSize(QSize(ic_size, ic_size))
             self._clear_btn.setFixedSize(ic_size + 4, ic_size + 4)
             self._clear_btn.setVisible(True)

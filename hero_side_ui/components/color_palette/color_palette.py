@@ -296,6 +296,7 @@ class ColorPalette(QWidget):
         more_label = Text(
             "更多颜色…", size="sm", weight="bold", selectable=False, theme=theme, parent=self._more
         )
+        self._more_label = more_label
         self._labels.append(more_label)
         self._more_arrow = Icon("heroicons--chevron-right", size=13, theme=theme, parent=self._more)
         for widget in (more_label, self._more_arrow):
@@ -581,6 +582,11 @@ class ColorPalette(QWidget):
             self._trigger.setToolTip(self._color_label(self._value))
         if not self._panel_ready:
             return
+        foreground = get_foreground(self._active_theme)
+        label_qss = f"QLabel {{ color: {foreground}; background: transparent; }}"
+        for label in (self._auto_label, self._more_label):
+            if label.styleSheet() != label_qss:
+                label.setStyleSheet(label_qss)
         self._auto_swatch.set_theme(self._active_theme)
         self._auto_swatch.set_color(self._auto_color())
         self._auto.setChecked(self._automatic)

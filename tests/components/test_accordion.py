@@ -231,16 +231,16 @@ class TestAccordionDynamicAPI:
         assert not item2.is_expanded()
 
 
-def test_start_icon_uses_the_same_explicit_color_as_the_styled_render(qtbot, monkeypatch):
-    import hero_side_ui.utils as utils
-    from hero_side_ui import AccordionItem
+def test_start_icon_uses_the_same_explicit_color_as_the_styled_render(qtbot):
+    """前置图标首显、换色和清除都同步到绘制槽。"""
     from hero_side_ui.themes import HEROUI_COLORS
 
-    item = AccordionItem(title="t")
+    item = AccordionItem(title="t", start_icon="heroicons--check-solid")
     qtbot.addWidget(item)
+    label = item._start_icon_label
+    assert not label._svg_pixmap.isNull()
     item._theme = "dark"
-    seen = {}
-    real = utils.load_svg_icon
-    monkeypatch.setattr(utils, "load_svg_icon", lambda *a, **kw: seen.update(kw) or real(*a, **kw))
-    item.set_start_icon("heroicons--check-solid")
-    assert seen["color"].name() == HEROUI_COLORS["default"][400].lower()
+    item.set_start_icon("heroicons--chevron-right")
+    assert label._svg_spec[2] == HEROUI_COLORS["default"][400].lower()
+    item.set_start_icon("")
+    assert label.isHidden() and label._svg_pixmap is None

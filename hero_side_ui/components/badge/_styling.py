@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+from PySide6.QtGui import QColor
+
 from ..._shared.colors import build_chip_styles
+from ...themes import HEROUI_COLORS
+from ...themes.theme_values import get_content_background
 
 
 def build_badge_styles(variant: str, color: str, theme: str) -> dict:
@@ -20,6 +24,16 @@ def build_badge_styles(variant: str, color: str, theme: str) -> dict:
     if variant not in ("solid", "flat", "faded", "shadow"):
         variant = "solid"
     tok = build_chip_styles(variant, color, theme)
+    if variant == "flat" and theme == "dark":
+        ramp = HEROUI_COLORS.get(color, HEROUI_COLORS["primary"])
+        base = QColor(get_content_background(theme))
+        tint = QColor(ramp[500])
+        alpha = 0.15 if color == "default" else 0.2
+        rgb = tuple(
+            round(bg + (fg - bg) * alpha)
+            for bg, fg in zip(base.getRgb()[:3], tint.getRgb()[:3], strict=True)
+        )
+        tok["bg"] = QColor(*rgb).name()
     return {
         "bg": tok["bg"],
         "fg": tok["fg"],

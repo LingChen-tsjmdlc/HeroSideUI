@@ -1,6 +1,6 @@
 """Accordion 组件的展开/收起箭头 — 私有子组件。"""
 
-from PySide6.QtCore import Property
+from PySide6.QtCore import Property, QPointF
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QWidget
 
@@ -25,8 +25,8 @@ class _IndicatorWidget(QWidget):
         self._color = QColor("#a1a1aa")
         self._icon_name = icon_name
         self._pixmap = None
+        self._pixmap_key = None
         self.setFixedSize(18, 18)
-        self._update_pixmap()
 
     # Qt Property: rotation（供 QPropertyAnimation 驱动）
     def _get_rotation(self) -> float:
@@ -66,7 +66,6 @@ class _IndicatorWidget(QWidget):
         if self._color == color:
             return
         self._color = color
-        self._update_pixmap()
         self.update()
 
     def set_icon(self, icon_name: str):
@@ -75,28 +74,22 @@ class _IndicatorWidget(QWidget):
         Args:
             icon_name: 新图标名。
         """
+        if self._icon_name == icon_name:
+            return
         self._icon_name = icon_name
-        self._update_pixmap()
         self.update()
 
-    def _update_pixmap(self):
-        """按当前图标名与颜色重新渲染 SVG 像素图。
-
-        Note:
-            尺寸取 max(宽, 高, 18)：构造期宽高还是默认垃圾值，
-            18 保证首帧也有可用的图标尺寸。
-        """
-        size = max(self.width(), self.height(), 18)
-        self._pixmap = load_svg_icon(self._icon_name, size=size, color=self._color)
-
-    def resizeEvent(self, event):
-        """尺寸变化后按新尺寸重渲染图标。
+    def _update_pixmap(self, dpr: float):
+        """复用未旋转的图标快照。
 
         Args:
-            event: Qt 尺寸变化事件。
+            dpr: 目标设备像素比。
         """
-        super().resizeEvent(event)
-        self._update_pixmap()
+        size = max(self.width(), self.height(), 18)
+        key = (self._icon_name, self._color.name(), size, dpr)
+        if key != self._pixmap_key:
+            self._pixmap = load_svg_icon(self._icon_name, size=size, color=self._color, dpr=dpr)
+            self._pixmap_key = key
 
     def paintEvent(self, event):
         """以中心为轴旋转绘制图标。
@@ -108,23 +101,12 @@ class _IndicatorWidget(QWidget):
             translate → rotate → translate 回原点，保证围绕几何中心旋转；
             像素图未就绪时直接返回不绘制。
         """
-        if self._pixmap is None or self._pixmap.isNull():
+        self._update_pixmap(self.devicePixelRatioF())
+        if self._pixmap.isNull():
             return
-
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-
-        w, h = self.width(), self.height()
-        cx, cy = w / 2.0, h / 2.0
-
-        # 居中旋转
-        painter.translate(cx, cy)
-        painter.rotate(self._rotation)
-        painter.translate(-cx, -cy)
-
-        # 居中绘制 pixmap
-        px = (w - self._pixmap.width()) / 2.0
-        py = (h - self._pixmap.height()) / 2.0
-        painter.drawPixmap(int(px), int(py), self._pixmap)
-
-        painter.end()
+        size = self._pixmap.deviceIndependentSize()
+        with QPainter(self) as painter:
+            painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+            painter.translate(self.width() / 2.0, self.height() / 2.0)
+            painter.rotate(self._rotation)
+            painter.drawPixmap(QPointF(-size.width() / 2, -size.height() / 2), self._pixmap)

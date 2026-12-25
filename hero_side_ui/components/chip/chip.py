@@ -170,6 +170,7 @@ class Chip(QWidget):
             theme=self._theme,
         )
         self._close_btn.set_icon_only_side(CHIP_SIZES[self._size]["close_icon_size"] + 4)
+        self._close_btn.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         self._close_btn.clicked.connect(self._handle_close)
         self._layout.addWidget(self._close_btn, 0, Qt.AlignmentFlag.AlignVCenter)
 

@@ -13,7 +13,7 @@ from PySide6.QtCore import (
     Signal,
 )
 from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPainterPath, QPixmap
-from PySide6.QtWidgets import QGraphicsOpacityEffect, QLabel, QWidget
+from PySide6.QtWidgets import QGraphicsOpacityEffect, QWidget
 
 from ..._shared.images import ImageLoader, ImageSrc
 from ...animation import stop_tween, tween_property
@@ -26,7 +26,7 @@ from ...themes import (
     VALID_AVATAR_SIZES,
 )
 from ...themes.theme_values import get_color_foreground
-from ...utils import load_svg_icon
+from ...utils.icon_utils import _SvgIconLabel
 from ..text import Text
 from ._styling import build_avatar_styles
 
@@ -50,7 +50,7 @@ def safe_initials(name: str) -> str:
     return (parts[0][0] + parts[-1][0]).upper()
 
 
-class _IconCanvas(QLabel):
+class _IconCanvas(_SvgIconLabel):
     """默认人像图标画布（空 QLabel 当画布，setPixmap 着色跟主题）。
 
     非文字用途 QLabel（承载 icon pixmap），不走 Text 组件。
@@ -85,7 +85,7 @@ class _IconCanvas(QLabel):
         self._icon_name = icon_name
         self._px = px
         self._color = color
-        self.setPixmap(load_svg_icon(icon_name, size=px, color=color))
+        self._set_svg(icon_name, px, color)
 
 
 class Avatar(QWidget):

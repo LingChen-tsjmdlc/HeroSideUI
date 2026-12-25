@@ -3,17 +3,18 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QPainter, QTransform
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QWidget
+from PySide6.QtGui import QColor, QPainter
+from PySide6.QtWidgets import QHBoxLayout, QSizePolicy, QWidget
 
-from ...utils.icon_utils import load_svg_icon
+from ...utils.icon_utils import _SvgIconLabel
+from ..checkbox import Checkbox
 from ..text import Text
 from . import _palette as pal
 from ._cell import _ALIGN_FLAGS
 from ._constants import VALID_ALIGNS
 
 
-class _SortIcon(QLabel):
+class _SortIcon(_SvgIconLabel):
     """排序箭头（纯图形 QLabel，铁律 9 例外）。"""
 
     def __init__(self, parent=None):
@@ -50,15 +51,13 @@ class _SortIcon(QLabel):
             self.clear()
             self.setFixedSize(self._size, self._size)
             return
-        pm = load_svg_icon(
-            "heroicons--chevron-down", size=self._size, color=self._color, stroke_width=3
+        self._set_svg(
+            "heroicons--chevron-down",
+            self._size,
+            self._color,
+            stroke_width=3,
+            rotate=0 if self._descending else 180,
         )
-        # ascending 时朝上（旋转 180）
-        if not self._descending:
-            pm = pm.transformed(
-                QTransform().rotate(180), Qt.TransformationMode.SmoothTransformation
-            )
-        self.setPixmap(pm)
         self.setFixedSize(self._size, self._size)
 
 
@@ -74,6 +73,7 @@ class _TableColumnHeader(QWidget):
         *,
         align: str = "start",
         allows_sorting: bool = False,
+        checkbox: Checkbox | None = None,
         parent=None,
     ):
         """创建列头单元格并装入标题与排序箭头。
@@ -83,6 +83,7 @@ class _TableColumnHeader(QWidget):
             label: 列标题文字。
             align: 内容对齐方式。
             allows_sorting: 是否允许排序。
+            checkbox: 全选列的复选框，替代标题和排序图标。
             parent: 父级 QWidget。
 
         Note:
@@ -120,12 +121,17 @@ class _TableColumnHeader(QWidget):
         self._layout.setSpacing(4)
         self._layout.setAlignment(_ALIGN_FLAGS[self._align])
 
-        self._label = Text(label, weight="bold", theme="auto")
-        self._layout.addWidget(self._label)
-
-        self._sort_icon = _SortIcon(self)
-        self._layout.addWidget(self._sort_icon)
-        self._sort_icon.setVisible(allows_sorting)
+        self._checkbox = checkbox
+        self._label = self._sort_icon = None
+        if checkbox is None:
+            self._label = Text(label, weight="bold", theme="auto")
+            self._layout.addWidget(self._label)
+            self._sort_icon = _SortIcon(self)
+            self._layout.addWidget(self._sort_icon)
+            self._sort_icon.setVisible(allows_sorting)
+        else:
+            self._layout.addWidget(checkbox)
+            self.setCursor(Qt.CursorShape.PointingHandCursor)
 
         if allows_sorting:
             self.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -186,9 +192,14 @@ class _TableColumnHeader(QWidget):
             self.setMinimumHeight(total_h)
             self.setMaximumHeight(total_h)
 
-        self._label.set_size(cfg["header_font_size"])
-        self._refresh_label_color()
-        self._refresh_sort_icon()
+        if self._checkbox is not None:
+            self._checkbox.set_theme(theme)
+            self._checkbox.set_size(size)
+            self._checkbox.show()
+        else:
+            self._label.set_size(cfg["header_font_size"])
+            self._refresh_label_color()
+            self._refresh_sort_icon()
         self.update()
 
     def set_sort_state(self, *, active: bool, descending: bool):
@@ -240,9 +251,10 @@ class _TableColumnHeader(QWidget):
         Args:
             e: Qt 进入事件。
         """
-        self._hover = True
-        self._refresh_label_color()
-        self._refresh_sort_icon()
+        if self._allows_sorting:
+            self._hover = True
+            self._refresh_label_color()
+            self._refresh_sort_icon()
         super().enterEvent(e)
 
     def leaveEvent(self, e):
@@ -251,23 +263,23 @@ class _TableColumnHeader(QWidget):
         Args:
             e: Qt 离开事件。
         """
-        self._hover = False
-        self._refresh_label_color()
-        self._refresh_sort_icon()
+        if self._allows_sorting:
+            self._hover = False
+            self._refresh_label_color()
+            self._refresh_sort_icon()
         super().leaveEvent(e)
 
     def mouseReleaseEvent(self, e):
-        """可排序列左键在格内释放时发出 sort_clicked。
+        """点击表头时切换全选或排序。
 
         Args:
-            e: Qt 鼠标释放事件。
+            e: 鼠标释放事件。
         """
-        if (
-            self._allows_sorting
-            and e.button() == Qt.MouseButton.LeftButton
-            and self.rect().contains(e.pos())
-        ):
-            self.sort_clicked.emit(self._key)
+        if e.button() == Qt.MouseButton.LeftButton and self.rect().contains(e.pos()):
+            if self._checkbox is not None and not self._checkbox.geometry().contains(e.pos()):
+                self._checkbox.click()
+            elif self._allows_sorting:
+                self.sort_clicked.emit(self._key)
         super().mouseReleaseEvent(e)
 
     # ------------------------------------------------------------
@@ -291,7 +303,7 @@ class _TableColumnHeader(QWidget):
         from ._cell import _rounded_path
 
         p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, bool(tl or tr))
         rect = QRectF(0, 0, self.width(), bg_h)
         path = _rounded_path(rect, tl, tr, br, bl)
         p.fillPath(path, pal.header_bg(self._theme))

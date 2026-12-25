@@ -5,14 +5,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import partial
 from itertools import pairwise
-from math import cos, exp, pi, sin
+from math import ceil, cos, exp, pi, sin, sqrt
 
-from PySide6.QtCore import QEasingCurve, QRectF, Qt
+from PySide6.QtCore import QEasingCurve, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen, QTransform
 from PySide6.QtWidgets import QAbstractButton, QWidget
 
 from ...animation import stop_tween, tween_value
 from ._dot_track import (
+    _FLAT_TRACK_COUNT,
     _FULL_TRACK_COUNT,
     _HIT_HALF_WIDTH,
     _TRACK_HEIGHT,
@@ -28,6 +29,111 @@ from ._glass import _GlassSample
 _DOT_HEIGHT = 8
 _PILL_WIDTH = 24
 _SPRING_MS = 440
+_SURFACE_TENSION_REACH = 10.0
+_SURFACE_TENSION_DELAY = 0.065
+_NECK_STEP = 0.5
+
+
+def _smoothstep(value: float) -> float:
+    """平滑插值到两端。
+
+    Args:
+        value: 原始进度，限制在 0 到 1。
+
+    Returns:
+        插值后的进度。
+    """
+    value = max(0.0, min(1.0, value))
+    return value * value * (3 - 2 * value)
+
+
+def _liquid_profile(
+    x: float, cap: float, radius: float, dot: float, dot_radius: float, tension: float
+) -> tuple[float, float]:
+    """求两侧圆弧融合后的轮廓。
+
+    Args:
+        x: 采样横坐标。
+        cap: 胶囊端帽中心横坐标。
+        radius: 端帽半径。
+        dot: 圆点中心横坐标。
+        dot_radius: 圆点半径。
+        tension: 融合强度。
+
+    Returns:
+        轮廓高度与切线斜率。
+    """
+    a, b = x - cap, x - dot
+    first, second = radius**2 - a**2, dot_radius**2 - b**2
+    overlap = max(0.0, tension - abs(first - second)) / tension
+    squared = max(first, second) + tension * overlap**2 / 4
+    height = sqrt(max(0.0, squared))
+    blend = 0.5 * overlap if first >= second else 1.0 - 0.5 * overlap
+    slope = -(a * (1 - blend) + b * blend) / height if height else 0.0
+    return height, slope
+
+
+def _liquid_contour(
+    rect: QRectF, marks: list[_Mark], scale: float
+) -> tuple[QPainterPath, set[int]]:
+    """生成胶囊和相邻圆点的融合轮廓。
+
+    Args:
+        rect: 胶囊边界。
+        marks: 当前指示带的圆点。
+        scale: 指示带缩放比例。
+
+    Returns:
+        液桥轮廓及已并入的圆点索引。
+    """
+    radius = rect.height() / 2
+    reach = _SURFACE_TENSION_REACH * scale
+    if radius <= 0 or reach <= 0:
+        return QPainterPath(), set()
+    left, right = rect.left() + radius, rect.right() - radius
+    y = rect.center().y()
+    path = QPainterPath()
+    path.setFillRule(Qt.FillRule.WindingFill)
+    merged = set()
+    for mark in marks:
+        if left <= mark.x <= right:
+            continue
+        cap = left if mark.x < left else right
+        gap = abs(mark.x - cap) - radius - mark.radius
+        contact = _smoothstep(1.0 - max(0.0, gap) / reach)
+        if contact <= 0:
+            continue
+        distance = abs(mark.x - cap)
+        tension = min(1.6 * (radius + mark.radius) ** 2 * contact, 0.92 * distance**2)
+        joint = (cap + mark.x) / 2
+        half_span = tension / (4 * distance)
+        if _liquid_profile(joint, cap, radius, mark.x, mark.radius, tension)[0] <= 0:
+            continue
+        start, end = joint - half_span, joint + half_span
+        # 融合带两端与原始圆弧重叠，只重建中间收腰的部分。
+        steps = max(2, ceil((end - start) / (_NECK_STEP * scale)))
+        profile = []
+        for j in range(steps + 1):
+            x = start + (end - start) * j / steps
+            height, slope = _liquid_profile(x, cap, radius, mark.x, mark.radius, tension)
+            profile.append((x, height, slope))
+        bridge = QPainterPath()
+        for side, segment in ((-1, profile), (1, profile[::-1])):
+            x, h, _ = segment[0]
+            if side < 0:
+                bridge.moveTo(x, y - h)
+            else:
+                bridge.lineTo(x, y + h)
+            for (a, h, dh), (b, k, dk) in pairwise(segment):
+                dx = (b - a) / 3
+                first = max(0.0, h + dx * dh)
+                second = max(0.0, k - dx * dk)
+                bridge.cubicTo(a + dx, y + side * first, b - dx, y + side * second, b, y + side * k)
+        bridge.closeSubpath()
+        path.addPath(bridge)
+        path.addEllipse(QPointF(mark.x, y), mark.radius, mark.radius)
+        merged.add(mark.index)
+    return path, merged
 
 
 @dataclass(frozen=True, slots=True)
@@ -358,6 +464,18 @@ class _Indicator(QWidget):
                 start_left.advance(left, seconds, leading=not to_right),
                 start_right.advance(right, seconds, leading=to_right),
             )
+            if self._count <= _FLAT_TRACK_COUNT:
+                duration = _SPRING_MS / 1000
+                phase = pi * seconds / duration
+                lag = _SURFACE_TENSION_DELAY * sin(phase) ** 2
+                speed = 1.0 - _SURFACE_TENSION_DELAY * pi / duration * sin(2 * phase)
+                trailing = seconds - lag
+                if to_right:
+                    edge = start_left.advance(left, trailing, leading=False)
+                    self._edges = (_Edge(edge.x, edge.velocity * speed), self._edges[1])
+                else:
+                    edge = start_right.advance(right, trailing, leading=False)
+                    self._edges = (self._edges[0], _Edge(edge.x, edge.velocity * speed))
             self.update()
 
         tween_value(
@@ -407,7 +525,8 @@ class _Indicator(QWidget):
         if geometry is None:
             return path, 1.0
         rect, pose = geometry
-        path.addRoundedRect(rect, rect.height() / 2, rect.height() / 2)
+        radius = rect.height() / 2
+        path.addRoundedRect(rect, radius, radius)
         if pose.angle:
             center = rect.center()
             rotation = QTransform().translate(center.x(), center.y())
@@ -415,6 +534,28 @@ class _Indicator(QWidget):
             rotation.translate(-center.x(), -center.y())
             path = rotation.map(path)
         return path, pose.opacity
+
+    def _liquid_shape(self, pill: QPainterPath) -> tuple[QPainterPath, set[int]]:
+        """把接触的圆点并入胶囊轮廓。
+
+        Args:
+            pill: 原始胶囊轮廓。
+
+        Returns:
+            融合轮廓及已并入的圆点索引。
+        """
+        if self._count > _FLAT_TRACK_COUNT or self._edges is None:
+            return pill, set()
+        rect = self.pill_rect()
+        if rect.isEmpty():
+            return pill, set()
+        liquid, merged = _liquid_contour(rect, self._marks, self._scale())
+        if not merged:
+            return pill, merged
+        fused = QPainterPath(pill)
+        fused.setFillRule(Qt.FillRule.WindingFill)
+        fused.addPath(liquid)
+        return fused, merged
 
     def paintEvent(self, event) -> None:
         """将模糊、主题色和一层边缘反光裁在指示器内。
@@ -432,18 +573,22 @@ class _Indicator(QWidget):
             fill.setAlpha(196)
         else:
             pill, pill_opacity = self._pill_path()
+            pill, merged = self._liquid_shape(pill)
             for mark in self._marks:
+                if mark.index in merged:
+                    continue
+                opacity = mark.opacity
                 rect = QRectF(
                     mark.x - mark.radius, mark.y - mark.radius, 2 * mark.radius, 2 * mark.radius
                 )
                 dot = QPainterPath()
                 dot.addEllipse(rect)
-                if (mark.opacity != 1 or pill_opacity != 1) and pill.intersects(dot):
+                if (opacity != 1.0 or pill_opacity != 1.0) and pill.intersects(dot):
                     dot = dot.subtracted(pill)
-                if mark.opacity == 1.0:
+                if opacity == 1.0:
                     shapes.addPath(dot)
                 else:
-                    fading.append((dot, mark.opacity))
+                    fading.append((dot, opacity))
             if pill_opacity == 1.0:
                 shapes.addPath(pill)
             else:

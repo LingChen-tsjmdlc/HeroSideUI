@@ -11,7 +11,8 @@ from ...core import ThemeProvider
 from ...core.style_apply import apply_stylesheet
 from ...themes import RADIUS
 from ...themes.colors import HEROUI_COLORS
-from ...utils import load_svg_icon, safe_delete
+from ...utils import safe_delete
+from ...utils.icon_utils import _SvgIconLabel
 from ..button import Button
 from ..text import Text
 from ._styling import build_alert_styles
@@ -134,7 +135,7 @@ class Alert(QWidget):
         self._icon_wrapper.setFixedSize(_ICO_WRAPPER, _ICO_WRAPPER)
         self._icon_wrapper.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
 
-        self._icon_label = Text(size="md", theme=self._theme, parent=self._icon_wrapper)
+        self._icon_label = _SvgIconLabel(self._icon_wrapper)
         self._icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._icon_label.setFixedSize(_ICO_WRAPPER, _ICO_WRAPPER)
 
@@ -244,31 +245,13 @@ class Alert(QWidget):
         return _ICON_MAP.get(self._color, _ICON_MAP["primary"])
 
     def _refresh_icon(self):
-        """按当前图标名与配色重绘 icon label 的像素图。
-
-        SVG 资源需按 _ICO_SIZE 缩放后再 setPixmap；先 clear() 是为了避免
-        切换图标时旧 pixmap 残留。无图标名时清空文本直接返回。
-
-        Note:
-            _icon_color 由 _apply_styles 写入，首次构造时可能尚未存在，
-            因此用 getattr 兜底默认灰。
-        """
+        """按当前图标名与配色刷新提示图标。"""
         name = self._resolve_icon_name()
         if name is None:
-            self._icon_label.setText("")
+            self._icon_label.clear()
             return
         clr = getattr(self, "_icon_color", HEROUI_COLORS["default"][500])
-        pix = load_svg_icon(name, size=_ICO_SIZE, color=clr)
-        self._icon_label.clear()
-        size = _ICO_SIZE
-        self._icon_label.setPixmap(
-            pix.scaled(
-                size,
-                size,
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            )
-        )
+        self._icon_label._set_svg(name, _ICO_SIZE, clr)
 
     # ---- close ----
 

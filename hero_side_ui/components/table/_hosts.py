@@ -6,11 +6,50 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPainter
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QGridLayout, QWidget
 
 from . import _palette as pal
 
-__all__ = ["_CheckboxCell", "_GridHost"]
+__all__ = ["_CheckboxCell", "_GridHost", "_StickyHeaderBacking", "_TableGrid"]
+
+
+class _StickyHeaderBacking(QWidget):
+    """用表体底色遮住滚入吸顶表头下方的行。"""
+
+    def __init__(self, grid_host):
+        """创建不拦截点击的表头背板。
+
+        Args:
+            grid_host: 表格网格容器。
+        """
+        super().__init__(grid_host)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent)
+        self.hide()
+
+    def paintEvent(self, event):
+        """用表体底色绘制背板。
+
+        Args:
+            event: 绘制事件。
+        """
+        with QPainter(self) as painter:
+            painter.fillRect(event.rect(), pal.wrapper_bg(self.parentWidget()._owner._theme))
+
+
+class _TableGrid(QGridLayout):
+    """网格重排后恢复吸顶表头的位置。"""
+
+    def setGeometry(self, rect):
+        """更新网格并重新定位吸顶表头。
+
+        Args:
+            rect: 网格布局矩形。
+        """
+        super().setGeometry(rect)
+        owner = self.parentWidget()._owner
+        if owner._is_header_sticky and owner._scroll is not None:
+            owner._on_scroll_sticky(owner._scroll.verticalScrollBar().value())
 
 
 class _GridHost(QWidget):

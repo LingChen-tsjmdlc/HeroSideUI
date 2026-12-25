@@ -469,11 +469,14 @@ class _TableCell(QWidget):
             is_last_col=self._is_last_col,
             r=cfg_r,
         )
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        rect = QRectF(self.rect())
-        path = _rounded_path(rect, tl, tr, br, bl)
-        p.fillPath(path, self._cur_before)
+        with QPainter(self) as painter:
+            if any((tl, tr, br, bl)):
+                painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+                painter.fillPath(
+                    _rounded_path(QRectF(self.rect()), tl, tr, br, bl), self._cur_before
+                )
+            else:
+                painter.fillRect(self.rect(), self._cur_before)
 
 
 __all__ = ["_TableCell"]

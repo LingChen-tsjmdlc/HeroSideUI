@@ -21,7 +21,6 @@ from PySide6.QtWidgets import (
     QFrame,
     QGraphicsOpacityEffect,
     QHBoxLayout,
-    QLabel,
     QSizePolicy,
     QWidget,
 )
@@ -40,7 +39,7 @@ from ...themes import (
     VALID_LINK_UNDERLINES,
 )
 from ...themes.theme_values import get_foreground
-from ...utils.icon_utils import load_svg_icon
+from ...utils.icon_utils import _SvgIconLabel
 from ..text import Text
 
 # 默认锚点图标（HeroUI 自带 LinkIcon = 外链小箭头）
@@ -52,8 +51,8 @@ DEFAULT_ANCHOR_ICON = "icon-park-outline--share"
 # ============================================================
 
 
-class _LinkIconLabel(QLabel):
-    """Link 锚点图标槽：QLabel + setPixmap，永不 setText，跟主题着色。"""
+class _LinkIconLabel(_SvgIconLabel):
+    """按主题着色的链接锚点图标槽。"""
 
     def __init__(
         self,
@@ -84,9 +83,8 @@ class _LinkIconLabel(QLabel):
         Args:
             color: 新图标颜色。
         """
-        pm = load_svg_icon(self._icon_name, size=self._size, color=color)
-        self.setPixmap(pm)
-        self.setFixedSize(pm.size())
+        self._set_svg(self._icon_name, self._size, color)
+        self.setFixedSize(self._size, self._size)
 
     def set_icon_name(self, icon_name: str, color: QColor) -> None:
         """切换图标名并重渲染。

@@ -113,6 +113,7 @@ class TabItem(QAbstractButton):
         self._opacity_anim_runner = None
 
         self._size_cfg = TABS_SIZES["md"]
+        self._icon_dpr = self.devicePixelRatioF()
         self._measured_hint = None
 
         # 关键：监听 toggled 信号触发文字色动画。
@@ -125,6 +126,8 @@ class TabItem(QAbstractButton):
         # 装载 custom widget（档3）
         if custom is not None:
             self.set_custom(custom)
+        elif start_icon is not None or end_icon is not None:
+            self._refresh_icons()
 
         self._update_geometry()
         FontProvider.instance().register(self)
@@ -455,6 +458,7 @@ class TabItem(QAbstractButton):
         """根据当前文字色重新加载 + 着色 start/end icon。"""
         color = self._current_text_color
         size = self._icon_size_px()
+        self._icon_dpr = self.devicePixelRatioF()
 
         def _to_pixmap(src) -> QPixmap | None:
             if src is None:
@@ -462,7 +466,7 @@ class TabItem(QAbstractButton):
             if isinstance(src, QPixmap):
                 return src
             if isinstance(src, str):
-                return load_svg_icon(src, size=size, color=color)
+                return load_svg_icon(src, size=size, color=color, dpr=self._icon_dpr)
             return None
 
         self._start_icon_pixmap = _to_pixmap(self._start_icon_src)
@@ -548,6 +552,10 @@ class TabItem(QAbstractButton):
         if self._custom is not None:
             return
 
+        if (
+            isinstance(self._start_icon_src, str) or isinstance(self._end_icon_src, str)
+        ) and self._icon_dpr != self.devicePixelRatioF():
+            self._refresh_icons()
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing, True)
         p.setRenderHint(QPainter.SmoothPixmapTransform, True)

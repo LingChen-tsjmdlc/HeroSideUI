@@ -14,7 +14,7 @@ from environment import collect
 from fixtures import make_fixture
 from metrics import discard, host_window, measure_ms, stats_of, wait_ms
 from preview import _PreviewWindow
-from PySide6.QtCore import QCoreApplication, QEvent, Qt
+from PySide6.QtCore import QCoreApplication, QEvent, QSize, Qt
 from PySide6.QtWidgets import QApplication, QWidget
 
 import hero_side_ui as ui
@@ -92,6 +92,24 @@ def _show_preview(window: QWidget) -> float:
     return measure_ms(started)
 
 
+def _window_size(window: QWidget) -> dict:
+    """记录窗口尺寸与屏幕信息。
+
+    Args:
+        window: 待测窗口。
+
+    Returns:
+        逻辑尺寸、物理尺寸、DPR 及屏幕名称。
+    """
+    scale = window.devicePixelRatioF()
+    return {
+        "window": window.size().toTuple(),
+        "window_physical": (round(window.width() * scale), round(window.height() * scale)),
+        "dpr": scale,
+        "screen": window.screen().name(),
+    }
+
+
 def measure(case: str, count: int, steps: int) -> dict:
     """测量默认窗口与工作区尺寸，记录实际装配和 Qt 更新。
 
@@ -101,7 +119,7 @@ def measure(case: str, count: int, steps: int) -> dict:
         steps: 每种尺寸的滚动样本数。
 
     Returns:
-        两种窗口尺寸的尺寸、控件数、耗时与样本。
+        窗口尺寸、控件数、耗时及各档滚动样本。
     """
     started = perf_counter()
     window = _PreviewWindow(case, count)
@@ -119,16 +137,32 @@ def measure(case: str, count: int, steps: int) -> dict:
         "first_paint_ms": first_paint_ms,
         "widgets": len(widgets),
     }
-    for label in ("default", "native_work_area"):
-        if label == "native_work_area":
-            window.setGeometry(window.screen().availableGeometry())
+    work_area = window.screen().availableGeometry()
+    scale = window.devicePixelRatioF()
+    target_2k = QSize(round(2560 / scale), round(1440 / scale))
+    sizes = [("default", None), ("native_work_area", work_area.size())]
+    if target_2k != work_area.size() and target_2k.boundedTo(work_area.size()) == target_2k:
+        sizes.append(("native_2k", target_2k))
+    for label, size in sizes:
+        if size is not None:
+            margin_x = (work_area.width() - size.width()) // 2
+            margin_y = (work_area.height() - size.height()) // 2
+            window.setGeometry(
+                work_area.x() + margin_x, work_area.y() + margin_y, size.width(), size.height()
+            )
             _flush()
             wait_ms(230)
+        visible = sum(not widget.visibleRegion().isEmpty() for widget in widgets)
+        if not window.windowHandle().isExposed():
+            raise RuntimeError(f"{label} 的原生窗口未暴露。")
+        samples = _scroll_samples(pane, steps)
+        if len(samples["samples_ms"]) != steps or not window.windowHandle().isExposed():
+            raise RuntimeError(f"{label} 未完成 {steps} 次有效的原生滚动位移。")
         result[label] = {
-            "window": window.size().toTuple(),
+            **_window_size(window),
             "viewport": pane.viewport().size().toTuple(),
-            "visible_widgets": sum(not widget.visibleRegion().isEmpty() for widget in widgets),
-            **_scroll_samples(pane, steps),
+            "visible_widgets": visible,
+            **samples,
         }
     window.close()
     window.deleteLater()

@@ -103,8 +103,8 @@ class Switch(QAbstractButton):
         # 动画驱动值
         self._thumb_t = 1.0 if is_selected else 0.0  # 0 = 关,1 = 开
         self._press_t = 0.0  # 按压拉伸进度: 0 = 静态宽, 1 = 按压宽
-        self._bg_color = self._unchecked_bg()
         self._target_bg = self._checked_bg() if is_selected else self._unchecked_bg()
+        self._bg_color = QColor(self._target_bg)
 
         # 动画 runners (tween_value 会挂到这些 attr 上)
         self._thumb_anim_runner = None

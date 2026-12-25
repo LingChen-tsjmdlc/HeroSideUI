@@ -180,21 +180,16 @@ class TestOverlays:
         carousel.set_show_controls(False)
         assert carousel._previous.isHidden() and carousel._next.isHidden()
 
-    def test_two_pages_leave_a_gap_between_the_capsule_and_dot(self, qtbot):
-        """两页时保留完整间距，两个标记各自可见且可点击。"""
-        carousel = Carousel([QWidget(), QWidget()], disable_animation=True)
-        _host = _show(qtbot, carousel)
-        indicator = carousel._indicator_surface
-        first, second = indicator._marks
-        assert second.x - first.x == pytest.approx(25)
-
-        for index in (0, 1, 0):
-            qtbot.mouseClick(indicator._active_buttons[index], Qt.MouseButton.LeftButton)
-            assert carousel.current_index() == index
-            pill, _ = indicator._pill_path()
-            other = indicator._marks[1 - index]
-            bounds = pill.boundingRect()
-            assert abs(other.x - bounds.center().x()) > bounds.width() / 2 + other.radius
+    def test_arrows_stay_above_pages_populated_before_show(self, qtbot):
+        """先填充页面再显示时，箭头仍可命中。"""
+        carousel = Carousel(disable_animation=True, loop=True)
+        for _ in range(3):
+            carousel.add_slide(QWidget())
+        _show(qtbot, carousel)
+        _hover(carousel, True)
+        viewport = carousel._viewport
+        arrow = carousel._next
+        assert viewport.childAt(arrow.geometry().center()) is arrow
 
     def test_counter_rolls_digits_and_keeps_latest_requested_page(self, qtbot):
         """跨十进位只滚动变化的位，快速切换时继续最新页码。"""
@@ -222,15 +217,15 @@ class TestOverlays:
         carousel.set_current_index(2, animate=False)
         assert counter._roll is None and counter._start == counter._target == (3, 12)
 
-    def test_indicator_stays_bottom_center_and_selected_dot_lengthens(self, qtbot):
-        """验证指示器底部居中并拉长选中的圆点。"""
+    def test_indicator_stays_bottom_center_with_active_pill(self, qtbot):
+        """验证静止选中项是条形，且指示带保持底部居中。"""
         carousel = Carousel([QWidget(), QWidget(), QWidget()], disable_animation=True)
         host = _show(qtbot, carousel)
         view, indicator = carousel._viewport, carousel._indicator_surface
         first, second, third = indicator._active_buttons.values()
         assert first.isChecked() and first.width() == second.width() == third.width()
         initial = indicator.pill_rect()
-        assert initial.width() == 24
+        assert (initial.width(), initial.height()) == (24, 8)
         second.click()
         assert second.isChecked() and indicator.pill_rect().center().x() > initial.center().x()
         second.click()
@@ -246,31 +241,6 @@ class TestOverlays:
         old = indicator.x()
         host.resize(680, 340)
         assert indicator.x() > old
-
-    def test_dot_spring_stretches_and_retargets_without_moving_hit_areas(self, qtbot):
-        """前后缘有速度差，反向时延续当前画面和速度。"""
-        carousel = Carousel([QWidget(), QWidget(), QWidget()])
-        _host = _show(qtbot, carousel)
-        indicator = carousel._indicator_surface
-        initial = indicator.pill_rect()
-        targets = [dot.geometry() for dot in indicator._active_buttons.values()]
-
-        assert carousel.go_next()
-        runner = indicator._motion
-        runner.setCurrentTime(65)
-        moving = indicator.pill_rect()
-        assert moving.width() > initial.width()
-        assert moving.center().x() > initial.center().x()
-        assert [dot.geometry() for dot in indicator._active_buttons.values()] == targets
-
-        edges = indicator._edges
-        assert carousel.go_previous()
-        assert indicator.pill_rect() == moving and indicator._edges == edges
-        runner = indicator._motion
-        runner.setCurrentTime(runner.duration())
-        assert indicator.pill_rect() == initial
-        carousel.set_current_index(2, animate=False)
-        assert indicator._motion is None
 
     def test_wheel_rolls_and_fades_at_both_edges(self, qtbot):
         """中央圆点随翻页移动，两侧同时缩小、压缩间距并淡出。"""

@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QAbstractButton, QHBoxLayout, QWidget
 from ...animation import PressScaleEffect
 from ...core.text_style import make_text_qfont
 from ...themes import PAGINATION_SIZES
-from ...utils import load_svg_icon
+from ...utils.icon_utils import _SvgIconLabel
 from ._constants import PaginationItemType
 from ._ellipsis_icon import _DotsIcon
 from ._palette import (
@@ -95,9 +95,7 @@ class _PaginationItem(QAbstractButton):
 
     def _setup_chevron(self):
         """PREV/NEXT 按钮的 chevron 图标。"""
-        from PySide6.QtWidgets import QLabel
-
-        lbl = QLabel(self)
+        lbl = _SvgIconLabel(self)
         lbl.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._icon_label = lbl
@@ -246,12 +244,8 @@ class _PaginationItem(QAbstractButton):
             name = "heroicons--chevron-left"
         else:
             name = "heroicons--chevron-right"
-        from PySide6.QtWidgets import QLabel
-
-        if isinstance(self._icon_label, QLabel):
-            pm = load_svg_icon(name, size=size, color=color)
-            self._icon_label.setPixmap(pm)
-            self._icon_label.setFixedSize(size, size)
+        self._icon_label._set_svg(name, size, color)
+        self._icon_label.setFixedSize(size, size)
 
     # ============================================================
     # 鼠标事件 (driving press scale + DOTS hover icon swap)

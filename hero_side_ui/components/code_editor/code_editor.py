@@ -269,7 +269,7 @@ class CodeEditor(QWidget):
         self._last_notified_text = self.value()
         self._edit.cursorPositionChanged.connect(self._on_cursor)
         self._edit.textChanged.connect(self._on_text_changed)
-        self._edit.verticalScrollBar().valueChanged.connect(lambda _v: self._sync_gutter())
+        self._edit.updateRequest.connect(self._on_viewport_update)
 
         self._clamp_lines(initial=True)
         self._rescan_highlight()
@@ -484,6 +484,15 @@ class CodeEditor(QWidget):
         # 当前行的标识只由行号栏变色承担（gutter_current），编辑区不加背景
         self._sync_gutter()
 
+    def _on_viewport_update(self, _rect, _dy: int) -> None:
+        """在视口更新后对齐行号。
+
+        Args:
+            _rect: 视口更新区域。
+            _dy: 垂直滚动位移。
+        """
+        self._sync_gutter()
+
     def _visible_metrics(self) -> tuple[int, int, int]:
         """取 (首行 y, 首行号, 总行数)。
 
@@ -639,6 +648,7 @@ class CodeEditor(QWidget):
         self._apply_palette()
         if self._highlighter is not None:
             self._highlighter.set_theme(self._theme)
+        self._invalidate_metrics()
         self._on_cursor()
 
     # ------------------------------------------------------------

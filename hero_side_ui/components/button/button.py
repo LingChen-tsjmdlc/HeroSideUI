@@ -9,6 +9,8 @@ from PySide6.QtWidgets import QPushButton
 from ...animation import PressScaleEffect
 from ...core import FontProvider, ThemeProvider
 from ...core.style_apply import apply_font, apply_stylesheet
+from ...icons import IconNotFoundError
+from ...icons._snapshot import tinted_icon
 from ...themes import (
     BUTTON_SIZES,
     HEROUI_COLORS,
@@ -607,7 +609,10 @@ class Button(ButtonConfigMixin, ButtonVisualMixin, QPushButton):
         Returns:
             适用于按钮当前状态的图标。
         """
-        return QIcon(load_svg_icon(self._icon_src, size=size, color=color))
+        try:
+            return tinted_icon(self._icon_src, size, color)
+        except (FileNotFoundError, IconNotFoundError):
+            return QIcon(load_svg_icon(self._icon_src, size=size, color=color))
 
     def enterEvent(self, event):
         """记录悬停状态并刷新图标颜色。

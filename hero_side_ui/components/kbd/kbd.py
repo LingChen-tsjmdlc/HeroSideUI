@@ -9,7 +9,6 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
-    QLabel,
     QSizePolicy,
     QWidget,
 )
@@ -23,7 +22,7 @@ from ...themes import (
     VALID_KBD_RADII,
     VALID_KBD_SIZES,
 )
-from ...utils.icon_utils import load_svg_icon
+from ...utils.icon_utils import _SvgIconLabel
 from ..text import Text
 from ._keys import (
     KBD_KEY_NAMES,
@@ -50,7 +49,7 @@ DEFAULT_RADIUS_BY_SIZE = {
 # ============================================================
 
 
-class _KbdIconLabel(QLabel):
+class _KbdIconLabel(_SvgIconLabel):
     """SVG icon 渲染槽，跟主题着色，垂直居中对齐文字。"""
 
     def __init__(
@@ -86,9 +85,8 @@ class _KbdIconLabel(QLabel):
         Args:
             color: 新图标颜色。
         """
-        pm = load_svg_icon(self._icon_name, size=self._size, color=color)
-        self.setPixmap(pm)
-        self.setFixedSize(pm.size())
+        self._set_svg(self._icon_name, self._size, color)
+        self.setFixedSize(self._size, self._size)
 
 
 # ============================================================

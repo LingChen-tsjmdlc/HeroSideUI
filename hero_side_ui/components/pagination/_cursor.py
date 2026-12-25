@@ -25,7 +25,7 @@ class _CursorWidget(QWidget):
         self._radius_px = 8
         # 当前帧 scale (1.0 ~ 1.1)
         self._scale = 1.0
-        # 内部 opacity 字段;真正淡入由父组件外加 QGraphicsOpacityEffect 负责
+        # 首次显示时的绘制透明度
         self._opacity = 1.0
         # item 实际尺寸 (paint 基准, widget geometry 比这个大,留 pad 给 scale 扩张)
         self._item_w = 0
@@ -130,7 +130,11 @@ class _CursorWidget(QWidget):
         self.update()
 
     def set_opacity(self, opacity: float):
-        """设置内部 opacity（0~1，真正淡入由父级 QGraphicsOpacityEffect 负责）。"""
+        """设置当前帧的绘制不透明度。
+
+        Args:
+            opacity: 不透明度，范围为 0 到 1。
+        """
         self._opacity = max(0.0, min(1.0, float(opacity)))
         self.update()
 

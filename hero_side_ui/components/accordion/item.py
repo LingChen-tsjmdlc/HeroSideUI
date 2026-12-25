@@ -9,7 +9,6 @@ from PySide6.QtWidgets import (
     QFrame,
     QGraphicsOpacityEffect,
     QHBoxLayout,
-    QLabel,
     QVBoxLayout,
     QWidget,
 )
@@ -17,6 +16,7 @@ from PySide6.QtWidgets import (
 from ...animation import CollapseAnimation, tween_property
 from ...themes import ACCORDION_SIZES, HEROUI_COLORS, RADIUS
 from ...themes.theme_values import get_content_background
+from ...utils.icon_utils import _SvgIconLabel
 from ..text import Text
 from ._indicator import _IndicatorWidget
 
@@ -94,6 +94,7 @@ class AccordionItem(QWidget):
         self._show_divider = True
 
         self._setup_ui(content_widget, content_text)
+        self._render_start_icon()
 
     def _setup_ui(self, content_widget: QWidget | None, content_text: str):
         """构建标题栏、折叠内容区与分割线的 UI 结构。
@@ -120,7 +121,7 @@ class AccordionItem(QWidget):
         trigger_layout.setSpacing(8)
 
         # start_icon（标题左侧图标）
-        self._start_icon_label = QLabel(self._trigger)
+        self._start_icon_label = _SvgIconLabel(self._trigger)
         self._start_icon_label.setFixedSize(20, 20)
         if self._start_icon_name:
             self._start_icon_label.show()
@@ -479,19 +480,17 @@ class AccordionItem(QWidget):
         self._render_start_icon()
 
     def _render_start_icon(self):
-        """按当前主题与尺寸档位绘制左侧图标，无图标时不处理。"""
+        """按当前主题与尺寸档位刷新左侧图标。"""
         if not self._start_icon_name:
+            self._start_icon_label.clear()
+            self._start_icon_label.hide()
             return
-        from ...utils import load_svg_icon
-
         is_dark = self._theme == "dark"
         dc = HEROUI_COLORS["default"]
         size = ACCORDION_SIZES.get(self._size, ACCORDION_SIZES["md"])["indicator_size"]
         color = QColor(dc[400] if is_dark else dc[500])
         self._start_icon_label.setFixedSize(size, size)
-        self._start_icon_label.setPixmap(
-            load_svg_icon(self._start_icon_name, size=size, color=color)
-        )
+        self._start_icon_label._set_svg(self._start_icon_name, size, color)
         self._start_icon_label.show()
 
     def set_end_icon(self, icon_name: str):

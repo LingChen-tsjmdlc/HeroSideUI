@@ -28,7 +28,8 @@ VALID_COLORS = (
     "danger",
 )
 _HOVER_EVENTS = (QEvent.Type.Enter, QEvent.Type.Leave)
-_BAR_EVENTS = (*_HOVER_EVENTS, QEvent.Type.Polish)
+_BAR_SETUP_EVENTS = (QEvent.Type.Polish, QEvent.Type.ShowToParent)
+_BAR_EVENTS = (*_HOVER_EVENTS, *_BAR_SETUP_EVENTS)
 _QSS_START = "/* HEROSIDEUI_SCROLLSTYLE_BEGIN */"
 _QSS_END = "/* HEROSIDEUI_SCROLLSTYLE_END */"
 
@@ -462,8 +463,7 @@ QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {{
     def eventFilter(self, obj, event):
         """拦截 QScrollBar 的 Enter/Leave 以驱动 hover 动画。"""
         kind = event.type()
-        if kind == QEvent.Type.Polish and isinstance(obj, QScrollBar):
-            self._known_bars.add(obj)
+        if kind in _BAR_SETUP_EVENTS and isinstance(obj, QScrollBar):
             self._reapply_bar_style(
                 obj, float(getattr(obj, "_hs_scroll_progress", 0.0) or 0.0), use_static=True
             )

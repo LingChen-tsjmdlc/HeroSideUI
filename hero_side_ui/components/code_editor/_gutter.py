@@ -48,6 +48,15 @@ class _Gutter(QWidget):
             visible_from: 首个可见行号。
             visible_to: 末个可见行号。
         """
+        if (
+            self._font == font
+            and self._line_height == line_height
+            and self._current_line == current_line
+            and self._first_visible_top == first_block_top
+            and self._visible_from == visible_from
+            and self._visible_to == visible_to
+        ):
+            return
         self._font = font
         self._line_height = line_height
         self._current_line = current_line

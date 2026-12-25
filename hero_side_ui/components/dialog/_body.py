@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPixmap
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtCore import QEvent, QRectF, Qt
+from PySide6.QtGui import QColor, QPainter, QPixmap
+from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
 from ...themes import DIALOG_ICONS, DIALOG_SPEC, HEROUI_COLORS
 from ...utils import load_svg_icon, safe_delete
+from ...utils.icon_utils import _SvgIconLabel
 from ..text import Text
 
 
@@ -23,10 +24,17 @@ def default_icon_color(icon) -> str:
     return "primary"
 
 
-def _success_pixmap(size: int, hex_color: str) -> QPixmap:
-    """success 图标：语义色圆底 + 白色对勾。"""
-    screen = QGuiApplication.primaryScreen()
-    dpr = screen.devicePixelRatio() if screen else 1.0
+def _success_pixmap(size: int, hex_color: str, dpr: float) -> QPixmap:
+    """合成圆底上的白色对勾。
+
+    Args:
+        size: 逻辑像素边长。
+        hex_color: 圆底颜色。
+        dpr: 目标设备像素比。
+
+    Returns:
+        成功图标快照。
+    """
     pm = QPixmap(round(size * dpr), round(size * dpr))
     pm.setDevicePixelRatio(dpr)
     pm.fill(Qt.GlobalColor.transparent)
@@ -36,26 +44,30 @@ def _success_pixmap(size: int, hex_color: str) -> QPixmap:
     p.setBrush(QColor(hex_color))
     p.drawEllipse(QRectF(0, 0, size, size))
     inner = size * DIALOG_SPEC["success_check_ratio"]
-    check = load_svg_icon(DIALOG_ICONS["success"][0], size=round(inner), color="#ffffff")
+    check = load_svg_icon(DIALOG_ICONS["success"][0], size=round(inner), color="#ffffff", dpr=dpr)
     off = (size - inner) / 2
     p.drawPixmap(QRectF(off, off, inner, inner), check, QRectF(check.rect()))
     p.end()
     return pm
 
 
-def render_icon(name: str, size: int, color: str) -> QPixmap:
+def render_icon(name: str, size: int, color: str, *, dpr: float = 1.0) -> QPixmap:
     """渲染图标。
 
     Args:
         name: 预设图标名（info / success 等），或任意内置图标名 / SVG 路径。
         size: 边长 px。
         color: 语义色名。
+        dpr: 目标屏幕设备像素比。
+
+    Returns:
+        已着色的图标快照。
     """
     hex_color = semantic_hex(color)
     if name == "success":
-        return _success_pixmap(size, hex_color)
+        return _success_pixmap(size, hex_color, dpr)
     file = DIALOG_ICONS[name][0] if name in DIALOG_ICONS else name
-    return load_svg_icon(file, size=size, color=hex_color)
+    return load_svg_icon(file, size=size, color=hex_color, dpr=dpr)
 
 
 class _Body(QWidget):
@@ -85,7 +97,8 @@ class _Body(QWidget):
         self._holder = QWidget(self)
         hl = QVBoxLayout(self._holder)
         hl.setContentsMargins(0, 0, 0, 0)
-        self._icon_label = QLabel(self._holder)
+        self._icon_label = _SvgIconLabel(self._holder)
+        self._icon_label.installEventFilter(self)
         hl.addWidget(self._icon_label)
         row.addWidget(self._holder, 0, Qt.AlignmentFlag.AlignTop)
 
@@ -196,8 +209,35 @@ class _Body(QWidget):
             return
         self._holder.show()
         self._icon_label.setFixedSize(self._icon_size, self._icon_size)
-        self._icon_label.setPixmap(render_icon(icon, self._icon_size, self._color))
+        self._render_icon_label()
         self._icon_label.show()
+
+    def _render_icon_label(self):
+        """以图标槽当前所在屏幕的像素比绘制内置图标。"""
+        label = self._icon_label
+        label._set_svg_pixmap(
+            render_icon(self._icon, self._icon_size, self._color, dpr=label.devicePixelRatioF())
+        )
+
+    def eventFilter(self, watched, event):
+        """图标槽换屏时刷新内置图标。
+
+        Args:
+            watched: 事件目标。
+            event: Qt 事件。
+
+        Returns:
+            基类的事件过滤结果。
+        """
+        if (
+            watched is self._icon_label
+            and event.type() in (QEvent.Type.Show, QEvent.Type.DevicePixelRatioChange)
+            and isinstance(self._icon, str)
+            and self._icon
+            and watched._svg_dpr != watched.devicePixelRatioF()
+        ):
+            self._render_icon_label()
+        return super().eventFilter(watched, event)
 
 
 __all__ = ["_Body", "default_icon_color", "render_icon", "semantic_hex"]

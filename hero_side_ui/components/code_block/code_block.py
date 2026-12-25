@@ -210,7 +210,6 @@ class CodeBlock(QWidget):
         )
         self._code_label.setWordWrap(self._wrap)
         self._code_label.setText(html)
-        self._code_label._code_background = self._code_bg()
         self._sync_scroll_height()
 
     def _sync_scroll_height(self) -> None:

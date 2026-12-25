@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...animation import start_cursor_slide, stop_tween, tween_property
+from ...animation import start_cursor_slide, stop_tween, tween_value
 from ...core import FontProvider, ThemeProvider
 from ...themes import PAGINATION_SIZES
 from ._constants import (
@@ -122,7 +122,6 @@ class Pagination(QWidget):
         self._cursor_anim_runner = None
         self._cursor_fade_runner = None
         self._cursor_first_show = True
-        self._cursor_opacity_effect: QGraphicsOpacityEffect | None = None
         # 待执行的 cursor 移动请求: True=带动画, False=静态, None=无
         self._cursor_pending_animate: bool | None = None
         # 下一次动画路径上 cursor 文字滚动方向 ("up"/"down");
@@ -173,10 +172,6 @@ class Pagination(QWidget):
 
         self._cursor = _CursorWidget(self._wrapper)
         self._cursor.hide()
-        if not self._disable_cursor_animation:
-            self._cursor_opacity_effect = QGraphicsOpacityEffect(self._cursor)
-            self._cursor_opacity_effect.setOpacity(0.0)
-            self._cursor.setGraphicsEffect(self._cursor_opacity_effect)
 
         self.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
 
@@ -653,19 +648,17 @@ class Pagination(QWidget):
 
     def _fade_in_cursor_if_needed(self):
         """首次显示时按设置对 cursor 做淡入（之后直接设为不透明）。"""
-        if self._cursor_opacity_effect is None:
+        if not self._cursor_first_show:
             return
-        animated = self._cursor_first_show and not self._disable_animation
         self._cursor_first_show = False
-        self._cursor.set_opacity(1.0)
-        tween_property(
-            self._cursor_opacity_effect,
+        self._cursor.set_opacity(0.0)
+        tween_value(
+            self,
             "_cursor_fade_runner",
-            b"opacity",
+            0.0,
             1.0,
-            owner=self,
+            self._cursor.set_opacity,
             duration=self.CURSOR_FADE_IN_MS,
-            animated=animated,
         )
 
     # ============================================================

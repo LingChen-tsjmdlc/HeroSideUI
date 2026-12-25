@@ -26,7 +26,7 @@ from ...animation import (
 from ...core import FontProvider, StatePalette, ThemeProvider
 from ...core.scroll_style import _without_scrollbar_stylesheet
 from ...themes import LISTBOX_SIZES, RADIUS
-from ...utils import load_svg_icon, safe_delete
+from ...utils import safe_delete
 from ..text import Text
 from ..text._elided import _ElidedText
 from ._item_palette import _ItemPaletteMixin
@@ -704,9 +704,8 @@ class ListboxItem(_ItemPaletteMixin, _ItemSlotsMixin, QAbstractButton):
         cfg = self._size_cfg()
         size = cfg["title_font_size"] + 2
         c = self._cur_text if self._cur_text.isValid() else StatePalette.text_default(self._theme)
-        pix = load_svg_icon(self._start_src, size=size, color=c)
         label = self._ensure_start_label()
-        label.setPixmap(pix)
+        label._set_svg(self._start_src, size, c)
         label.setFixedSize(size, size)
 
     def _refresh_end_pixmap(self):
@@ -716,9 +715,8 @@ class ListboxItem(_ItemPaletteMixin, _ItemSlotsMixin, QAbstractButton):
         cfg = self._size_cfg()
         size = cfg["title_font_size"] + 2
         c = self._cur_text if self._cur_text.isValid() else StatePalette.text_default(self._theme)
-        pix = load_svg_icon(self._end_src, size=size, color=c)
         label = self._ensure_end_label()
-        label.setPixmap(pix)
+        label._set_svg(self._end_src, size, c)
         label.setFixedSize(size, size)
 
     # ------------------------------------------------------------

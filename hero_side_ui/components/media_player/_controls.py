@@ -294,8 +294,10 @@ class MediaControls(QWidget):
         Args:
             volume: 0 到 1 的音量。
         """
-        with QSignalBlocker(self._volume):
-            self._volume.set_value(round(volume * 100))
+        percent = round(volume * 100)
+        if self._volume.value() != percent:
+            with QSignalBlocker(self._volume):
+                self._volume.set_value(percent)
         self._sync_muted(self._controller.is_muted())
 
     def _sync_muted(self, muted: bool):
@@ -306,7 +308,12 @@ class MediaControls(QWidget):
         """
         if self._mute is not None:
             action = "取消静音" if muted else "静音"
-            self._set_mute_icon(muted or not self._controller.volume())
+            silent = muted or not self._controller.volume()
+            state = (silent, action)
+            if state == getattr(self, "_mute_state", None):
+                return
+            self._mute_state = state
+            self._set_mute_icon(silent)
             self._mute.setAccessibleName(action)
             self._mute.setToolTip(action)
 

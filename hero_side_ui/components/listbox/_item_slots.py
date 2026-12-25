@@ -6,9 +6,10 @@ from unicodedata import bidirectional
 
 from PySide6.QtCore import QPointF, QRect, QSize, Qt
 from PySide6.QtGui import QFontMetrics, QFontMetricsF, QPainter, QStaticText, QTransform
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout
+from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout
 
 from ...core import FontProvider, make_text_qfont
+from ...utils.icon_utils import _SvgIconLabel
 from ..text import Text
 from ..text._elided import _ElidedText
 
@@ -229,28 +230,28 @@ class _ItemSlotsMixin:
         )
         label.setVisible(bool(self._shortcut) and self.width() >= required_width)
 
-    def _ensure_start_label(self) -> QLabel:
+    def _ensure_start_label(self) -> _SvgIconLabel:
         """按需创建前置图标标签，置于布局最左。
 
         Returns:
-            QLabel: 前置图标标签（已存在则原样返回）。
+            _SvgIconLabel: 前置图标标签（已存在则原样返回）。
         """
         if self._start_label is None:
-            label = QLabel(self)
+            label = _SvgIconLabel(self)
             label.setAttribute(Qt.WA_TranslucentBackground, True)
             label.hide()
             self._h.insertWidget(0, label, 0, Qt.AlignVCenter)
             self._start_label = label
         return self._start_label
 
-    def _ensure_end_label(self) -> QLabel:
+    def _ensure_end_label(self) -> _SvgIconLabel:
         """按需创建后置图标标签，位于后置内容区、对勾槽之前。
 
         Returns:
-            QLabel: 后置图标标签（已存在则原样返回）。
+            _SvgIconLabel: 后置图标标签（已存在则原样返回）。
         """
         if self._end_label is None:
-            label = QLabel(self)
+            label = _SvgIconLabel(self)
             label.setAttribute(Qt.WA_TranslucentBackground, True)
             label.hide()
             self._h.addWidget(label, 0, Qt.AlignVCenter)

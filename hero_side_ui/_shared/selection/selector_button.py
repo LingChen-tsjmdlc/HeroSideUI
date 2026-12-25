@@ -1,6 +1,6 @@
 """Select 与 Autocomplete 共用的旋转触发按钮。"""
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import QPushButton
 
@@ -22,21 +22,23 @@ class SelectorButton(QPushButton):
         self.setFlat(True)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         self._pixmap = None
+        self._svg_icon = None
+        self._svg_dpr = 0.0
         self._icon_x = self._icon_y = 0
         self._angle = 0.0
         self._angle_anim_runner = None
 
-    def set_pixmap(self, pix):
-        """设置按钮图标并触发重绘。
+    def set_svg_icon(self, icon, size: int):
+        """设置旋转用的图标。
 
         Args:
-            pix: 要绘制的图标位图。
+            icon: 矢量图标。
+            size: 逻辑像素边长。
         """
-        self._pixmap = pix
-        if pix is not None:
-            ratio = pix.devicePixelRatio()
-            self._icon_x = int(-pix.width() / ratio / 2)
-            self._icon_y = int(-pix.height() / ratio / 2)
+        self._svg_icon = icon
+        self._svg_size = QSize(size, size)
+        self._icon_x = self._icon_y = -(size // 2)
+        self._svg_dpr = 0.0
         self.update()
 
     def angle(self):
@@ -76,7 +78,14 @@ class SelectorButton(QPushButton):
         Args:
             event: Qt 绘制事件。
         """
-        if self._pixmap is None or self._pixmap.isNull():
+        if self._svg_icon is None or self._svg_icon.isNull():
+            return
+        dpr = self.devicePixelRatioF()
+        if self._svg_dpr != dpr:
+            self._pixmap = self._svg_icon.pixmap(self._svg_size, dpr)
+            self._pixmap.setDevicePixelRatio(dpr)
+            self._svg_dpr = dpr
+        if self._pixmap.isNull():
             return
         painter = QPainter(self)
         center_x, center_y = self.width() / 2, self.height() / 2

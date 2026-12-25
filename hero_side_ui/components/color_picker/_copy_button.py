@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QPushButton, QWidget
 from ...animation import tween_value
 from ...themes import HEROUI_COLORS
 from ...utils import load_svg_icon
+from ...utils.icon_utils import _load_svg_qicon
 from ..button import Button
 
 _FADE_MS = 250
@@ -100,12 +101,14 @@ class CopyButton(Button):
             return
         size = self.iconSize().width()
         green = HEROUI_COLORS["success"][400 if self._theme == "dark" else 600]
-        check = load_svg_icon("lucide--check", size=size, color=green)
         if self._check_opacity == 1:
-            QPushButton.setIcon(self, QIcon(check))
+            QPushButton.setIcon(self, _load_svg_qicon("lucide--check", size, green))
             return
-        source = load_svg_icon(self._icon_src, size=size, color=self._resolve_icon_color())
+        dpr = self.devicePixelRatioF()
+        check = load_svg_icon("lucide--check", size=size, color=green, dpr=dpr)
+        source = load_svg_icon(self._icon_src, size=size, color=self._resolve_icon_color(), dpr=dpr)
         frame = QPixmap(check.size())
+        frame.setDevicePixelRatio(dpr)
         frame.fill(Qt.GlobalColor.transparent)
         with QPainter(frame) as painter:
             painter.setOpacity(1 - self._check_opacity)

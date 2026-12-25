@@ -204,14 +204,14 @@ def clip_to_host(popup: QWidget, anchor: QWidget | None) -> None:
         anchor: 触发浮层的控件。
     """
     rect = host_rect(anchor) if anchor is not None and shiboken6.isValid(anchor) else None
-    if rect is None:
-        popup.clearMask()
+    if rect is None or rect.contains(QRect(popup.mapToGlobal(QPoint()), popup.size())):
+        if not popup.mask().isEmpty():
+            popup.clearMask()
         return
     local = QRect(popup.mapFromGlobal(rect.topLeft()), rect.size()).intersected(popup.rect())
-    if local == popup.rect():
-        popup.clearMask()
-    else:
-        popup.setMask(QRegion(local))
+    mask = QRegion(local)
+    if popup.mask() != mask:
+        popup.setMask(mask)
 
 
 def space_below(widget: QWidget, margins: tuple = (0, 0, 0, 0)) -> int:

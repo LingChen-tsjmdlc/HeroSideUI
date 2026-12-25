@@ -12,7 +12,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QWidget
 
 from ...animation import tween_property
-from ...core import ThemeProvider, make_text_qfont
+from ...core import FontProvider, ThemeProvider, make_text_qfont
 from ...core.shadow_paint import layers_for, paint_inset, paint_shadow, tier_margin
 from ...themes import HEROUI_COLORS, RADIUS, TOOLTIP_SIZES
 from ...themes.theme_values import get_color_foreground, get_foreground, get_popup_background
@@ -47,14 +47,8 @@ class SliderThumbTip(QWidget):
             size: 尺寸档位。
             theme: 主题模式，auto 跟随 ThemeProvider。
             disable_animation: 是否关闭淡入淡出。
-
-        Note:
-            size 非法时回退到 md；parent 只用作 anchor，控件实际以 parent=None
-            创建为独立窗口以免被 canvas 裁剪；淡入淡出走 windowOpacity。
         """
-        # 顶层 widget：parent=None 让它独立窗口，不被 canvas 裁剪
         super().__init__(None)
-        # 记录 anchor widget（canvas）做 mapToGlobal
         self._anchor: QWidget = parent
 
         self._color = color
@@ -64,7 +58,7 @@ class SliderThumbTip(QWidget):
         self._disable_animation = disable_animation
 
         self._text = ""
-        # 顶层无装饰 + 透明背景 + 不抢焦点
+        self._layout_dirty = True
         self.setWindowFlags(
             Qt.WindowType.ToolTip
             | Qt.WindowType.FramelessWindowHint
@@ -75,8 +69,6 @@ class SliderThumbTip(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-
-        # 淡入淡出 —— 顶层窗口用 windowOpacity
         self.setWindowOpacity(0.0)
         self._opacity_target = 0.0
         self._anim = None
@@ -84,6 +76,9 @@ class SliderThumbTip(QWidget):
 
         self.hide()
 
+        fonts = FontProvider.instance()
+        fonts.family_changed.connect(self._invalidate_layout)
+        fonts.base_size_changed.connect(self._invalidate_layout)
         if self._theme_mode == "auto":
             ThemeProvider.instance().theme_changed.connect(self._on_theme_changed)
 
@@ -154,7 +149,13 @@ class SliderThumbTip(QWidget):
         if text == self._text:
             return
         self._text = text
-        self._relayout()
+        self._invalidate_layout()
+
+    def _invalidate_layout(self):
+        """在文字或全局字体变化后重算提示尺寸。"""
+        self._layout_dirty = True
+        if not self.isHidden():
+            self._relayout()
         self.update()
 
     def _font(self):
@@ -184,6 +185,7 @@ class SliderThumbTip(QWidget):
         body_h = text_h + pad * 2
         # 总尺寸 = body + 底部箭头 + 阴影留白（四周）
         margin = tier_margin(_SHADOW_TIER)
+        self._layout_dirty = False
         self.resize(body_w + margin * 2, body_h + _ARROW + margin * 2)
 
     # ---- 位置 ----
@@ -193,7 +195,8 @@ class SliderThumbTip(QWidget):
         Args:
             thumb_top_center: 滑块顶部中心在锚点控件内的坐标。
         """
-        self._relayout()
+        if self._layout_dirty:
+            self._relayout()
         w = self.width()
         h = self.height()
         gp = self._anchor.mapToGlobal(QPoint(int(thumb_top_center.x()), int(thumb_top_center.y())))
@@ -202,7 +205,8 @@ class SliderThumbTip(QWidget):
         arrow_tip_in_widget = h - tier_margin(_SHADOW_TIER)
         x = gp.x() - w // 2
         y = gp.y() - _GAP - arrow_tip_in_widget
-        self.move(x, y)
+        if self.x() != x or self.y() != y:
+            self.move(x, y)
         clip_to_host(self, self._anchor)
         if not self.isVisible() or self._opacity_target != 1.0:
             self.show()

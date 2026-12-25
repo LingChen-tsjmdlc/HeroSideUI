@@ -4,7 +4,6 @@ from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QGraphicsOpacityEffect,
-    QLabel,
     QPushButton,
     QSizePolicy,
     QWidget,
@@ -13,7 +12,8 @@ from PySide6.QtWidgets import (
 from ...core.style_apply import apply_font, apply_stylesheet
 from ...themes import HEROUI_COLORS, RADIUS
 from ...themes.width import SUGGESTED_WIDTH
-from ...utils import hex_to_rgba, load_svg_icon
+from ...utils import hex_to_rgba
+from ...utils.icon_utils import _load_svg_qicon, _SvgIconLabel
 from .fg_override import input_fg_overrides
 from .width_mixin import release_width_floor
 
@@ -252,8 +252,7 @@ class InputStylingMixin:
         if self._is_clearable:
             ic_size = size_config["clear_icon_size"]
             ic_color = QColor(dc[400] if is_dark else dc[500])
-            pix = load_svg_icon("heroicons--x-circle-solid", size=ic_size, color=ic_color)
-            self._clear_btn.setIcon(pix)
+            self._clear_btn.setIcon(_load_svg_qicon("heroicons--x-circle-solid", ic_size, ic_color))
             if not theme_only:
                 self._clear_btn.setIconSize(QSize(ic_size, ic_size))
                 self._clear_btn.setFixedSize(ic_size + 4, ic_size + 4)
@@ -645,11 +644,10 @@ def fill_slot(slot, slot_layout, content, on_click, icon_size, is_dark, dc, *, t
         existing = slot_layout.itemAt(0).widget()
         if existing is not None and existing.property("_hs_internal") is True:
             icon_color = QColor(dc[400] if is_dark else dc[500])
-            pix = load_svg_icon(content, size=icon_size, color=icon_color)
             if isinstance(existing, QPushButton):
-                existing.setIcon(pix)
+                existing.setIcon(_load_svg_qicon(content, icon_size, icon_color))
             else:
-                existing.setPixmap(pix)
+                existing._set_svg(content, icon_size, icon_color)
             return
 
     while slot_layout.count():
@@ -674,25 +672,25 @@ def fill_slot(slot, slot_layout, content, on_click, icon_size, is_dark, dc, *, t
         return
 
     icon_color = QColor(dc[400] if is_dark else dc[500])
-    pix = load_svg_icon(str(content), size=icon_size, color=icon_color)
+    name = str(content)
 
     if on_click is not None:
         btn = QPushButton()
         btn.setProperty("_hs_internal", True)
         btn.setFlat(True)
         btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn.setIcon(pix)
+        btn.setIcon(_load_svg_qicon(name, icon_size, icon_color))
         btn.setIconSize(QSize(icon_size, icon_size))
         btn.setFixedSize(icon_size + 4, icon_size + 4)
         apply_stylesheet(btn, "QPushButton { background: transparent; border: none; padding: 0; }")
         btn.clicked.connect(on_click)
         slot_layout.addWidget(btn, 0, Qt.AlignmentFlag.AlignVCenter)
     else:
-        lbl = QLabel()
+        lbl = _SvgIconLabel(slot)
         lbl.setProperty("_hs_internal", True)
         lbl.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         lbl.setFixedSize(icon_size, icon_size)
-        lbl.setPixmap(pix)
+        lbl._set_svg(name, icon_size, icon_color)
         slot_layout.addWidget(lbl, 0, Qt.AlignmentFlag.AlignVCenter)
 
     slot.show()

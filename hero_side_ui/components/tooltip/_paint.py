@@ -105,20 +105,32 @@ class _TooltipPaintMixin:
         a = ARROW_SIZE
         path = QPainterPath()
         inset = ARROW_INSET
-        edge_offset = 10
+        shift = self._arrow_shift  # type: ignore[attr-defined]
+
+        def center(start: float, end: float, delta: int) -> float:
+            """补偿主体避边后的箭头位置。
+
+            Args:
+                start: 可用边的起点。
+                end: 可用边的终点。
+                delta: 箭头需要补偿的位移。
+
+            Returns:
+                箭头中心坐标。
+            """
+            inset = min(10, (end - start) / 2)
+            if place.endswith("-start"):
+                origin = start + inset
+            elif place.endswith("-end"):
+                origin = end - inset
+            else:
+                origin = (start + end) / 2
+            return max(start + inset, min(origin + delta, end - inset))
 
         if place.startswith("top"):
             base_y = content_rect.bottom() - inset
             tip_y = content_rect.bottom() + a
-            cx = (
-                content_rect.left() + edge_offset
-                if "start" in place
-                else (
-                    content_rect.right() - edge_offset
-                    if "end" in place
-                    else content_rect.center().x()
-                )
-            )
+            cx = center(content_rect.left(), content_rect.right(), shift.x())
             path.moveTo(cx - a, base_y)
             path.lineTo(cx + a, base_y)
             path.lineTo(cx, tip_y)
@@ -127,15 +139,7 @@ class _TooltipPaintMixin:
         elif place.startswith("bottom"):
             base_y = content_rect.top() + inset
             tip_y = content_rect.top() - a
-            cx = (
-                content_rect.left() + edge_offset
-                if "start" in place
-                else (
-                    content_rect.right() - edge_offset
-                    if "end" in place
-                    else content_rect.center().x()
-                )
-            )
+            cx = center(content_rect.left(), content_rect.right(), shift.x())
             path.moveTo(cx - a, base_y)
             path.lineTo(cx + a, base_y)
             path.lineTo(cx, tip_y)
@@ -144,15 +148,7 @@ class _TooltipPaintMixin:
         elif place.startswith("left"):
             base_x = content_rect.right() - inset
             tip_x = content_rect.right() + a
-            cy = (
-                content_rect.top() + edge_offset
-                if "start" in place
-                else (
-                    content_rect.bottom() - edge_offset
-                    if "end" in place
-                    else content_rect.center().y()
-                )
-            )
+            cy = center(content_rect.top(), content_rect.bottom(), shift.y())
             path.moveTo(base_x, cy - a)
             path.lineTo(base_x, cy + a)
             path.lineTo(tip_x, cy)
@@ -161,15 +157,7 @@ class _TooltipPaintMixin:
         elif place.startswith("right"):
             base_x = content_rect.left() + inset
             tip_x = content_rect.left() - a
-            cy = (
-                content_rect.top() + edge_offset
-                if "start" in place
-                else (
-                    content_rect.bottom() - edge_offset
-                    if "end" in place
-                    else content_rect.center().y()
-                )
-            )
+            cy = center(content_rect.top(), content_rect.bottom(), shift.y())
             path.moveTo(base_x, cy - a)
             path.lineTo(base_x, cy + a)
             path.lineTo(tip_x, cy)

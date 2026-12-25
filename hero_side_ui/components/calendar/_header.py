@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QTransform
 from PySide6.QtWidgets import QHBoxLayout, QSizePolicy, QWidget
 
 from ...animation import tween_value
-from ...utils import load_svg_icon
+from ...utils.icon_utils import _SvgIconLabel
 from ..button import Button
 from ..text import Text
 
@@ -31,12 +30,9 @@ class _TitleButton(QWidget):
             chevron 鼠标穿透，点击事件落到底层 Button 统一处理。
         """
         super().__init__(parent)
-        from PySide6.QtWidgets import QLabel
-
         self._theme = theme
         self._expanded = False
         self._angle = 0.0
-        self._base_pixmap = None
 
         # 底层用真正的 Button 组件承载文字 + 交互 + full 圆角
         self._btn = Button(
@@ -45,10 +41,11 @@ class _TitleButton(QWidget):
         self._btn.clicked.connect(self.clicked.emit)
 
         # 右侧 chevron（叠加，鼠标穿透，随点击落到底层 Button）
-        self._chevron = QLabel(self._btn)
+        self._chevron = _SvgIconLabel(self._btn)
         self._chevron.setFixedSize(16, 16)
+        self._chevron.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._chevron.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        self._load_base_pixmap()
+        self._load_chevron()
 
         # chevron 旋转动画（0°→180°）
         self._rot_anim = None
@@ -58,20 +55,9 @@ class _TitleButton(QWidget):
         lay.setSpacing(0)
         lay.addWidget(self._btn)
 
-    def _load_base_pixmap(self) -> None:
-        """加载未旋转的 chevron 底图并按当前角度应用。"""
-        self._base_pixmap = load_svg_icon("heroicons--chevron-down", size=16, color=None)
-        self._apply_rotation()
-
-    def _apply_rotation(self) -> None:
-        """按 _angle 旋转底图并写回 chevron。"""
-        if self._base_pixmap is None:
-            return
-        transform = QTransform().rotate(self._angle)
-        rotated = self._base_pixmap.transformed(
-            transform, Qt.TransformationMode.SmoothTransformation
-        )
-        self._chevron.setPixmap(rotated)
+    def _load_chevron(self) -> None:
+        """按当前主题与角度刷新箭头。"""
+        self._chevron._set_svg("heroicons--chevron-down", 16, rotate=self._angle)
 
     def _on_rot_tick(self, v) -> None:
         """旋转补间回调：写入角度并重应用。
@@ -80,7 +66,7 @@ class _TitleButton(QWidget):
             v: 当前角度值（0 ~ 180）。
         """
         self._angle = float(v)
-        self._apply_rotation()
+        self._chevron._set_svg_rotation(self._angle)
 
     def _position_chevron(self) -> None:
         """把 chevron 贴到 Button 右内侧并垂直居中。"""
@@ -138,7 +124,7 @@ class _TitleButton(QWidget):
         """
         self._theme = theme
         self._btn.set_theme(theme)
-        self._load_base_pixmap()
+        self._load_chevron()
         self._position_chevron()
 
 

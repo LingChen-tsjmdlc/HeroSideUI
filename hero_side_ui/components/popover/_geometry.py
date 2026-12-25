@@ -132,17 +132,17 @@ class _PopoverGeometryMixin:
                 place = f"{direction}-{align}" if align else direction
                 candidates.extend((place, self._flip_placement(place)))
 
-        best = None  # (越界量, 序号, placement)
-        for idx, cand in enumerate(candidates):
-            _pos, body = self._layout_for(cand, tr_pos, tr_w, tr_h)
-            # _layout_for 已切到该方位，边距（含箭头所在边）与之一致
+        best = None
+        for cand in candidates:
+            pos, body = self._layout_for(cand, tr_pos, tr_w, tr_h)
             miss = overflow(body, popup_area(trigger, self._frame_margins()))
             if best is None or miss < best[0]:
-                best = (miss, idx, cand)
+                best = (miss, cand)
             if miss == 0:
-                break
-        chosen = best[2]
-        pos, body = self._layout_for(chosen, tr_pos, tr_w, tr_h)
+                return pos
+        chosen = best[1]
+        if self._actual_placement != chosen:
+            pos, body = self._layout_for(chosen, tr_pos, tr_w, tr_h)
         if getattr(self, "_allow_flip", True):
             area = popup_area(trigger, self._frame_margins())
             # 宿主可能高于屏幕，触发器滚入窗口后仍在屏幕外；翻转后还需限位。

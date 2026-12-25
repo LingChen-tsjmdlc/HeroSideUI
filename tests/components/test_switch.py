@@ -34,6 +34,17 @@ class TestSwitchInit:
         assert s.isChecked() is True
         assert s._thumb_t == 1.0
 
+    @pytest.mark.parametrize("theme", ["light", "dark"])
+    def test_selected_track_color_initial_and_controlled(self, qtbot, theme):
+        """默认开启和程序切换均更新轨道底色。"""
+        s = Switch(is_selected=True, color="primary", disable_animation=True, theme=theme)
+        qtbot.addWidget(s)
+        assert s._bg_color == s._checked_bg()
+        s.set_is_selected(False)
+        assert s._bg_color == s._unchecked_bg()
+        s.set_is_selected(True)
+        assert s._bg_color == s._checked_bg()
+
     def test_initial_unselected_thumb_t(self, qtbot):
         s = Switch(is_selected=False)
         qtbot.addWidget(s)

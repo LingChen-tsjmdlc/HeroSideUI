@@ -7,7 +7,7 @@ from shiboken6 import isValid
 from ..._shared.selection import SelectorButton
 from ...animation import CollapseAnimation
 from ...themes import LISTBOX_SIZES
-from ...utils import load_svg_icon
+from ...utils.icon_utils import _load_svg_qicon
 from ..checkbox import Checkbox
 from ..icon import Icon
 from ..listbox import ListboxItem
@@ -154,10 +154,9 @@ class TreeRow(ListboxItem):
         Args:
             color: 当前行的标题前景色。
         """
-        pixmap = load_svg_icon(
-            "heroicons--chevron-right", size=min(self.disclosure.width() - 4, 16), color=color
-        )
-        self.disclosure.set_pixmap(pixmap)
+        size = min(self.disclosure.width() - 4, 16)
+        icon = _load_svg_qicon("heroicons--chevron-right", size, color)
+        self.disclosure.set_svg_icon(icon, size)
 
     def sync_state(self, *, animate_disclosure=False):
         """用树状态刷新本行显示。

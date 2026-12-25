@@ -796,6 +796,7 @@ class Carousel(_CarouselControls, _CarouselInput, _CarouselMotion, QWidget):
             event: Qt 显示事件。
         """
         super().showEvent(event)
+        self._raise_controls()
         self._watch_page_events(True)
         self._schedule_glass()
         self._sync_autoplay()
