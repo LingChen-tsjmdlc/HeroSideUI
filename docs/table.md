@@ -23,30 +23,30 @@ t.set_rows([
 
 ### Table
 
-| 参数 | 类型 / 取值 | 默认 | 说明 |
-| --- | --- | --- | --- |
-| `color` | `default` / `primary` / `secondary` / `success` / `warning` / `danger` | `default` | 选中行条与选中字色的配色 |
-| `size` | `sm` / `md` / `lg` | `md` | 字号 + 行高 + padding 三档预设 |
-| `radius` | `none` / `sm` / `md` / `lg` / `full` | `lg` | 表头与选中/hover 行条的圆角；`full` 时行条变药丸，外壳 Card 自动退回 `lg`（不跟随 full） |
-| `shadow` | `none` / `sm` / `md` / `lg` | `sm` | wrapper 阴影（公共阴影，由 Table 自己的阴影层绘制，内部 Card 不再画阴影） |
-| `layout` | `auto` / `fixed` | `auto` | 列宽策略 |
-| `selection_mode` | `none` / `single` / `multiple` | `none` | 选择模式；`multiple` 时首列出现 checkbox 与全选 |
-| `selected_keys` | `Iterable[str]` | `None` | 初始选中行 key |
-| `disabled_keys` | `Iterable[str]` | `None` | 禁用行 key（不可选、半透明） |
-| `disallow_empty_selection` | `bool` | `False` | 禁止取消最后一个选中项 |
-| `is_striped` | `bool` | `False` | 斑马纹（奇数行行条底色） |
-| `is_compact` | `bool` | `False` | 紧凑行高 |
-| `hide_header` | `bool` | `False` | 隐藏表头行 |
-| `full_width` | `bool` | `True` | 占满父容器宽度，数据列平分剩余空间 |
-| `remove_wrapper` | `bool` | `False` | 不渲染外壳 Card（背景/阴影/圆角） |
-| `empty_content` | `Optional[str]` | `None` | 无数据时显示的文案 |
-| `top_content` / `bottom_content` | `QWidget` | `None` | 顶部 / 底部内容区（搜索框、分页器等） |
-| `top_content_placement` / `bottom_content_placement` | `inside` / `outside` | `inside` | 内容区放卡片内还是卡片外（工具栏/分页通常用 `outside`） |
-| `max_height` | `Optional[int]` | `None` | 表体最大高度（px），超出内部纵向滚动（套 ScrollShadow） |
-| `is_header_sticky` | `bool` | `False` | 滚动时表头钉在顶部（实验性，需配合 `max_height`） |
-| `is_virtualized` | `bool` | `False` | 虚拟化：只渲染可视区行，万行流畅滚动（需要 `max_height`，未给时兜底 420） |
-| `disable_animation` | `bool` | `False` | 关闭行条过渡动画 |
-| `theme` | `auto` / `light` / `dark` | `auto` | 主题 |
+| 参数                                                 | 类型 / 取值                                                            | 默认      | 说明                                                                                     |
+| ---------------------------------------------------- | ---------------------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------------- |
+| `color`                                              | `default` / `primary` / `secondary` / `success` / `warning` / `danger` | `default` | 选中行条与选中字色的配色                                                                 |
+| `size`                                               | `sm` / `md` / `lg`                                                     | `md`      | 字号 + 行高 + padding 三档预设                                                           |
+| `radius`                                             | `none` / `sm` / `md` / `lg` / `full`                                   | `lg`      | 表头与选中/hover 行条的圆角；`full` 时行条变药丸，外壳 Card 自动退回 `lg`（不跟随 full） |
+| `shadow`                                             | `none` / `sm` / `md` / `lg`                                            | `sm`      | wrapper 阴影（公共阴影，由 Table 自己的阴影层绘制，内部 Card 不再画阴影）                |
+| `layout`                                             | `auto` / `fixed`                                                       | `auto`    | 列宽策略                                                                                 |
+| `selection_mode`                                     | `none` / `single` / `multiple`                                         | `none`    | 选择模式；`multiple` 时首列出现 checkbox 与全选                                          |
+| `selected_keys`                                      | `Iterable[str]`                                                        | `None`    | 初始选中行 key                                                                           |
+| `disabled_keys`                                      | `Iterable[str]`                                                        | `None`    | 禁用行 key（不可选、半透明）                                                             |
+| `disallow_empty_selection`                           | `bool`                                                                 | `False`   | 禁止取消最后一个选中项                                                                   |
+| `is_striped`                                         | `bool`                                                                 | `False`   | 斑马纹（奇数行行条底色）                                                                 |
+| `is_compact`                                         | `bool`                                                                 | `False`   | 紧凑行高                                                                                 |
+| `hide_header`                                        | `bool`                                                                 | `False`   | 隐藏表头行                                                                               |
+| `full_width`                                         | `bool`                                                                 | `True`    | 占满父容器宽度，数据列平分剩余空间                                                       |
+| `remove_wrapper`                                     | `bool`                                                                 | `False`   | 不渲染外壳 Card（背景/阴影/圆角）                                                        |
+| `empty_content`                                      | `Optional[str]`                                                        | `None`    | 无数据时显示的文案                                                                       |
+| `top_content` / `bottom_content`                     | `QWidget`                                                              | `None`    | 顶部 / 底部内容区（搜索框、分页器等）                                                    |
+| `top_content_placement` / `bottom_content_placement` | `inside` / `outside`                                                   | `inside`  | 内容区放卡片内还是卡片外（工具栏/分页通常用 `outside`）                                  |
+| `max_height`                                         | `Optional[int]`                                                        | `None`    | 表体最大高度（px），超出内部纵向滚动（套 ScrollShadow）                                  |
+| `is_header_sticky`                                   | `bool`                                                                 | `False`   | 滚动时表头钉在顶部（实验性，需配合 `max_height`）                                        |
+| `is_virtualized`                                     | `bool`                                                                 | `False`   | 虚拟化：只渲染可视区行，万行流畅滚动（需要 `max_height`，未给时兜底 420）                |
+| `disable_animation`                                  | `bool`                                                                 | `False`   | 关闭行条过渡动画                                                                         |
+| `theme`                                              | `auto` / `light` / `dark`                                              | `auto`    | 主题                                                                                     |
 
 ### 性能：行复用与虚拟化
 
@@ -81,13 +81,13 @@ t.rows()     # -> list[str]  行 key 顺序
 
 列定义字段：
 
-| 字段 | 说明 |
-| --- | --- |
-| `key` | 列唯一标识（与行数据 dict 的键对应） |
-| `label` | 表头文字 |
-| `align` | `start` / `center` / `end` 单元格内容对齐 |
+| 字段             | 说明                                                     |
+| ---------------- | -------------------------------------------------------- |
+| `key`            | 列唯一标识（与行数据 dict 的键对应）                     |
+| `label`          | 表头文字                                                 |
+| `align`          | `start` / `center` / `end` 单元格内容对齐                |
 | `allows_sorting` | 是否可排序（表头 hover 显示箭头、点击发 `sort_changed`） |
-| `width` | 固定列宽（px）；不设则参与等宽平分 |
+| `width`          | 固定列宽（px）；不设则参与等宽平分                       |
 
 ### 自定义单元格
 
@@ -132,11 +132,11 @@ t.sort_changed.connect(on_sort)
 
 ### 信号
 
-| 信号 | 签名 | 触发时机 |
-| --- | --- | --- |
-| `selection_changed` | `set` | 选中集合变化时发出新集合 |
-| `row_action` | `str` | 行被点击时发出行 key（任何选择模式） |
-| `sort_changed` | `(object, object)` | 点击可排序列头，发出 `(column_key, direction)`；三状态循环，无排序时为 `(None, None)` |
+| 信号                | 签名               | 触发时机                                                                              |
+| ------------------- | ------------------ | ------------------------------------------------------------------------------------- |
+| `selection_changed` | `set`              | 选中集合变化时发出新集合                                                              |
+| `row_action`        | `str`              | 行被点击时发出行 key（任何选择模式）                                                  |
+| `sort_changed`      | `(object, object)` | 点击可排序列头，发出 `(column_key, direction)`；三状态循环，无排序时为 `(None, None)` |
 
 ### 动态属性 setter
 
@@ -155,17 +155,17 @@ t.set_theme("dark")
 
 对齐 [`table.ts`](https://github.com/heroui-inc/heroui/blob/main/packages/core/theme/src/components/table.ts) 与 [components/table](https://github.com/heroui-inc/heroui/tree/main/packages/components/table)：
 
-| HeroUI slot / variant | HeroSideUI 实现 |
-| --- | --- |
-| `wrapper`（bg-content1, shadow, rounded） | 复用内置 **Card** 组件（content1 背景 + 圆角 + 主题自治；阴影由 Table 自己的阴影层负责） |
-| `th`（bg-default-100, text-tiny font-semibold） | `_TableColumnHeader` 自绘底色 + 首尾列圆角 |
-| `td`（py-2 px-3, text-small） | `_TableCell` 内容槽位 + padding |
-| `td::before`（选中/hover 行条） | `_TableCell.paintEvent` 自绘 before 行条；单选每行独立药丸，多选/hover 整块连续（仅表首行上圆角、表尾行下圆角、中行直角，对齐 `isMultiSelectable`） |
-| `color` variants（before:bg-*/选中字色） | `_palette.selected_before_bg` / `selected_text` |
-| `isStriped` / `isCompact` / `hideHeader` | 对应 props，行为一致 |
-| disabled 行（text-foreground-300） | `_palette.cell_text_disabled` 灰一档 |
-| `sortIcon`（chevron, ascending rotate-180） | `_SortIcon` chevron-down，ascending 旋转 180°；三状态循环 |
-| select-all checkbox / 行 checkbox | 复用 `Checkbox` 组件，多选时首列注入 |
+| HeroUI slot / variant                           | HeroSideUI 实现                                                                                                                                     |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `wrapper`（bg-content1, shadow, rounded）       | 复用内置 **Card** 组件（content1 背景 + 圆角 + 主题自治；阴影由 Table 自己的阴影层负责）                                                            |
+| `th`（bg-default-100, text-tiny font-semibold） | `_TableColumnHeader` 自绘底色 + 首尾列圆角                                                                                                          |
+| `td`（py-2 px-3, text-small）                   | `_TableCell` 内容槽位 + padding                                                                                                                     |
+| `td::before`（选中/hover 行条）                 | `_TableCell.paintEvent` 自绘 before 行条；单选每行独立药丸，多选/hover 整块连续（仅表首行上圆角、表尾行下圆角、中行直角，对齐 `isMultiSelectable`） |
+| `color` variants（before:bg-\*/选中字色）       | `_palette.selected_before_bg` / `selected_text`                                                                                                     |
+| `isStriped` / `isCompact` / `hideHeader`        | 对应 props，行为一致                                                                                                                                |
+| disabled 行（text-foreground-300）              | `_palette.cell_text_disabled` 灰一档                                                                                                                |
+| `sortIcon`（chevron, ascending rotate-180）     | `_SortIcon` chevron-down，ascending 旋转 180°；三状态循环                                                                                           |
+| select-all checkbox / 行 checkbox               | 复用 `Checkbox` 组件，多选时首列注入                                                                                                                |
 
 与 React 版差异：排序数据重排交由使用者（受控），组件不持有 collection；虚拟化（isVirtualized）暂未实现。
 

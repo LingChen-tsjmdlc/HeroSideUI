@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtCore import QEvent, QObject, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QGuiApplication, QPalette
 from PySide6.QtWidgets import QApplication
+from shiboken6 import isValid
 
 from ..themes.theme_values import get_background, get_foreground
 from ._registry import WidgetRegistry
@@ -20,6 +21,26 @@ _PALETTE_GROUPS = (
     QPalette.ColorGroup.Disabled,
 )
 _PALETTE_ROLES = (QPalette.ColorRole.Window, QPalette.ColorRole.WindowText)
+
+
+def _apply_app_palette(app: QApplication, palette: QPalette) -> None:
+    """更新应用调色板，并同步受全局样式表影响的控件。
+
+    Args:
+        app: 当前 Qt 应用。
+        palette: 要应用的调色板。
+    """
+    app.setPalette(palette)
+    if not app.styleSheet():
+        return
+
+    # 宿主全局 QSS 会阻断调色板继承，需要让 Qt 重新解析。
+    event = QEvent(QEvent.Type.ApplicationPaletteChange)
+    for widget in app.allWidgets():
+        if isValid(widget) and (
+            widget.isWindow() or widget.testAttribute(Qt.WidgetAttribute.WA_StyleSheet)
+        ):
+            app.sendEvent(widget, event)
 
 
 class ThemeProvider(QObject):
@@ -308,7 +329,7 @@ class ThemeProvider(QObject):
             }
         pal.setColor(QPalette.ColorRole.Window, QColor(bg))
         pal.setColor(QPalette.ColorRole.WindowText, QColor(fg))
-        app.setPalette(pal)
+        _apply_app_palette(app, pal)
 
     def release_app_palette(self) -> None:
         """停止同步，并按颜色组还原 Window/WindowText 的首次改动前的值。
@@ -326,7 +347,7 @@ class ThemeProvider(QObject):
         pal = app.palette()
         for (group, role), brush in self._original_palette.items():
             pal.setBrush(group, role, brush)
-        app.setPalette(pal)
+        _apply_app_palette(app, pal)
         self._original_palette = None
 
     def acquire_app_palette(self) -> None:

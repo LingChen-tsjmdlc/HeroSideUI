@@ -1,8 +1,6 @@
 # Card 卡片
 
-基于 [HeroUI v2](https://heroui.com/) 设计风格的卡片容器组件，继承自 `QWidget`，保持完整的 Qt 原生 API。
-
-Card 是一个三层结构的容器，包含 `CardHeader`（标题区）、`CardBody`（内容区）、`CardFooter`（底部区），支持阴影、圆角、悬停、按压、模糊等特性。
+基于 `QWidget` 的卡片容器，支持 `CardHeader`、`CardBody`、`CardFooter` 内容槽，以及阴影、圆角、悬停、按压和模糊效果。
 
 ## 导入
 
@@ -381,7 +379,4 @@ sys.exit(app.exec())
 
 ## 示例文件
 
-查看 [examples/card/](../examples/card/)：
-
-- **[light_mode.py](../examples/card/light_mode.py)** — 亮色模式（含登录表单、Shadow/Radius 变体、Hoverable/Pressable、Blurred 等）
-- **[dark_mode.py](../examples/card/dark_mode.py)** — 暗色模式
+交互示例见 [demo.py](../examples/card/demo.py)，支持亮暗主题切换。

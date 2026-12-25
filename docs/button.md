@@ -1,14 +1,8 @@
 # Button 按钮
 
-基于 [HeroUI v2](https://heroui.com/) 设计风格的按钮组件，继承自 `QPushButton`，保持完整的 Qt 原生 API。
+继承 `QPushButton`，支持颜色、变体、图标、水波纹和按压动画。
 
-内置水波纹点击动画和按压缩放效果。
-
-多个按钮连续拼接与组级外观继承见 [ButtonGroup 按钮组](button_group.md)。
-
-按压时按钮内容以逻辑坐标居中缩小，松开后恢复原样。高 DPI 显示器上的截图会包含更多物理像素，按压效果保留截图的 DPR 和偏移，由 Qt 完成像素换算，避免文字和图标在按下时放大或被裁切。按钮的布局尺寸和字体大小保持不变；使用同一 `PressScaleEffect` 的可点击 Card 和分页项也遵循此规则。
-
-对应回归测试为 `tests/animation/test_press_scale_dpi.py`，在独立离屏进程中检查 100%、125%、150%、175%、200%、250% 六档缩放的实际绘制边界及内部标记。
+连续拼接按钮见[ButtonGroup](button_group.md)。
 
 ## 导入
 
@@ -45,7 +39,7 @@ btn = Button("Dark", color="primary", variant="flat", theme="dark")
 | `icon_only`         | `bool`                  | `False`     | 纯图标模式：锁成正方形，详见 [icon_only 模式](#icon_only-模式)                                           |
 | `icon`              | `str \| None`           | `None`      | 内置图标名或 SVG 路径，颜色随变体/主题/hover 自动适配                                                    |
 | `icon_size`         | `int \| None`           | `None`      | 显式指定 icon 渲染尺寸（px）                                                                             |
-| `icon_only_side`    | `int \| None`           | `None`      | 纯图标模式的固定按钮边长（px）                                                                          |
+| `icon_only_side`    | `int \| None`           | `None`      | 纯图标模式的固定按钮边长（px）                                                                           |
 | `icon_color`        | `str \| QColor \| None` | `None`      | 显式指定 icon 颜色（覆盖自动配色）                                                                       |
 | `theme`             | `str`                   | `"auto"`    | 主题模式：`"auto"` 跟随 ThemeProvider / `"light"` / `"dark"`                                             |
 | `parent`            | `QObject \| None`       | `None`      | Qt 父对象                                                                                                |
@@ -318,7 +312,4 @@ sys.exit(app.exec())
 
 ## 示例文件
 
-查看 [examples/button/](../examples/button/) 目录：
-
-- **[light_mode.py](../examples/button/light_mode.py)** — 亮色模式下所有变体/颜色/尺寸展示
-- **[dark_mode.py](../examples/button/dark_mode.py)** — 暗色模式下所有变体/颜色/尺寸展示
+交互示例见 [demo.py](../examples/button/demo.py)，支持亮暗主题切换。

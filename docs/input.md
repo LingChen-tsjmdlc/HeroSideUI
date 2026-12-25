@@ -1,8 +1,8 @@
 # Input 输入框
 
-基于 [HeroUI v2](https://heroui.com/) 设计风格的输入框组件，继承自 `QWidget`，内部嵌入 `QLineEdit` 作为实际输入控件，对外暴露 `Input.line_edit` 和常用代理方法，保持完整的 Qt 原生 API。
+基于 `QWidget` 的输入组件，内部使用 `QLineEdit`，支持标签、校验状态和清除按钮。
 
-内置浮动 label 动画、`underlined` 变体的下划线展开动画、清除按钮的淡入缩放动画，完整复刻 HeroUI v2 的 Input 交互体验。
+通过 `text()`、`set_text()` 读写内容，`text_changed` 监听变化。原生编辑器 API 通过 `line_edit` 访问。
 
 ## 导入
 
@@ -282,5 +282,4 @@ num_input.set_width(64)       # 等价写法
 
 ## 示例
 
-- [`examples/input/light_mode.py`](../examples/input/light_mode.py) — 亮色模式
-- [`examples/input/dark_mode.py`](../examples/input/dark_mode.py) — 暗色模式
+交互示例见 [demo.py](../examples/input/demo.py)，支持亮暗主题切换。

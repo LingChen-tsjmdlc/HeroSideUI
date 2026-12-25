@@ -1,6 +1,6 @@
 # Notification 系统通知
 
-本文定义 Notification 新组件的需求与接口约定。
+设计稿。`Notification` 尚未实现，下文 API 为拟定接口。
 
 操作系统级通知（Windows 10：右下角 toast 弹条 + 操作中心）。HeroUI v2 没有对应组件——Web 没有 OS 通知能力——这是桌面端专属组件。
 

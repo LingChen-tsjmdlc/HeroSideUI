@@ -17,9 +17,11 @@ from environment import collect
 from fixtures import make_fixture, mass_widget
 from metrics import discard, drain, host_window, render, select_surface, stats_of, wait_ms
 from PySide6.QtCore import QAbstractAnimation, QEvent, QObject, Qt
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QApplication, QWidget
 
 import hero_side_ui as ui
+from hero_side_ui.themes.theme_values import get_background
 
 COMPONENTS = (
     "Button",
@@ -344,6 +346,7 @@ def theme_load(count: int, repeat: int = 6) -> dict:
         calls.append((perf_counter() - start) * 1000)
         drain()
         visible.append((perf_counter() - start) * 1000)
+        assert widget.palette().window().color() == QColor(get_background(theme, mark=False))
         shown = [child for child in roots if not child.visibleRegion().isEmpty()]
         visible_counts.append(len(shown))
         assert all(getattr(child, "_theme", theme) == theme for child in shown)

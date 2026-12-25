@@ -166,6 +166,67 @@ def test_scrollbar_remove_restores_owned_local_style(qtbot):
     style.apply_global()
 
 
+@pytest.mark.parametrize("host_stylesheet", ["", "QLabel#custom { color: #a34c27; }"])
+def test_theme_switcher_repaints_demo_scroll_background(qtbot, qapp, host_stylesheet):
+    """点击示例顶栏后，滚动区背景和原生文字跟随亮暗切换。"""
+    from examples._base import DemoBase
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QLabel
+
+    from hero_side_ui import ScrollStyle, ThemeSwitcher
+    from hero_side_ui.themes.theme_values import get_background, get_foreground
+
+    class PaletteDemo(DemoBase):
+        """在示例滚动区中呈现继承窗口调色板的文字。"""
+
+        def build_content(self, layout, labels_bag):
+            """在内容区添加原生文字。
+
+            Args:
+                layout: 示例页面的内容布局。
+                labels_bag: 示例基类的旧标签列表。
+            """
+            layout.addWidget(QLabel("自动配色"))
+            fixed = QLabel("自定义文字色")
+            palette = QPalette()
+            palette.setColor(QPalette.ColorRole.WindowText, QColor("#a34c27"))
+            fixed.setPalette(palette)
+            layout.addWidget(fixed)
+
+    original_stylesheet = qapp.styleSheet()
+    qapp.setStyleSheet(host_stylesheet)
+    try:
+        provider = ThemeProvider.instance()
+        provider.set_mode("light")
+        ScrollStyle.instance()
+        demo = PaletteDemo()
+        qtbot.addWidget(demo)
+        demo.resize(460, 320)
+        demo.show()
+        qapp.processEvents()
+        switcher = demo.findChild(ThemeSwitcher)
+        scroll = demo.centralWidget()
+        labels = {label.text(): label for label in scroll.findChildren(QLabel)}
+
+        for clicks, expected in enumerate(("light", "dark", "light")):
+            if clicks:
+                qtbot.mouseClick(switcher, Qt.MouseButton.LeftButton)
+                qapp.processEvents()
+            assert provider.current_theme == expected
+            background = QColor(get_background(expected))
+            assert scroll.viewport().grab().toImage().pixelColor(2, 2) == background
+            assert scroll.widget().palette().color(QPalette.ColorRole.Window) == background
+            assert labels["自动配色"].palette().color(QPalette.ColorRole.WindowText) == QColor(
+                get_foreground(expected)
+            )
+            assert labels["自定义文字色"].palette().color(QPalette.ColorRole.WindowText) == QColor(
+                "#a34c27"
+            )
+            assert qapp.styleSheet() == host_stylesheet
+    finally:
+        qapp.setStyleSheet(original_stylesheet)
+
+
 def test_disabled_date_field_reuses_opacity_effect_on_theme_change(qtbot):
     """日期字段切换主题时复用禁用透明度效果，启用后释放。"""
     from PySide6.QtWidgets import QGraphicsOpacityEffect

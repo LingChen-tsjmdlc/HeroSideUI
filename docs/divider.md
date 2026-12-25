@@ -1,6 +1,6 @@
 # Divider 分割线
 
-基于 [HeroUI v2](https://heroui.com/) 设计风格的分割线组件，继承自 `QFrame`，保持完整的 Qt 原生 API。
+继承 `QFrame` 的分割线，支持水平、垂直方向和文字。
 
 ## 导入
 
@@ -157,7 +157,4 @@ hbox.addWidget(divider); hbox.addStretch(1)                    # 以前：宽度
 
 ## 示例文件
 
-查看 [examples/divider/](../examples/divider/) 目录：
-
-- **[light_mode.py](../examples/divider/light_mode.py)** — 亮色模式示例
-- **[dark_mode.py](../examples/divider/dark_mode.py)** — 暗色模式示例
+交互示例见 [demo.py](../examples/divider/demo.py)，支持亮暗主题切换。
