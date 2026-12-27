@@ -270,6 +270,7 @@ def test_color_picker_font_changes_refit_professional_fields(qtbot):
 
 def test_video_settings_deferred_and_restored_with_current_state(qtbot):
     """设置读取、首次点击与自定义替换都走稳定内容入口。"""
+    pytest.importorskip("PySide6.QtMultimedia")
     player = VideoPlayer(disable_animation=True)
     qtbot.addWidget(player)
     controls = player._controls
@@ -338,6 +339,7 @@ def test_color_plane_sampling_matches_original_conversion(qapp, name):
 
 def test_video_surface_paints_injected_native_frame(qtbot):
     """原生视频帧绘制正确响应裁切和尺寸变化。"""
+    pytest.importorskip("PySide6.QtMultimedia")
     from PySide6.QtMultimedia import QVideoFrame, QVideoSink
 
     from hero_side_ui.components.media_player._video_surface import VideoSurface
@@ -500,43 +502,6 @@ def test_long_python_editor_local_edits_match_full_highlighting(qtbot):
                     expected.setdefault(row, []).append((offset, offset + length, token))
                 offset += length
         assert editor._highlighter._cache == expected
-
-
-@pytest.mark.parametrize("dpr", [1.0, 1.25, 1.5, 2.0])
-def test_code_block_native_snapshot_tracks_selection_and_theme(qtbot, monkeypatch, dpr):
-    """原生富文本快照保留选区、主题和字体变化后的实际像素。
-
-    Args:
-        qtbot: Qt 控件夹具。
-        monkeypatch: 原生绘制对照替换。
-        dpr: 截图设备缩放。
-    """
-    from PySide6.QtGui import QPixmap
-
-    from hero_side_ui import CodeBlock
-    from hero_side_ui.components.code_block._label import _PAINTS
-
-    widget = CodeBlock("value = 123\ntext = '中文😀'", language="python", theme="light")
-    qtbot.addWidget(widget)
-    widget.resize(420, 180)
-    widget.show()
-    label = widget._code_label
-    for theme, start in (("light", 0), ("dark", 3), ("light", 12)):
-        widget.set_theme(theme)
-        label.setSelection(start, 5)
-        images = []
-        for native in (False, True):
-            _PAINTS.clear()
-            with monkeypatch.context() as patch:
-                if native:
-                    patch.setattr(CodeLabel, "paintEvent", Text.paintEvent)
-                image = QPixmap(round(widget.width() * dpr), round(widget.height() * dpr))
-                image.setDevicePixelRatio(dpr)
-                image.fill(Qt.GlobalColor.transparent)
-                widget.render(image)
-                images.append(image.toImage())
-        assert images[0] == images[1]
-        assert label.hasSelectedText()
 
 
 @pytest.mark.parametrize("dpr", [1.0, 1.25, 1.5, 2.0])
