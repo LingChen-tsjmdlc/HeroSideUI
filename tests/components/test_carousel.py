@@ -185,7 +185,7 @@ class TestOverlays:
         carousel = Carousel(disable_animation=True, loop=True)
         for _ in range(3):
             carousel.add_slide(QWidget())
-        _show(qtbot, carousel)
+        _host = _show(qtbot, carousel)
         _hover(carousel, True)
         viewport = carousel._viewport
         arrow = carousel._next

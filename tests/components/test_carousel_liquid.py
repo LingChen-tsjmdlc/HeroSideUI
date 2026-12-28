@@ -11,7 +11,7 @@ from tests.components._carousel_helpers import _show
 def test_two_pages_leave_a_gap_between_the_capsule_and_dot(qtbot):
     """两页时两个标记始终分开且均可点击。"""
     carousel = Carousel([QWidget(), QWidget()], disable_animation=True)
-    _show(qtbot, carousel)
+    _host = _show(qtbot, carousel)
     indicator = carousel._indicator_surface
     first, second = indicator._marks
     assert second.x - first.x == pytest.approx(25)
@@ -28,7 +28,7 @@ def test_two_pages_leave_a_gap_between_the_capsule_and_dot(qtbot):
 def test_dot_spring_stretches_and_retargets_without_moving_hit_areas(qtbot):
     """前后缘速度不同，反向时承接当前轮廓。"""
     carousel = Carousel([QWidget(), QWidget(), QWidget()])
-    _show(qtbot, carousel)
+    _host = _show(qtbot, carousel)
     indicator = carousel._indicator_surface
     initial = indicator.pill_rect()
     targets = [dot.geometry() for dot in indicator._active_buttons.values()]
@@ -54,7 +54,7 @@ def test_dot_spring_stretches_and_retargets_without_moving_hit_areas(qtbot):
 def test_short_track_liquid_bridge_fuses_and_releases_the_neighbor(qtbot, direction):
     """双向切页均先融合再分离，反向不跳形。"""
     carousel = Carousel([QWidget(), QWidget(), QWidget()], initial_index=1)
-    _show(qtbot, carousel)
+    _host = _show(qtbot, carousel)
     indicator = carousel._indicator_surface
     hit_boxes = [dot.geometry() for dot in indicator._active_buttons.values()]
     destination = 1 + direction
