@@ -10,6 +10,7 @@ import sys
 from collections.abc import Iterable
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
@@ -51,8 +52,10 @@ class DemoBase(QMainWindow):
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        scroll.viewport().setBackgroundRole(QPalette.ColorRole.Window)
 
         main_widget = QWidget()
+        main_widget.setBackgroundRole(QPalette.ColorRole.Window)
         layout = QVBoxLayout(main_widget)
         layout.setSpacing(8)
         layout.setContentsMargins(40, 24, 40, 30)

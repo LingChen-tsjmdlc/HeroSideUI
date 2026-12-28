@@ -10,8 +10,7 @@ from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout
 
 from ...core import FontProvider, make_text_qfont
 from ...utils.icon_utils import _SvgIconLabel
-from ..text import Text
-from ..text._elided import _ElidedText
+from ..text import ElidedText, Text
 
 _TITLE_ALIGNMENT = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
 
@@ -32,7 +31,7 @@ class _ItemSlotsMixin:
         return any(character in text for character in "<>&\n\r\t")
 
     @property
-    def _title_label(self) -> _ElidedText:
+    def _title_label(self) -> ElidedText:
         """返回标题标签，首次需要子控件时创建布局。"""
         self._ensure_content_layout()
         return self._title_widget
@@ -44,7 +43,7 @@ class _ItemSlotsMixin:
         self._h = QHBoxLayout(self)
         self._h.setContentsMargins(0, 0, 0, 0)
         self._h.setSpacing(0)
-        label = _ElidedText(
+        label = ElidedText(
             self._title,
             parent=self,
             selectable=False,
@@ -159,7 +158,7 @@ class _ItemSlotsMixin:
             prepared[scale] = static_text
         painter.drawStaticText(origin, static_text)
 
-    def _ensure_desc_label(self) -> _ElidedText:
+    def _ensure_desc_label(self) -> ElidedText:
         """按需创建描述标签，追加在标题之后。
 
         Returns:
@@ -174,7 +173,7 @@ class _ItemSlotsMixin:
             index = self._h.indexOf(title)
             self._h.removeWidget(title)
             wrap.addWidget(title)
-            label = _ElidedText(self._description, parent=self, selectable=False, theme=self._theme)
+            label = ElidedText(self._description, parent=self, selectable=False, theme=self._theme)
             label.setAttribute(Qt.WA_TranslucentBackground, True)
             wrap.addWidget(label)
             self._h.insertLayout(index, wrap, 1)

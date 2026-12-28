@@ -6,45 +6,11 @@ spacer 撑滚动总高，代价是行高统一。宿主需提供 _columns/_grid 
 
 from __future__ import annotations
 
-from weakref import ref
-
-from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QFontMetrics
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QSizePolicy, QSpacerItem, QWidget
 
 from ..checkbox import Checkbox
 from ._cell import _TableCell
-
-
-class _VirtualBody(QWidget):
-    """承载绝对行坐标的可见单元格。"""
-
-    def __init__(self, renderer, parent):
-        """绑定行引擎。
-
-        Args:
-            renderer: 管理可见行的引擎。
-            parent: 表格网格宿主。
-        """
-        super().__init__(parent)
-        self._renderer = ref(renderer)
-        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
-
-    def resizeEvent(self, event):
-        """列宽改变后重新定位当前行槽。
-
-        Args:
-            event: Qt 尺寸事件。
-        """
-        super().resizeEvent(event)
-        renderer = self.renderer
-        if renderer is not None:
-            QTimer.singleShot(0, self, renderer._position_virtual_cells)
-
-    @property
-    def renderer(self):
-        """读取归表格所有的渲染引擎。"""
-        return self._renderer()
 
 
 class _RowSlot:
@@ -177,7 +143,7 @@ class _RowRenderer:
             cb = Checkbox(
                 color=owner._color,
                 size=owner._size,
-                theme="auto",
+                theme=owner._theme,
                 disable_animation=owner._disable_animation,
                 parent=parent,
             )
@@ -199,7 +165,8 @@ class _RowRenderer:
             if self._body is None:
                 grid.addWidget(cell, grid_row, ci + self._col_offset)
 
-        slot.grid_row = grid_row
+        if self._body is None:
+            slot.grid_row = grid_row
         self._pool.append(slot)
         return slot
 
@@ -226,7 +193,9 @@ class _RowRenderer:
                 self._show_slot(slot, False)
         self._publish_maps(keys, range(len(keys)))
 
-    def render_window(self, first_visible: int, visible_count: int, total: int, *, force=False):
+    def render_window(
+        self, first_visible: int, visible_count: int, total: int, *, force=False, remeasure=False
+    ):
         """复用重叠窗口的行，仅绑定新进入窗口或失效的数据。
 
         Args:
@@ -234,6 +203,7 @@ class _RowRenderer:
             visible_count: 可见行与缓冲行的总数。
             total: 数据行总数。
             force: 数据或外观变化时重新绑定全部行。
+            remeasure: 重新测量仍在窗口内的已有单元格。
 
         Returns:
             本次重新绑定的行键集合。
@@ -247,14 +217,15 @@ class _RowRenderer:
         self._ensure_structure()
         self._first_visible = first_visible
         if self._structure_sig[2] and self._body is None:
-            self._body = _VirtualBody(self, self.owner._grid_host)
-            self.owner._grid.addWidget(
-                self._body, 2, 0, 1, max(1, len(self.owner._columns) + self._col_offset)
-            )
-            for ci in range(len(self.owner._columns)):
+            self._body = QWidget(self.owner._grid_host)
+            self._body.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+            columns = len(self.owner._columns) + self._col_offset
+            self.owner._grid.addWidget(self._body, 2, 0, 1, max(1, columns))
+            self._body.show()
+            for ci in range(columns):
                 guide = QSpacerItem(0, 0, QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
                 self._column_guides.append(guide)
-                self.owner._grid.addItem(guide, 1, ci + self._col_offset)
+                self.owner._grid.addItem(guide, 1, ci)
         keys = self.owner._row_order
         self._ensure_slot_count(visible_count)
         rendered_indices = range(first_visible, min(first_visible + visible_count, total))
@@ -272,6 +243,8 @@ class _RowRenderer:
                 if force or any(widget.isHidden() for widget in self._slot_widgets(slot)):
                     self._show_slot(slot, True)
                 changed.add(key)
+            elif remeasure and self._body is not None:
+                self._measure_slot(slot)
             active.append(slot)
         unused = list(available)
         for slot in unused:
@@ -294,21 +267,25 @@ class _RowRenderer:
             )
         else:
             height = total * row_h
-            if self._body.height() != height:
+            if self._body.minimumHeight() != height:
                 self._body.setFixedHeight(height)
+            widths = [
+                max((slot.widths[column["key"]] for slot in active), default=0)
+                for column in self.owner._columns
+            ]
+            if self._has_cb:
+                width = max((slot.checkbox_holder.minimumWidth() for slot in active), default=0)
+                widths.insert(0, width)
             resized = False
-            for ci, column in enumerate(self.owner._columns):
-                width = max(
-                    (slot.widths[column["key"]] for slot in active),
-                    default=0,
-                )
-                if self._column_guides[ci].sizeHint().width() != width:
-                    self._column_guides[ci].changeSize(
+            for guide, width in zip(self._column_guides, widths, strict=True):
+                if guide.sizeHint().width() != width:
+                    guide.changeSize(
                         width, 0, QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed
                     )
                     resized = True
             if resized:
                 self.owner._grid.invalidate()
+                self.owner._grid_host.updateGeometry()
                 self.owner._grid.activate()
             self._position_virtual_cells()
         self._publish_maps(keys, rendered_indices)
@@ -381,19 +358,21 @@ class _RowRenderer:
                 is_first_col=(ci == 0),
                 is_last_col=(ci == n_cols - 1),
             )
-            if self._body is not None:
-                margins = cell._layout.contentsMargins()
-                content = cell.content()
-                slot.widths[col["key"]] = (
-                    QFontMetrics(content.font()).horizontalAdvance(content.text())
-                    + margins.left()
-                    + margins.right()
-                    if content is not None
-                    else margins.left() + margins.right()
-                )
+        if self._body is not None:
+            self._measure_slot(slot)
         if slot.checkbox is not None:
             slot.checkbox.set_color(owner._color)
             slot.checkbox.setEnabled(row_key not in owner._disabled_keys)
+
+    @staticmethod
+    def _measure_slot(slot: _RowSlot) -> None:
+        """记录单元格的建议列宽。
+
+        Args:
+            slot: 要测量的行槽。
+        """
+        for key, cell in slot.cells.items():
+            slot.widths[key] = cell.sizeHint().width()
 
     def _show_slot(self, slot: _RowSlot, visible: bool):
         """显示或隐藏行槽中的全部 widget。

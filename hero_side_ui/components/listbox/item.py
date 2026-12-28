@@ -27,8 +27,7 @@ from ...core import FontProvider, StatePalette, ThemeProvider
 from ...core.scroll_style import _without_scrollbar_stylesheet
 from ...themes import LISTBOX_SIZES, RADIUS
 from ...utils import safe_delete
-from ..text import Text
-from ..text._elided import _ElidedText
+from ..text import ElidedText, Text
 from ._item_palette import _ItemPaletteMixin
 from ._item_slots import _ItemSlotsMixin
 
@@ -169,10 +168,10 @@ class ListboxItem(_ItemPaletteMixin, _ItemSlotsMixin, QAbstractButton):
 
         # wrapper: title + description
         self._wrap_v: QVBoxLayout | None = None
-        self._title_widget: _ElidedText | None = None
+        self._title_widget: ElidedText | None = None
         self._title_font = None
         self._inline_paint_text = None
-        self._desc_label: _ElidedText | None = None
+        self._desc_label: ElidedText | None = None
 
         # shortcut 标记（有文案时才创建）
         self._shortcut_label: Text | None = None

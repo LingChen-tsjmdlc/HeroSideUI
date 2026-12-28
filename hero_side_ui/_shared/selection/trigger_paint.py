@@ -26,12 +26,8 @@ class ScrollTriggerPaintMixin:
         ):
             return
 
-        from ...components.scroll_shadow import ScrollShadow
-
         parent = self.parentWidget()
-        while parent is not None:
-            if isinstance(parent, ScrollShadow):
-                break
+        while parent is not None and not getattr(parent, "_hs_cache_selection_triggers", False):
             parent = parent.parentWidget()
         if parent is not None and field._start_content is None:
             field._cache_trigger_paint = True

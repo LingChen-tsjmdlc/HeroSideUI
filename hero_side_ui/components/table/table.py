@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QScrollArea,
@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...core import ThemeProvider
+from ...core import FontProvider, ThemeProvider
 from ...core.shadow_paint import ShadowController
 from ...themes import CHECKBOX_SIZES, TABLE_SIZES
 from ..card import Card, CardBody
@@ -192,6 +192,7 @@ class Table(_SelectionMixin, _SortingMixin, _VirtualMixin, _PropsMixin, _DataMix
         self._selection_header: _TableColumnHeader | None = None
 
         self._build_ui()
+        FontProvider.instance().register(self)
 
         if top_content is not None:
             self.set_top_content(top_content)
@@ -202,6 +203,18 @@ class Table(_SelectionMixin, _SortingMixin, _VirtualMixin, _PropsMixin, _DataMix
 
         if self._theme_mode == "auto":
             ThemeProvider.instance().register(self)
+
+    def _apply_font(self) -> None:
+        """等子控件同步字体后更新单元格尺寸和虚拟滚动范围。"""
+        QTimer.singleShot(0, self, self._refresh_font_geometry)
+
+    def _refresh_font_geometry(self) -> None:
+        """重新测量当前行，并更新虚拟表格的列宽与行高。"""
+        for cells in self._cells.values():
+            for cell in cells.values():
+                cell._refresh_minimum_height()
+        if self._is_virtualized and self._scroll is not None and self._row_order:
+            self._render_virtual(remeasure=True)
 
     def _sync_shadow(self) -> None:
         """把档位、圆角、主题同步给 Table 自己的阴影层（内部 Card 不再画阴影）。"""
@@ -522,6 +535,7 @@ class Table(_SelectionMixin, _SortingMixin, _VirtualMixin, _PropsMixin, _DataMix
         for slot in self._renderer._pool:
             if slot.checkbox is not None:
                 slot.checkbox.set_size(self._size)
+                slot.checkbox.set_theme(self._theme)
                 slot.checkbox_holder.setFixedWidth(
                     CHECKBOX_SIZES[self._size]["box"] + 2 * cfg["cell_padding_x"]
                 )

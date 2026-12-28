@@ -114,6 +114,7 @@ class ScrollShadow(QScrollArea):
     """
 
     visibility_changed = Signal(str)
+    _hs_cache_selection_triggers = True
 
     def __init__(
         self,
@@ -195,6 +196,7 @@ class ScrollShadow(QScrollArea):
         # 和 _content 都不自动填背景、并且 WA_TranslucentBackground,
         # 让 parent 容器的底色透上来。用户传 fade_color 时 _apply_user_bg 会
         # 重新打开 autoFillBackground + 设 palette.Window,覆盖这里的默认。
+        self.viewport().setBackgroundRole(QPalette.ColorRole.Window)
         self.viewport().setAutoFillBackground(False)
         self.viewport().setAttribute(Qt.WidgetAttribute.WA_StaticContents, True)
         self.viewport().setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)

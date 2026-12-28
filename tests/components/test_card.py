@@ -397,6 +397,18 @@ class TestCardDynamicAPI:
         card.set_is_footer_blurred(True)
         assert card._is_footer_blurred is True
 
+    def test_theme_refresh_preserves_caller_size_policy(self, qtbot):
+        """主题切换保留调用方设置的尺寸策略。"""
+        card = Card(theme="light")
+        qtbot.addWidget(card)
+        card.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
+        card.set_theme("dark")
+        assert card.sizePolicy().horizontalPolicy() == QSizePolicy.Policy.Minimum
+        assert card.sizePolicy().verticalPolicy() == QSizePolicy.Policy.Expanding
+        card.set_full_width(True)
+        assert card.sizePolicy().horizontalPolicy() == QSizePolicy.Policy.Expanding
+        assert card.sizePolicy().verticalPolicy() == QSizePolicy.Policy.Expanding
+
     def test_set_full_width(self, qtbot):
         card = Card()
         qtbot.addWidget(card)

@@ -6,6 +6,7 @@ from PySide6.QtGui import QImage, QPainter, QPalette
 from PySide6.QtWidgets import QLineEdit
 
 from hero_side_ui import Table
+from hero_side_ui.core import FontProvider
 from tests._waits import flush
 
 
@@ -26,6 +27,44 @@ def test_virtual_viewport_background_follows_table_theme(qtbot):
         assert table._scroll.viewport().palette().color(QPalette.ColorRole.Window) == (
             palette.wrapper_bg(theme)
         )
+
+
+def test_virtual_table_remeasures_rows_after_font_change(qtbot):
+    """字体切换后尺寸与用新字体构建的表格一致。"""
+    provider = FontProvider.instance()
+    original = provider.family
+
+    def build():
+        """构建用于比较尺寸的虚拟表格。
+
+        Returns:
+            包含固定测试数据的表格。
+        """
+        table = Table(is_virtualized=True, is_compact=True, max_height=250, theme="light")
+        qtbot.addWidget(table)
+        table.set_columns([{"key": "a", "label": "Name"}])
+        table.set_rows([{"key": str(i), "a": f"Asset {i:03d}"} for i in range(100)])
+        table.resize(420, 280)
+        table.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+        table.show()
+        return table
+
+    try:
+        table = build()
+        flush(qtbot)
+        assert provider.is_registered(table)
+        provider.set_family("Courier New" if original != "Courier New" else "Arial")
+        fresh = build()
+        flush(qtbot)
+        assert table._cells["0"]["a"].content().font().family() == provider.family
+        assert table._cells["0"]["a"].minimumHeight() == fresh._cells["0"]["a"].minimumHeight()
+        column_width = table._renderer._column_guides[0].sizeHint().width()
+        assert column_width == fresh._renderer._column_guides[0].sizeHint().width()
+        assert table._scroll.verticalScrollBar().maximum() == (
+            fresh._scroll.verticalScrollBar().maximum()
+        )
+    finally:
+        provider.set_family(original)
 
 
 def test_sticky_select_all_remains_clickable_after_scroll_and_resize(qtbot):
@@ -80,7 +119,10 @@ def test_virtual_body_matches_grid_at_all_scroll_positions(qtbot, rtl, full_widt
             theme="dark",
         )
         qtbot.addWidget(table)
+        table.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
         table.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        # 只比表格内容；滚动条位置与范围仍参与断言。
+        table._scroll.set_hide_scrollbar(True)
         table.set_columns(
             [
                 {"key": "a", "label": "First column", "width": 180},
@@ -119,6 +161,26 @@ def test_virtual_body_matches_grid_at_all_scroll_positions(qtbot, rtl, full_widt
         painter.end()
         return image
 
+    def assert_equal_at(scale, context):
+        """比较两张表格图像并报告首个差异像素。
+
+        Args:
+            scale: 图像设备像素比。
+            context: 失败时报告的滚动位置或操作。
+        """
+        grid, virtual = (capture(table, scale) for table in tables)
+        assert grid.size() == virtual.size(), (context, scale)
+        if grid != virtual:
+            pixels = zip(grid.constBits(), virtual.constBits(), strict=True)
+            offset = next((index for index, (a, b) in enumerate(pixels) if a != b), None)
+            assert offset is not None, (context, scale, "different image metadata")
+            y, x = divmod(offset, grid.bytesPerLine())
+            x //= 4
+            pytest.fail(
+                f"{context}, DPR {scale}, pixel ({x}, {y}): "
+                f"grid={grid.pixelColor(x, y).getRgb()}, virtual={virtual.pixelColor(x, y).getRgb()}"
+            )
+
     for width in (640, 720):
         for table in tables:
             table.resize(width, 404)
@@ -130,7 +192,7 @@ def test_virtual_body_matches_grid_at_all_scroll_positions(qtbot, rtl, full_widt
                 table._scroll.verticalScrollBar().setValue(position)
             flush(qtbot)
             for scale in (1, 2):
-                assert capture(tables[0], scale) == capture(tables[1], scale)
+                assert_equal_at(scale, (width, position))
         assert "99" in tables[1]._cells
         assert len(tables[1]._cells) < 25
 
@@ -153,7 +215,7 @@ def test_virtual_body_matches_grid_at_all_scroll_positions(qtbot, rtl, full_widt
             == tables[1]._scroll.verticalScrollBar().maximum()
         )
         for scale in (1, 2):
-            assert capture(tables[0], scale) == capture(tables[1], scale), (name, scale)
+            assert_equal_at(scale, name)
 
 
 def test_virtual_body_preserves_tall_custom_cells_and_returns_to_simple_content(qtbot):

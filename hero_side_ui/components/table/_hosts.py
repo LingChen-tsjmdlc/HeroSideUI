@@ -38,7 +38,7 @@ class _StickyHeaderBacking(QWidget):
 
 
 class _TableGrid(QGridLayout):
-    """网格重排后恢复吸顶表头的位置。"""
+    """网格重排后同步虚拟列坐标与吸顶表头。"""
 
     def setGeometry(self, rect):
         """更新网格并重新定位吸顶表头。
@@ -48,6 +48,7 @@ class _TableGrid(QGridLayout):
         """
         super().setGeometry(rect)
         owner = self.parentWidget()._owner
+        owner._renderer._position_virtual_cells()
         if owner._is_header_sticky and owner._scroll is not None:
             owner._on_scroll_sticky(owner._scroll.verticalScrollBar().value())
 

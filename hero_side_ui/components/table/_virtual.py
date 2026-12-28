@@ -17,13 +17,13 @@ class _VirtualMixin:
     def _virtual_row_height(self) -> int:
         """返回虚拟化使用的统一行高。"""
         cfg = TABLE_SIZES.get(self._size, TABLE_SIZES["md"])
-        h = cfg["row_min_height"]
-        if self._is_compact:
-            h = (
-                QFontMetrics(make_text_qfont(cfg["font_size"])).height()
-                + cfg["compact_padding_y"] * 2
-            )
-        return max(1, int(h))
+        padding = cfg["compact_padding_y"] if self._is_compact else cfg["cell_padding_y"]
+        minimum = 0 if self._is_compact else cfg["row_min_height"]
+        text_height = QFontMetrics(make_text_qfont(cfg["font_size"])).height() + 2 * padding
+        checkbox_height = 0
+        if self._select_all_cb is not None:
+            checkbox_height = self._select_all_cb.sizeHint().height()
+        return max(1, minimum, text_height, checkbox_height)
 
     def _virtual_viewport_height(self) -> int:
         """返回滚动区视口高度，无滚动区时返回 0。"""
@@ -38,8 +38,13 @@ class _VirtualMixin:
         base = (vp // per) + 1 if per > 0 else len(self._row_order)
         return base + _VIRTUAL_BUFFER * 2
 
-    def _render_virtual(self, *, force: bool = False):
-        """按滚动位置渲染可视窗口；窗口不变时跳过重填（流畅关键）。"""
+    def _render_virtual(self, *, force: bool = False, remeasure: bool = False):
+        """按滚动位置更新虚拟可视窗口。
+
+        Args:
+            force: 是否重新绑定窗口内的所有行。
+            remeasure: 是否重新测量保留行的单元格尺寸。
+        """
         total = len(self._row_order)
         per = self._virtual_row_height()
         sb = self._scroll.verticalScrollBar() if self._scroll else None
@@ -48,10 +53,12 @@ class _VirtualMixin:
         count = self._virtual_visible_count()
         first = min(first, max(0, total - 1))
         window = (first, count, total)
-        if not force and window == getattr(self, "_virtual_window", None):
+        if not force and not remeasure and window == getattr(self, "_virtual_window", None):
             return
         self._virtual_window = window
-        changed = self._renderer.render_window(first, count, total, force=force)
+        changed = self._renderer.render_window(
+            first, count, total, force=force, remeasure=remeasure
+        )
         self._apply_row_states(animated=False, only_rows=changed)
 
     def _on_virtual_scroll(self, _value: int):

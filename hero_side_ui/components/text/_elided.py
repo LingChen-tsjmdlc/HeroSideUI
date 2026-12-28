@@ -7,7 +7,7 @@ from ...core.style_apply import apply_palette
 from .text import Text
 
 
-class _ElidedText(Text):
+class ElidedText(Text):
     """保留完整文案，并按可见宽度绘制省略文本。"""
 
     def _apply_color(self) -> None:

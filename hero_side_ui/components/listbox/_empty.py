@@ -7,7 +7,7 @@ from ...core import StatePalette
 from ...themes import LISTBOX_SIZES
 from ...utils import safe_delete
 from ...utils.icon_utils import _SvgIconLabel
-from ..text._elided import _ElidedText
+from ..text import ElidedText
 
 
 class _EmptyContentMixin:
@@ -85,7 +85,7 @@ class _EmptyContentMixin:
                 cfg["item_padding_y"],
             )
             v.setSpacing(0)
-            text_label = _ElidedText(
+            text_label = ElidedText(
                 self._empty_content_text,
                 parent=w,
                 color=StatePalette.text_description(self._theme).name(),
@@ -118,7 +118,7 @@ class _EmptyContentMixin:
         icon_label.setFixedSize(icon_size, icon_size)
         v.addWidget(icon_label, 0, Qt.AlignCenter)
 
-        en_label = _ElidedText(
+        en_label = ElidedText(
             "Nothing to show",
             parent=w,
             size=cfg["title_font_size"],
@@ -130,7 +130,7 @@ class _EmptyContentMixin:
         en_label.setAlignment(Qt.AlignCenter)
         v.addWidget(en_label)
 
-        cn_label = _ElidedText(
+        cn_label = ElidedText(
             "暂无内容",
             parent=w,
             size=cfg["desc_font_size"],

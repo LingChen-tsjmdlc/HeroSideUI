@@ -234,6 +234,8 @@ class Card(CardPressMixin, QWidget):
         self._hover_anim = None
 
         self._setup_ui()
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+        self._apply_width_policy()
         self._apply_styles()
 
         # 按压动画（挂在内层 _content 上）
@@ -499,7 +501,7 @@ class Card(CardPressMixin, QWidget):
     # ============================================================
 
     def _apply_styles(self):
-        """整体样式刷新：阴影层、QSS、效果、尺寸策略与光标。
+        """刷新阴影、QSS、效果与光标。
 
         Note:
             disabled 半透明挂 _content；
@@ -523,13 +525,6 @@ class Card(CardPressMixin, QWidget):
                 # 非 pressable 且非 disabled: 清理 _content 上任何残留 effect
                 if not self._is_pressable:
                     self._content.setGraphicsEffect(None)
-
-        # sizePolicy: 默认水平 Preferred + 垂直 Fixed —— 避免父 layout (如 QHBoxLayout)
-        # 把所有 Card 等高拉伸；每张 Card 的高度由各自内容 sizeHint 决定。
-        if self._full_width:
-            self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        else:
-            self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
 
         if self._is_pressable and not self._is_disabled:
             self.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -795,7 +790,15 @@ class Card(CardPressMixin, QWidget):
             v: True 时水平 sizePolicy 为 Expanding。
         """
         self._full_width = v
-        self._apply_styles()
+        self._apply_width_policy()
+
+    def _apply_width_policy(self) -> None:
+        """更新横向尺寸策略，保留布局调用方设定的垂直策略。"""
+        policy = self.sizePolicy()
+        policy.setHorizontalPolicy(
+            QSizePolicy.Policy.Expanding if self._full_width else QSizePolicy.Policy.Preferred
+        )
+        self.setSizePolicy(policy)
 
     def header(self) -> CardHeader | None:
         """返回 header 插槽。

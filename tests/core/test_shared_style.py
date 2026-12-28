@@ -193,12 +193,12 @@ def test_theme_switcher_repaints_demo_scroll_background(qtbot, qapp, host_styles
             fixed.setPalette(palette)
             layout.addWidget(fixed)
 
+    provider = ThemeProvider.instance()
+    provider.set_mode("light")
+    ScrollStyle.instance()
     original_stylesheet = qapp.styleSheet()
-    qapp.setStyleSheet(host_stylesheet)
     try:
-        provider = ThemeProvider.instance()
-        provider.set_mode("light")
-        ScrollStyle.instance()
+        qapp.setStyleSheet(host_stylesheet)
         demo = PaletteDemo()
         qtbot.addWidget(demo)
         demo.resize(460, 320)

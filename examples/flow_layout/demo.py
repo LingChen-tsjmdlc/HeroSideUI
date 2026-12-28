@@ -22,7 +22,6 @@ from hero_side_ui import (
     Switch,
     Tabs,
     Text,
-    ThemeProvider,
     ThemeSwitcher,
     Title,
     Window,
@@ -230,7 +229,6 @@ class FlowLayoutDemo(Window):
             self.gallery.addWidget(card)
             self.cards.append(card)
         self._allow_card_growth()
-        ThemeProvider.instance().theme_changed.connect(self._allow_card_growth)
 
         seen: set[bytes] = set()
         self.images = [
@@ -383,7 +381,7 @@ class FlowLayoutDemo(Window):
                 image.start_loading()
 
     def _allow_card_growth(self) -> None:
-        """允许卡片随等高网格拉伸，主题更新后恢复这项设置。"""
+        """允许卡片随等高网格拉伸。"""
         for card in self.cards:
             card.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
 

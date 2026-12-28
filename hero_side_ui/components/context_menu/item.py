@@ -14,8 +14,7 @@ from ...core import StatePalette, ThemeProvider
 from ...themes import LISTBOX_SIZES, RADIUS
 from ..icon import Icon
 from ..kbd import Kbd
-from ..text import Text
-from ..text._elided import _ElidedText
+from ..text import ElidedText, Text
 
 _UNSET = object()
 
@@ -308,13 +307,11 @@ class ContextMenuItem(QWidget):
             layout = QVBoxLayout(box)
             layout.setContentsMargins(0, 0, 0, 0)
             layout.setSpacing(0)
-            title = _ElidedText(value, selectable=False, theme=self._theme)
+            title = ElidedText(value, selectable=False, theme=self._theme)
             title.setMinimumWidth(0)
             layout.addWidget(title)
             if self._description:
-                layout.addWidget(
-                    _ElidedText(self._description, selectable=False, theme=self._theme)
-                )
+                layout.addWidget(ElidedText(self._description, selectable=False, theme=self._theme))
             self._display_only(box)
             return box
 
