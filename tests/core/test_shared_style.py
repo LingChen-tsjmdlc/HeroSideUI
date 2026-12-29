@@ -168,12 +168,12 @@ def test_scrollbar_remove_restores_owned_local_style(qtbot):
 
 @pytest.mark.parametrize("host_stylesheet", ["", "QLabel#custom { color: #a34c27; }"])
 def test_theme_switcher_repaints_demo_scroll_background(qtbot, qapp, host_stylesheet):
-    """点击示例顶栏后，滚动区背景和原生文字跟随亮暗切换。"""
+    """重新初始化后，首帧和亮暗切换均应用主题调色板。"""
     from examples._base import DemoBase
     from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QLabel
 
-    from hero_side_ui import ScrollStyle, ThemeSwitcher
+    from hero_side_ui import HeroSideUIProvider, ThemeSwitcher
     from hero_side_ui.themes.theme_values import get_background, get_foreground
 
     class PaletteDemo(DemoBase):
@@ -193,12 +193,14 @@ def test_theme_switcher_repaints_demo_scroll_background(qtbot, qapp, host_styles
             fixed.setPalette(palette)
             layout.addWidget(fixed)
 
-    provider = ThemeProvider.instance()
-    provider.set_mode("light")
-    ScrollStyle.instance()
+    HeroSideUIProvider.teardown()
     original_stylesheet = qapp.styleSheet()
     try:
         qapp.setStyleSheet(host_stylesheet)
+        HeroSideUIProvider.setup(
+            qapp, theme="light", scroll_style=False, filter_libpng_warnings=False
+        )
+        provider = ThemeProvider.instance()
         demo = PaletteDemo()
         qtbot.addWidget(demo)
         demo.resize(460, 320)
@@ -214,8 +216,13 @@ def test_theme_switcher_repaints_demo_scroll_background(qtbot, qapp, host_styles
                 qapp.processEvents()
             assert provider.current_theme == expected
             background = QColor(get_background(expected))
-            assert scroll.viewport().grab().toImage().pixelColor(2, 2) == background
-            assert scroll.widget().palette().color(QPalette.ColorRole.Window) == background
+            role = QPalette.ColorRole.Window
+            assert qapp.palette().color(role) == background, (expected, "application palette")
+            assert scroll.widget().palette().color(role) == background, (
+                expected,
+                "content palette",
+            )
+            assert scroll.viewport().grab().toImage().pixelColor(2, 2) == background, expected
             assert labels["自动配色"].palette().color(QPalette.ColorRole.WindowText) == QColor(
                 get_foreground(expected)
             )
@@ -224,6 +231,7 @@ def test_theme_switcher_repaints_demo_scroll_background(qtbot, qapp, host_styles
             )
             assert qapp.styleSheet() == host_stylesheet
     finally:
+        HeroSideUIProvider.teardown()
         qapp.setStyleSheet(original_stylesheet)
 
 

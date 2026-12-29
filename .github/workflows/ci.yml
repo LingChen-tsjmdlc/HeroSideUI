@@ -9,9 +9,8 @@ on:
 jobs:
   # ============================================================
   # 测试：按 (group × python-version) 矩阵并行
-  #   group   : core / utils / animation / shared / components-1..3 共 7 组并行
+  #   group   : core / utils / animation / shared / components 共 5 组并行
   #   python  : 3.11
-  # components 按字母序动态分片（shard: "N/3"），新增测试文件无需改 CI
   # ============================================================
   test:
     name: Test | ${{ matrix.group.name }} (py${{ matrix.python-version }})
@@ -34,9 +33,7 @@ jobs:
           - { name: utils, path: "tests/utils" }
           - { name: animation, path: "tests/animation" }
           - { name: shared, path: "tests/shared" }
-          - { name: "components-1", path: "tests/components", shard: "1/3" }
-          - { name: "components-2", path: "tests/components", shard: "2/3" }
-          - { name: "components-3", path: "tests/components", shard: "3/3" }
+          - { name: components, path: "tests/components" }
       fail-fast: false
 
     steps:
@@ -53,31 +50,7 @@ jobs:
         run: uv sync --locked --python "${{ matrix.python-version }}"
 
       - name: Run ${{ matrix.group.name }} tests | 运行 ${{ matrix.group.name }} 测试
-        run: |
-          SHARD="${{ matrix.group.shard }}"
-          if [ -n "$SHARD" ]; then
-            # 动态分片：按字母序排列测试文件，取第 IDX 批（每批 PER 个）
-            IDX="${SHARD%%/*}"
-            TOTAL="${SHARD##*/}"
-            ALL_FILES=$(ls ${{ matrix.group.path }}/test_*.py 2>/dev/null | sort)
-            if [ -z "$ALL_FILES" ]; then
-              echo "No test files found, skipping shard $IDX/$TOTAL"
-              exit 0
-            fi
-            COUNT=$(echo "$ALL_FILES" | wc -l | tr -d ' ')
-            PER=$(( (COUNT + TOTAL - 1) / TOTAL ))
-            START=$(( (IDX - 1) * PER + 1 ))
-            END=$(( IDX * PER ))
-            FILES=$(echo "$ALL_FILES" | sed -n "${START},${END}p")
-            if [ -z "$FILES" ]; then
-              echo "Shard $IDX/$TOTAL is empty ($COUNT total files), skipping"
-              exit 0
-            fi
-            echo "Shard $IDX/$TOTAL ($COUNT files, $PER per shard): $FILES"
-            uv run --locked --python "${{ matrix.python-version }}" python -m pytest $FILES -v --tb=short
-          else
-            uv run --locked --python "${{ matrix.python-version }}" python -m pytest ${{ matrix.group.path }} -v --tb=short
-          fi
+        run: uv run --locked --python "${{ matrix.python-version }}" python -m pytest "${{ matrix.group.path }}" -v --tb=short
 
   # ============================================================
   # 代码规范：Ruff lint + format（与 test 并行）
