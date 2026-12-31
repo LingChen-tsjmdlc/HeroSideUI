@@ -1,5 +1,6 @@
-"""CodeBlock 代码块：圆角外壳 + 标题栏 + pygments 高亮代码区。
-配色随主题 One Light/Dark 切换；默认全高不滚动。API 见 docs/code_block.md。
+"""带标题栏和 Pygments 语法高亮的圆角代码块。
+
+配色随主题切换为 One Light 或 One Dark，默认展开全部内容。
 """
 
 from __future__ import annotations

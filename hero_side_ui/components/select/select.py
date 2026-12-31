@@ -262,7 +262,7 @@ class Select(
             radius="md",
             backdrop="transparent",
             trigger_scale_on_open=False,
-            allow_flip=True,  # 优先向下；窗口内下方放不下最小列表时才翻到上方
+            allow_flip=True,  # 优先向下；屏幕下方放不下最小列表时才翻到上方
             disable_animation=self._disable_animation,
             theme=theme,
         )

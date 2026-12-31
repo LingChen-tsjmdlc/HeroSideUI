@@ -3,7 +3,7 @@
 只在 Windows 平台插件下启用。目的：保留系统的贴边吸附、最小化 / 还原动画，
 并让最大化按钮能触发 Windows 11 的 Snap Layouts（悬停弹出分屏布局）。
 
-实验结论（见 docs/window.md）：只返回 HTMAXBUTTON 不够，窗口必须带
+要触发分屏布局，除返回 HTMAXBUTTON 外，窗口还必须带有
 WS_CAPTION | WS_THICKFRAME | WS_MAXIMIZEBOX 样式。Qt 的 showMaximized() 在这种窗口上
 只是把窗口拉到屏幕大小（IsZoomed 为 False），必须直接调 ShowWindow。
 透明窗口是分层窗口，位图按"窗口矩形"而不是客户区贴。系统最大化会让窗口矩形每边多出

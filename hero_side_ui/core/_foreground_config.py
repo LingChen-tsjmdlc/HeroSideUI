@@ -1,7 +1,6 @@
-"""color_foreground 的校验：嵌套写法、名单检查、"没有组件读取"提示、对比度提示。
+"""校验 color_foreground 的嵌套结构和允许的配置项。
 
-写法见 docs/foreground-variants-proposal.md。校验遵守既有约定：错误一次列全，
-警告只提示、不改写颜色。
+一次列出所有错误。未被组件读取的配置和对比度不足的颜色只触发警告，保留原值。
 """
 
 from __future__ import annotations
@@ -22,8 +21,7 @@ from ..themes.foreground_spec import (
 
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 
-# 位置对应的对比度要求：图标 3:1，其余文字 4.5:1
-# 规范来自于：https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html
+# 参照 WCAG 2.2，图标和文字的最低对比度分别为 3:1 和 4.5:1。
 _ICON_MIN = 3.0
 _TEXT_MIN = 4.5
 

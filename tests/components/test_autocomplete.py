@@ -22,7 +22,7 @@ class TestAutocompleteInit:
         assert ac.selected_key() is None
         assert ac.input_value() == ""
         assert ac.is_open() is False
-        # Autocomplete 优先向下（高度按下方空间裁剪）；窗口内下方放不下最小列表时才翻到上方
+        # Autocomplete 优先向下（高度按下方空间裁剪）；屏幕下方放不下最小列表时才翻到上方
         assert ac._popover._allow_flip is True
 
     def test_with_items(self, qtbot):

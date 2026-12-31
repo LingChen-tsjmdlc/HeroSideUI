@@ -1,6 +1,4 @@
-"""Text 主题感知文字组件：token 解析 + 主题广播 + 共用选区调色板。
-API 见 docs/text.md。
-"""
+"""响应主题切换、解析主题令牌并共享选区配色的文字组件。"""
 
 from __future__ import annotations
 
@@ -117,7 +115,7 @@ def _default_label_colors(theme: str, foreground: str, primary: str) -> tuple[QP
 
 
 class Text(QLabel):
-    """主题感知的统一文字组件。API/示例见 ``docs/text.md``。"""
+    """主题感知的统一文字组件。"""
 
     def __init__(
         self,

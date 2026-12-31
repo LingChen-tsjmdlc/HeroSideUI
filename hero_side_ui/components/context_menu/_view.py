@@ -199,7 +199,7 @@ class MenuView(QWidget):
         return self.content_size()
 
     def minimumSizeHint(self):
-        """允许视图按窗口可用区域压缩。
+        """允许视图按屏幕可用区域压缩。
 
         Returns:
             宽高均为 0 的最小建议尺寸。

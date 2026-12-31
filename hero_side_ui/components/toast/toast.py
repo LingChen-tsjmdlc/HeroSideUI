@@ -14,7 +14,6 @@ from PySide6.QtCore import (
     QElapsedTimer,
     QPoint,
     QPropertyAnimation,
-    QRect,
     QRectF,
     QSize,
     Qt,
@@ -29,7 +28,6 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..._shared.pixmaps import transparent_pixmap
 from ...animation import tween_property
 from ...core import ThemeProvider
 from ...core.shadow_paint import layers_for, paint_inset, paint_shadow, tier_margin
@@ -43,14 +41,15 @@ from ...utils.icon_utils import _SvgIconLabel
 from ..button import Button
 from ..spinner import Spinner
 from ..text import Text
+from ._fade import ToastFadeMixin
 from ._styling import build_toast_styles
 
 # Button / Spinner 不接受 foreground，回落到 default
 _LEGACY_COLOR = {"foreground": "default"}
 
 
-class Toast(QWidget):
-    """HeroUI 风格 Toast 卡片。通常由 ``add_toast()`` 创建并交给 ToastRegion 管理。"""
+class Toast(ToastFadeMixin, QWidget):
+    """由 ToastRegion 管理的轻提示卡片。"""
 
     closed = Signal()  # 用户点关闭按钮
     timeout_reached = Signal()  # 倒计时结束，请求外层走退出动画
@@ -128,6 +127,7 @@ class Toast(QWidget):
         self._disable_animation = disable_animation
         self._placement = placement
         self._end_content: QWidget | None = None
+        self._end_layer: QWidget | None = None
         self._theme_mode = theme
         self._theme = self._resolve_theme(theme)
 
@@ -183,6 +183,7 @@ class Toast(QWidget):
             parent=self,
         )
         self._spinner.setFixedSize(spec["icon"], spec["icon"])
+        self._root.addWidget(self._spinner, 0, Qt.AlignmentFlag.AlignTop)
         self._spinner.setVisible(self._loading)
 
         # title / description（文字不可选：HeroUI toast 无文字选择，且
@@ -245,7 +246,6 @@ class Toast(QWidget):
         self._inset_anim: QPropertyAnimation | None = None
         self._content_children: list = [
             self._icon_label,
-            self._spinner,
             self._title_label,
             self._desc_label,
             self._close_btn,
@@ -287,6 +287,7 @@ class Toast(QWidget):
         self._apply_root_margins()
         self._relayout()
         self.update()
+        self._refresh_fade_snapshot()
 
     @property
     def pad_top(self) -> int:
@@ -334,6 +335,7 @@ class Toast(QWidget):
         """尺寸变化时触发内部重排。"""
         super().resizeEvent(event)
         self._relayout()
+        self._refresh_fade_snapshot()
 
     def _relayout(self):
         """按内容重算高度与各子件位置。
@@ -382,7 +384,7 @@ class Toast(QWidget):
         self._layout_signature = signature
 
     def _position_controls(self):
-        """按当前实际几何定位关闭按钮与加载图标。"""
+        """按当前实际几何定位关闭按钮。"""
         rect = self._content_rect()
         btn = self._close_btn
         # 用户指定位置：X 相对内容区右上角左移 8px、下移 8px
@@ -392,7 +394,6 @@ class Toast(QWidget):
             int(rect.top() - btn.height() // 2 + 12),
         )
         btn.raise_()
-        self._spinner.move(self._icon_label.x(), self._icon_label.y())
 
     def _text_avail_width(self) -> int:
         """取文本列可用宽度；已被外部定过宽就按实际宽，否则回落 sizeHint。"""
@@ -518,6 +519,7 @@ class Toast(QWidget):
         self._close_btn.set_icon_color(s["close_color"])
         self._refresh_icon()
         self.update()
+        self._refresh_fade_snapshot()
 
     def _resolve_icon_name(self) -> str | None:
         """返回当前应显示的图标名，自定义图标优先。"""
@@ -529,9 +531,9 @@ class Toast(QWidget):
     def _refresh_icon(self):
         """按隐藏或加载状态刷新图标与 Spinner 的显示。"""
         if self._hide_icon or self._loading:
-            self._icon_label.hide()
+            self._apply_child_visible(self._icon_label, False)
             return
-        self._icon_label.show()
+        self._apply_child_visible(self._icon_label, True)
         name = self._resolve_icon_name()
         if not name:
             return
@@ -576,6 +578,7 @@ class Toast(QWidget):
             return
         self._progress = min(1.0, elapsed / self._timeout)
         if self._show_progress:
+            self._refresh_fade_snapshot()
             self.update()
         if elapsed >= self._timeout:
             self._timer.stop()
@@ -727,63 +730,13 @@ class Toast(QWidget):
             self._end_fade_snapshot()
         elif value <= 0.001 and self._fade_pixmap is None and not self._fade_pending:
             self._fade_pending = True
-            self._snapshot_visible = [w for w in self._content_children if not w.isHidden()]
-            for w in self._snapshot_visible:
-                w.hide()
+            self._hide_static_children()
         else:
             self._take_fade_snapshot()
+        self._set_live_opacity(value)
         self.update()
 
     paint_opacity = Property(float, _get_paint_opacity, _set_paint_opacity)
-
-    def _take_fade_snapshot(self):
-        """把当前完整外观（含子件）渲染成快照，然后隐藏子件。"""
-        if self._fade_pixmap is not None:
-            return
-        if self.width() <= 0 or self.height() <= 0:
-            return
-        if self._fade_pending:
-            self._fade_pending = False
-            for w in self._snapshot_visible:
-                w.show()
-        pm = transparent_pixmap(self.size(), self.devicePixelRatioF())
-        # 禁用默认的 DrawWindowBackground：它会把窗口底色（palette window，
-        # 亮色=白/暗色=黑）整矩形不透明地画进快照，四周阴影留白区变成一圈
-        # 实色底，半透明绘制时就是用户看到的「主题色矩形块（像边距一样）」
-        opacity = self._paint_opacity
-        self._paint_opacity = 1.0
-        try:
-            self.render(pm, QPoint(), QRect(), QWidget.RenderFlag.DrawChildren)
-        finally:
-            self._paint_opacity = opacity
-        self._fade_pixmap = pm
-        # 只隐藏快照前可见的子件；故意隐藏的（Spinner/icon）恢复时不能被强拉出来
-        self._snapshot_visible = [w for w in self._content_children if not w.isHidden()]
-        for w in self._snapshot_visible:
-            w.hide()
-        self.update()
-
-    def _apply_child_visible(self, w, visible: bool):
-        """快照淡入淡出期间只记录子件显隐意图，不动 widget（防实心 X 重影）。"""
-        if self._fade_pixmap is not None or self._fade_pending:
-            if visible and w not in self._snapshot_visible:
-                self._snapshot_visible.append(w)
-            elif not visible and w in self._snapshot_visible:
-                self._snapshot_visible.remove(w)
-            return
-        w.setVisible(visible)
-
-    def _end_fade_snapshot(self):
-        """结束快照：恢复快照前可见的子件。"""
-        if self._fade_pixmap is None and not self._fade_pending:
-            return
-        self._fade_pixmap = None
-        self._fade_pending = False
-        for w in self._snapshot_visible:
-            w.show()
-        self._snapshot_visible = []
-        self._relayout()
-        self.update()
 
     def set_width_inset(self, inset: float):
         """折叠堆叠时让背景左右内缩（近似 HeroUI scaleX），不触发文字重排。"""
@@ -791,6 +744,7 @@ class Toast(QWidget):
             return
         self._width_inset = inset
         self.update()
+        self._refresh_fade_snapshot()
 
     def _get_width_inset(self) -> float:
         """返回当前背景左右内缩量。"""
@@ -828,13 +782,14 @@ class Toast(QWidget):
         if not self._alive():
             return
         self._loading = loading
-        self._apply_child_visible(self._spinner, loading)
+        self._spinner.setVisible(loading)
         if loading:
             self.stop_countdown()
         else:
             self.start_countdown()
         self._refresh_icon()
         self._relayout()
+        self._refresh_fade_snapshot()
         self.content_changed.emit()
 
     def set_title(self, title: str):
@@ -844,6 +799,7 @@ class Toast(QWidget):
         self._title_text = title
         self._apply_title_elide()
         self._relayout()
+        self._refresh_fade_snapshot()
         self.content_changed.emit()
 
     def set_description(self, description: str):
@@ -853,24 +809,32 @@ class Toast(QWidget):
         self._desc_label.setText(description)
         self._apply_child_visible(self._desc_label, bool(description))
         self._relayout()
+        self._refresh_fade_snapshot()
         self.content_changed.emit()
 
     def set_end_content(self, widget: QWidget | None):
         """替换卡片右侧的自定义控件并重排。"""
         if not self._alive():
             return
-        if self._end_content is not None:
-            self._root.removeWidget(self._end_content)
-            if self._end_content in self._content_children:
-                self._content_children.remove(self._end_content)
-            safe_delete(self._end_content)
+        if widget is self._end_content:
+            return
+        if self._end_layer is not None:
+            self._root.removeWidget(self._end_layer)
+            safe_delete(self._end_layer)
+            self._end_layer = None
         self._end_content = widget
         if widget is not None:
-            widget.setParent(self)
-            self._root.addWidget(widget, 0, Qt.AlignmentFlag.AlignVCenter)
+            # 透明度交给外层，避免覆盖调用方控件自带的按压效果。
+            layer = QWidget(self)
+            layout = QHBoxLayout(layer)
+            layout.setContentsMargins(0, 0, 0, 0)
+            layout.addWidget(widget)
+            self._end_layer = layer
+            self._root.addWidget(layer, 0, Qt.AlignmentFlag.AlignVCenter)
             widget.show()
-            self._content_children.append(widget)
+            layer.show()
         self._relayout()
+        self._refresh_fade_snapshot()
         self.content_changed.emit()
 
     def set_color(self, color: str):
@@ -893,6 +857,7 @@ class Toast(QWidget):
             return
         self._radius = radius
         self.update()
+        self._refresh_fade_snapshot()
 
     def set_shadow(self, shadow: str):
         """更新阴影档位并重排、请求重绘。"""
@@ -902,6 +867,7 @@ class Toast(QWidget):
         self._apply_root_margins()
         self._relayout()
         self.update()
+        self._refresh_fade_snapshot()
 
     def set_hide_icon(self, hide: bool):
         """设置是否隐藏图标并刷新图标显示。"""
@@ -910,6 +876,7 @@ class Toast(QWidget):
         self._hide_icon = hide
         self._refresh_icon()
         self._relayout()
+        self._refresh_fade_snapshot()
 
     def set_hide_close_button(self, hide: bool):
         """设置是否隐藏关闭按钮并刷新其可见性。"""
@@ -931,6 +898,7 @@ class Toast(QWidget):
     def _refresh_close_visibility(self):
         """按隐藏标志与折叠态刷新关闭按钮可见性。"""
         self._apply_child_visible(self._close_btn, not self._hide_close and not self._folded)
+        self._refresh_fade_snapshot()
 
     def set_show_timeout_progress(self, show: bool):
         """设置是否绘制倒计时进度覆层并请求重绘。"""
@@ -938,6 +906,7 @@ class Toast(QWidget):
             return
         self._show_progress = show
         self.update()
+        self._refresh_fade_snapshot()
 
     def set_theme(self, theme: str):
         """切换主题模式，auto 时向 ThemeProvider 注册或注销。"""
@@ -962,6 +931,7 @@ class Toast(QWidget):
         self._title_label.set_theme(theme)
         self._desc_label.set_theme(theme)
         self._close_btn.set_theme(theme)
+        self._spinner.set_theme(theme)
         self._apply_styles()
 
     @staticmethod

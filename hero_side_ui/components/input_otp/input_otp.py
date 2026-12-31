@@ -1,4 +1,4 @@
-"""InputOtp 验证码输入框；API 见 docs/input_otp.md。"""
+"""InputOtp 验证码输入框。"""
 
 from __future__ import annotations
 

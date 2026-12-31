@@ -1,6 +1,6 @@
-"""HeroSideUI Chip — 标签/徽章 (HeroUI v2)。完整 API/示例见 docs/chip.md。
+"""用于展示标签或徽章的 Chip 组件。
 
-样式来源: https://github.com/heroui-inc/heroui/blob/main/packages/core/theme/src/components/chip.ts
+样式参考 HeroUI v2 的 Chip 主题。
 """
 
 from __future__ import annotations

@@ -19,7 +19,6 @@ from PySide6.QtWidgets import (
 )
 
 from ..._shared.overlays import Backdrop
-from ..._shared.overlays.bounds import clip_to_host
 from ..._shared.overlays.hit_test import HitThroughMixin
 from ..._shared.overlays.native_frame import suppress_native_frame
 from ...animation import (
@@ -273,6 +272,8 @@ class Popover(
         Note:
             旧内容若存在将被安全删除；替换后重新应用内容文字色。
         """
+        if self._scale_proxy.is_active():
+            self._scale_proxy.end()
         if self._content is not None:
             self._outer.removeWidget(self._content)
             from ...utils import safe_delete
@@ -281,6 +282,8 @@ class Popover(
         self._content = widget
         self._outer.addWidget(widget)
         self._apply_content_text_color()
+        if self._is_open:
+            widget.show()
 
     def content(self) -> QWidget | None:
         """返回当前内容控件。
@@ -361,7 +364,6 @@ class Popover(
         self.adjustSize()
         pos = self._calc_position(target)
         self.move(pos)
-        self._update_clip()
 
         if not reopening:
             # 1) backdrop —— 作为 trigger 所在 window 的子 widget，
@@ -388,10 +390,7 @@ class Popover(
             if self._backdrop is not None:
                 self._backdrop.play_in()
 
-        # 记录 popover 相对 trigger 全局坐标的偏移量。后续滚动跟随
-        # （_do_scroll_reposition）只需 trigger_global + offset，不再调用
-        # _calc_position / _compute_pos_for —— 否则会用受 _scale_proxy 影响
-        # 后的 mini sizeHint() 算出严重右下偏移的位置。
+        # 记录初始偏移，滚动跟随时优先平移，避免用缩放代理的临时尺寸重新定位。
         try:
             self._scroll_anchor_offset = pos - target.mapToGlobal(QPoint(0, 0))
         except RuntimeError:
@@ -416,8 +415,6 @@ class Popover(
             self.raise_()
             self._is_open = True
             self.opened.emit()
-        else:
-            self._update_clip()
         if not self._is_open or self._closing:
             return
 
@@ -509,30 +506,12 @@ class Popover(
     # 缩放动画辅助
     # ============================================================
     def _content_is_text_only(self) -> bool:
-        """判断内容是否纯 QLabel（决定动画用 pixmap scale 还是仅 opacity fade）。
+        """判断当前内容是否可用静态快照播放缩放。
 
-        Note:
-            复合组件位图缩放会模糊且冻结子动画，故只做透明度过渡。
+        Returns:
+            仅包含静态文字时为 True。
         """
-        if self._content is None:
-            return True
-        try:
-            from PySide6.QtWidgets import QLabel
-        except ImportError:
-            return False
-        layout = self._content.layout()
-        if layout is None:
-            return True
-        for i in range(layout.count()):
-            item = layout.itemAt(i)
-            if item is None:
-                continue
-            w = item.widget()
-            if w is None:
-                continue
-            if not isinstance(w, QLabel):
-                return False
-        return True
+        return PixmapScaleProxy.text_only(self._content)
 
     def _on_anim_in_done(self):
         """play_in 结束 → 切换回真实内容（恢复交互）。
@@ -547,15 +526,6 @@ class Popover(
         ml, mt, mr, mb = self._frame_margins()
         return self.rect().adjusted(ml, mt, -mr, -mb)
 
-    def _update_clip(self):
-        """按宿主窗口客户区裁掉超出的部分。"""
-        clip_to_host(self, getattr(self, "_near", None) or getattr(self, "_trigger", None))
-
-    def moveEvent(self, event):
-        """位置变化后重算裁剪区域。"""
-        super().moveEvent(event)
-        self._update_clip()
-
     def showEvent(self, event):
         """在 Qt 原生样式处理后关闭系统外框。
 
@@ -564,12 +534,6 @@ class Popover(
         """
         suppress_native_frame(self)
         super().showEvent(event)
-        self._update_clip()
-
-    def resizeEvent(self, event):
-        """尺寸变化后重算裁剪区域。"""
-        super().resizeEvent(event)
-        self._update_clip()
 
     def hideEvent(self, event):
         """保险：无论出于什么原因 hide 了（Qt 内部的切窗口等），

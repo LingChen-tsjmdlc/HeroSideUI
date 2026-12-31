@@ -174,6 +174,7 @@ class _PopoverApiMixin:
         # ThemeProvider,会自治刷新 theme;popover 在 attach 时已做过一次性
         # color/variant 默认同步,主题切换不该再插手覆盖 trigger 状态。
         self._apply_content_text_color()
+        self._scale_proxy.refresh()
         self.update()
 
     def _apply_provider_theme(self, theme: str):
@@ -187,6 +188,7 @@ class _PopoverApiMixin:
         self._theme = theme
         # 同 set_theme:只刷自家裸 QLabel,trigger 由它自己处理。
         self._apply_content_text_color()
+        self._scale_proxy.refresh()
         self.update()
 
     @staticmethod

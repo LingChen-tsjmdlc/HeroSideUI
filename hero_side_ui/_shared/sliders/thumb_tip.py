@@ -1,4 +1,4 @@
-"""在滑块上方显示独立的自绘数值提示。"""
+"""跟随滑块显示独立的自绘数值提示。"""
 
 from __future__ import annotations
 
@@ -16,12 +16,12 @@ from ...core import FontProvider, ThemeProvider, make_text_qfont
 from ...core.shadow_paint import layers_for, paint_inset, paint_shadow, tier_margin
 from ...themes import HEROUI_COLORS, RADIUS, TOOLTIP_SIZES
 from ...themes.theme_values import get_color_foreground, get_foreground, get_popup_background
-from ..overlays.bounds import clip_to_host
+from ..overlays.bounds import popup_area_at
 from ..overlays.native_frame import suppress_native_frame
 
 # 箭头三角尺寸
 _ARROW = 5
-# tooltip 距 thumb 顶部的间距
+# 箭头与滑块边缘的间距
 _GAP = 6
 # 阴影用公共阴影的 sm 档（不用 QGraphicsDropShadowEffect：在 Windows 上 effect 上报的
 # dirty rect 会超出 widget 边界 → UpdateLayeredWindowIndirect 参数错误警告）
@@ -59,6 +59,8 @@ class SliderThumbTip(QWidget):
 
         self._text = ""
         self._layout_dirty = True
+        self._below = False
+        self._arrow_shift = 0
         self.setWindowFlags(
             Qt.WindowType.ToolTip
             | Qt.WindowType.FramelessWindowHint
@@ -183,31 +185,40 @@ class SliderThumbTip(QWidget):
         text_h = fm.height()
         body_w = text_w + pad * 2
         body_h = text_h + pad * 2
-        # 总尺寸 = body + 底部箭头 + 阴影留白（四周）
+        # 箭头翻转时窗口总尺寸保持不变。
         margin = tier_margin(_SHADOW_TIER)
         self._layout_dirty = False
         self.resize(body_w + margin * 2, body_h + _ARROW + margin * 2)
 
     # ---- 位置 ----
-    def show_at(self, thumb_top_center: QPointF):
-        """把提示的箭头对齐到滑块上方。
+    def show_at(self, thumb_top_center: QPointF, *, thumb_height: int = 0) -> None:
+        """优先在滑块上方显示提示，靠近屏幕边缘时翻转或平移。
 
         Args:
             thumb_top_center: 滑块顶部中心在锚点控件内的坐标。
+            thumb_height: 滑块高度，用于向下翻转时避开滑块。点状锚点取零。
         """
         if self._layout_dirty:
             self._relayout()
-        w = self.width()
-        h = self.height()
         gp = self._anchor.mapToGlobal(QPoint(int(thumb_top_center.x()), int(thumb_top_center.y())))
-        # 箭头尖端在 widget 内部 y = margin + body_h + _ARROW；下方还有 margin
-        # 希望箭头尖端到 thumb_top 距离 = _GAP → widget.y = gp.y - _GAP - (箭头尖在 widget 内的 y)
-        arrow_tip_in_widget = h - tier_margin(_SHADOW_TIER)
-        x = gp.x() - w // 2
-        y = gp.y() - _GAP - arrow_tip_in_widget
-        if self.x() != x or self.y() != y:
-            self.move(x, y)
-        clip_to_host(self, self._anchor)
+        margin = tier_margin(_SHADOW_TIER)
+        area = popup_area_at(gp, fallback=self._anchor, margins=(margin,) * 4)
+        # 箭头参与避边，透明阴影只在系统限制窗口位置时预留。
+        w = self.width() - 2 * margin
+        h = self.height() - 2 * margin
+        above_space = gp.y() - _GAP - area.top()
+        below_space = area.bottom() + 1 - gp.y() - thumb_height - _GAP
+        below = above_space < h and below_space > above_space
+        preferred_x = gp.x() - w // 2
+        preferred_y = gp.y() + thumb_height + _GAP if below else gp.y() - _GAP - h
+        x = max(area.left(), min(preferred_x, area.right() + 1 - w))
+        y = max(area.top(), min(preferred_y, area.bottom() + 1 - h))
+        if self._below != below or self._arrow_shift != preferred_x - x:
+            self._below = below
+            self._arrow_shift = preferred_x - x
+            self.update()
+        if self.x() != x - margin or self.y() != y - margin:
+            self.move(x - margin, y - margin)
         if not self.isVisible() or self._opacity_target != 1.0:
             self.show()
             self.raise_()
@@ -249,7 +260,7 @@ class SliderThumbTip(QWidget):
 
     # ---- 绘制 ----
     def paintEvent(self, _event):
-        """绘制阴影、主体、底部箭头与文字。
+        """绘制阴影、主体、指向滑块的箭头与文字。
 
         Args:
             _event: Qt 绘制事件。
@@ -264,7 +275,7 @@ class SliderThumbTip(QWidget):
         # body 位于 widget 中部，四周预留阴影留白
         margin = tier_margin(_SHADOW_TIER)
         body_x = float(margin)
-        body_y = float(margin)
+        body_y = float(margin + (_ARROW if self._below else 0))
         body_w = self.width() - margin * 2
         body_h = self.height() - _ARROW - margin * 2
         body_rect = QRectF(body_x, body_y, body_w, body_h)
@@ -280,13 +291,15 @@ class SliderThumbTip(QWidget):
         p.drawRoundedRect(body_rect, radius, radius)
         paint_inset(p, body_rect, radius, layers)
 
-        # 底部箭头（朝下）
-        cx = body_x + body_w / 2.0
-        arrow_top_y = body_y + body_h - 0.5
+        # 平移后将箭头限制在圆角之间。
+        inset = min(radius + _ARROW, body_w / 2.0)
+        cx = body_x + max(inset, min(body_w / 2.0 + self._arrow_shift, body_w - inset))
+        base_y = body_rect.top() + 0.5 if self._below else body_rect.bottom() - 0.5
+        tip_y = body_rect.top() - _ARROW if self._below else body_rect.bottom() + _ARROW
         path = QPainterPath()
-        path.moveTo(cx - _ARROW, arrow_top_y)
-        path.lineTo(cx + _ARROW, arrow_top_y)
-        path.lineTo(cx, arrow_top_y + _ARROW + 0.5)
+        path.moveTo(cx - _ARROW, base_y)
+        path.lineTo(cx + _ARROW, base_y)
+        path.lineTo(cx, tip_y)
         path.closeSubpath()
         p.setBrush(bg)
         p.drawPath(path)

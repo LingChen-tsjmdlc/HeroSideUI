@@ -1,4 +1,4 @@
-"""弹出层与宿主窗口：边界辅助函数、超出窗口时的裁剪，以及点击外部关闭（防止同时开两个）。"""
+"""顶层浮层跨窗口显示、屏幕边缘避让与窗口内外的点击行为。"""
 
 from __future__ import annotations
 
@@ -7,7 +7,16 @@ from PySide6.QtCore import QPoint, QRect, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QLabel, QWidget
 
-from hero_side_ui import Autocomplete, Button, Dropdown, Popover, Select, Tooltip
+from hero_side_ui import (
+    Autocomplete,
+    Button,
+    DatePicker,
+    Dialog,
+    Dropdown,
+    Popover,
+    Select,
+    Tooltip,
+)
 from hero_side_ui._shared.overlays import bounds
 from hero_side_ui._shared.overlays.hit_test import HitThroughMixin
 from tests._waits import flush, popup_ready, until
@@ -56,12 +65,17 @@ class TestHostBounds:
         btn.setParent(w)
         assert bounds.host_rect(btn) is None
 
-    def test_space_below_and_above_are_measured_to_the_window_edges(self, qtbot):
+    def test_space_below_and_above_are_measured_to_the_screen_edges(self, qtbot):
+        """按屏幕边缘计算控件上下的可用高度。
+
+        Args:
+            qtbot: Qt 测试夹具。
+        """
         host = _host(qtbot)
         btn = _put(host, Button("a"), 100, 60)
-        rect = bounds.host_rect(btn)
+        rect = bounds.screen_rect(btn)
         top = btn.mapToGlobal(QPoint(0, 0)).y()
-        assert bounds.space_below(btn) == rect.bottom() - (top + btn.height())
+        assert bounds.space_below(btn) == rect.bottom() + 1 - (top + btn.height())
         assert bounds.space_above(btn) == top - rect.top()
 
     def test_space_falls_back_to_the_screen_without_a_visible_window(self, qtbot):
@@ -86,26 +100,125 @@ class TestHostBounds:
 
 
 # ============================================================
-# 超出宿主窗口的部分被裁掉
+# 顶层浮层可以跨出普通窗口及对话框
 # ============================================================
-class TestClipToHost:
-    def test_popover_below_the_window_edge_is_masked_to_the_window(self, qtbot):
-        host = _host(qtbot)
-        btn = _put(host, Button("low"), 200, 380)
-        pop = Popover(placement="bottom")
+@pytest.mark.parametrize("kind", ["date", "owner"])
+@pytest.mark.parametrize("near_bottom", [False, True], ids=["below", "flip-above"])
+def test_dialog_popup_uses_available_screen(qtbot, monkeypatch, kind, near_bottom):
+    """对话框内的弹层能越过窗口边缘，屏幕下方空间不足时才翻转。
+
+    Args:
+        qtbot: Qt 交互夹具。
+        monkeypatch: 固定触发器相对屏幕边缘的位置。
+        kind: 日期或负责人字段。
+        near_bottom: 是否让触发器靠近屏幕下沿。
+    """
+    host = _host(qtbot)
+    # 为向上翻转预留真实屏幕空间，避免平台强制移动测试窗口。
+    host.move(100, 215 if near_bottom else 52)
+    dialog = Dialog(parent=host, width=488, height=357, icon=None)
+    panel = QWidget()
+    dialog.set_body(panel)
+    if kind == "date":
+        field = DatePicker(parent=panel, disable_animation=True)
+    else:
+        field = Select(
+            items=[(str(i), str(i)) for i in range(8)], parent=panel, disable_animation=True
+        )
+    field.setFixedSize(213, 40)
+    dialog.open()
+    flush(qtbot)
+    field.move(panel.mapFrom(dialog, QPoint(128, 204)))
+    anchor = QRect(field.mapToGlobal(QPoint()), field.size())
+    screen = QRect(anchor.center().x() - 500, anchor.top() - 460, 1000, 570 if near_bottom else 960)
+    monkeypatch.setattr(bounds, "screen_rect", lambda widget: screen)
+    monkeypatch.setattr(bounds, "screen_rect_at", lambda pos, fallback: screen)
+    monkeypatch.setattr(bounds, "system_confines_windows", lambda: False)
+    if kind == "date":
+        field.open_calendar()
+    else:
+        field.open()
+    popup = field._popover
+    until(qtbot, lambda: popup_ready(popup))
+    body = popup._body_global()
+    assert bounds.host_window(field) is dialog
+    assert bounds.host_rect(field) == QRect(dialog.mapToGlobal(QPoint()), dialog.size())
+    assert bounds.popup_area_at(anchor.center(), dialog) == screen
+    assert bounds.popup_area(popup.content()) == screen
+    assert screen.contains(body)
+    assert not bounds.host_rect(field).contains(body)
+    assert popup.mask().isEmpty()
+    if near_bottom:
+        assert body.bottom() < anchor.top()
+    else:
+        assert body.top() > anchor.bottom()
+    popup.close()
+    dialog.reject()
+
+
+class TestWindowOverflow:
+    """验证浮层跨出窗口后的显示和点击。"""
+
+    def test_open_popup_follows_window_across_screen_edge(self, qtbot, monkeypatch):
+        """移动小窗口时，常驻浮层按触发器所在屏幕切换方向。
+
+        Args:
+            qtbot: Qt 交互夹具。
+            monkeypatch: 模拟可用高度不同的两块屏幕。
+        """
+        host = _host(qtbot, w=210, h=110)
+        host.move(50, 220)
+        button = _put(host, Button("move"), 45, 65)
+        left, right = QRect(0, 0, 340, 640), QRect(340, 0, 460, 372)
+        monkeypatch.setattr(bounds, "system_confines_windows", lambda: False)
+        monkeypatch.setattr(bounds, "screen_rect", lambda widget: right if host.x() > 340 else left)
+        pop = Popover(placement="bottom", close_on_scroll=False, disable_animation=True)
         qtbot.addWidget(pop)
-        pop.set_content(QLabel("x\n" * 8 + "tall"))
+        content = QWidget()
+        content.setFixedSize(110, 94)
+        pop.set_content(content)
+        pop.open(near=button)
+        until(qtbot, lambda: popup_ready(pop))
+        assert left.contains(pop._body_global()) and pop._actual_placement == "bottom"
+        host.move(455, 220)
+        until(qtbot, lambda: right.contains(pop._body_global()))
+        assert pop._actual_placement == "top" and pop.mask().isEmpty()
+        host.move(50, 220)
+        until(qtbot, lambda: left.contains(pop._body_global()))
+        assert pop._actual_placement == "bottom"
+        pop.close()
+
+    def test_content_below_window_remains_clickable(self, qtbot, monkeypatch):
+        """点击窗口外的浮层按钮，仍能命中内容且不会误判为外部点击。
+
+        Args:
+            qtbot: Qt 交互夹具。
+            monkeypatch: 固定可用桌面范围。
+        """
+        host = _host(qtbot, h=140)
+        btn = _put(host, Button("open"), 180, 100)
+        monkeypatch.setattr(bounds, "screen_rect", lambda widget: QRect(0, 0, 1024, 768))
+        pop = Popover(placement="bottom", disable_animation=True)
+        qtbot.addWidget(pop)
+        action = Button("Select All")
+        pop.set_content(action)
         pop.attach(btn)
         pop.open(btn)
         until(qtbot, lambda: popup_ready(pop))
-        window = bounds.host_rect(btn)
-        assert pop.geometry().bottom() > window.bottom()  # 窗口本身确实越界了
-        assert not pop.mask().isEmpty()
-        visible_bottom = pop.mapToGlobal(pop.mask().boundingRect().bottomLeft()).y()
-        assert visible_bottom <= window.bottom()
+        point = action.mapToGlobal(action.rect().center())
+        assert not bounds.host_rect(btn).contains(point)
+        assert pop._body_global().contains(point) and pop.mask().isEmpty()
+        with qtbot.waitSignal(action.clicked):
+            _click(qtbot, pop, action)
+        assert pop.is_open()
         pop.close()
 
     def test_popover_inside_the_window_has_no_mask(self, qtbot):
+        """窗口内的浮层保持无掩膜。
+
+        Args:
+            qtbot: Qt 测试夹具。
+        """
         host = _host(qtbot)
         btn = _put(host, Button("top"), 200, 40)
         pop = Popover(placement="bottom")
@@ -117,24 +230,8 @@ class TestClipToHost:
         assert pop.mask().isEmpty()
         pop.close()
 
-    def test_clip_to_host_without_an_anchor_clears_the_mask(self, qtbot):
-        host = _host(qtbot)
-        btn = _put(host, Button("a"), 100, 60)
-        popup = QWidget()
-        qtbot.addWidget(popup)
-        popup.setWindowFlags(Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint)
-        origin = host.mapToGlobal(QPoint(10, 380))
-        popup.setGeometry(origin.x(), origin.y(), 100, 100)
-        popup.show()
-        bounds.clip_to_host(popup, btn)
-        assert not popup.mask().isEmpty()
-        bounds.clip_to_host(popup, None)
-        assert popup.mask().isEmpty()
 
-
-# ============================================================
-# 翻转：下面放不下翻到上面，两边都放不下才用切断兜底
-# ============================================================
+# 屏幕边缘避让
 ITEMS = [(f"k{i}", f"Item {i}") for i in range(30)]
 
 
@@ -142,8 +239,32 @@ def _inside(anchor: QWidget, pop) -> bool:
     return bounds.popup_area(anchor).contains(pop._body_global())
 
 
-class TestFlipInsideWindow:
+class TestFlipInsideScreen:
+    """验证靠近屏幕边缘时的方向选择与位置调整。"""
+
+    @pytest.fixture(autouse=True)
+    def _screen(self, monkeypatch):
+        """模拟窗口占满可用屏幕，逐一验证各边缘的避让方向。
+
+        Args:
+            monkeypatch: 固定可用屏幕和窗口边距策略。
+        """
+        monkeypatch.setattr(bounds, "screen_rect", lambda widget: QRect(60, 40, 520, 420))
+        monkeypatch.setattr(bounds, "system_confines_windows", lambda: False)
+
     def _open_popover(self, qtbot, host, btn, content, **kw):
+        """打开浮层并等待主体可交互。
+
+        Args:
+            qtbot: Qt 测试夹具。
+            host: 触发器所在的宿主窗口。
+            btn: 浮层触发按钮。
+            content: 弹层主体控件。
+            **kw: 传给浮层的选项。
+
+        Returns:
+            已显示并完成布局的弹层。
+        """
         pop = Popover(**kw)
         qtbot.addWidget(pop)
         pop.set_content(content)
@@ -153,12 +274,18 @@ class TestFlipInsideWindow:
         return pop
 
     def test_overflow_counts_every_side(self):
+        """分别累加各边超出目标区域的距离。"""
         area = QRect(0, 0, 100, 100)
         assert bounds.overflow(QRect(10, 10, 20, 20), area) == 0
         assert bounds.overflow(QRect(-5, -3, 20, 20), area) == 8
         assert bounds.overflow(QRect(90, 90, 20, 20), area) == 20
 
-    def test_popover_flips_up_near_the_window_bottom(self, qtbot):
+    def test_popover_flips_up_near_the_screen_bottom(self, qtbot):
+        """屏幕下方空间不足时改为上弹。
+
+        Args:
+            qtbot: Qt 测试夹具。
+        """
         host = _host(qtbot)
         btn = _put(host, Button("a"), 200, 350)
         pop = self._open_popover(
@@ -169,13 +296,23 @@ class TestFlipInsideWindow:
         pop.close()
 
     def test_popover_does_not_flip_when_it_fits(self, qtbot):
+        """下方有空间时保留首选方向。
+
+        Args:
+            qtbot: Qt 测试夹具。
+        """
         host = _host(qtbot)
         btn = _put(host, Button("a"), 200, 60)
         pop = self._open_popover(qtbot, host, btn, QLabel("hello"), placement="bottom")
         assert pop._actual_placement == "bottom"
         pop.close()
 
-    def test_top_placement_flips_down_near_the_window_top(self, qtbot):
+    def test_top_placement_flips_down_near_the_screen_top(self, qtbot):
+        """屏幕上方空间不足时改为下弹。
+
+        Args:
+            qtbot: Qt 测试夹具。
+        """
         host = _host(qtbot)
         btn = _put(host, Button("a"), 200, 4)
         pop = self._open_popover(qtbot, host, btn, QLabel("x\n" * 3 + "c"), placement="top")
@@ -183,16 +320,28 @@ class TestFlipInsideWindow:
         assert _inside(btn, pop)
         pop.close()
 
-    def test_when_neither_side_fits_the_part_outside_the_window_is_cut(self, qtbot):
+    def test_tall_popup_shifts_into_the_screen_without_a_host_mask(self, qtbot):
+        """上下都放不下时允许浮层平移跨出小窗口，并保留完整主体。
+
+        Args:
+            qtbot: Qt 交互夹具。
+        """
         host = _host(qtbot, w=420, h=160)
         btn = _put(host, Button("s"), 150, 60)
-        pop = self._open_popover(qtbot, host, btn, QLabel("t\n" * 24), placement="bottom")
-        window = bounds.host_rect(btn)
-        assert not pop.mask().isEmpty()
-        assert pop.mapToGlobal(pop.mask().boundingRect().bottomLeft()).y() <= window.bottom()
+        content = QWidget()
+        content.setFixedSize(180, 370)
+        pop = self._open_popover(qtbot, host, btn, content, placement="bottom")
+        assert not bounds.host_rect(btn).contains(pop._body_global())
+        assert _inside(btn, pop)
+        assert pop.mask().isEmpty()
         pop.close()
 
     def test_flip_disabled_keeps_the_placement(self, qtbot):
+        """显式禁止翻转时保留首选位置。
+
+        Args:
+            qtbot: Qt 测试夹具。
+        """
         host = _host(qtbot)
         btn = _put(host, Button("a"), 200, 350)
         pop = self._open_popover(
@@ -213,7 +362,7 @@ class TestFlipInsideWindow:
         ],
     )
     def test_flip_also_avoids_cross_axis_overflow(self, qtbot, placement, x, y, expected):
-        """窗口角落应同时避让展开方向和对齐方向的越界。"""
+        """屏幕角落应同时避让展开方向和对齐方向的越界。"""
         host = _host(qtbot)
         button = _put(host, Button("锚点"), x, y)
         content = QWidget()
@@ -260,6 +409,14 @@ class TestFlipInsideWindow:
     @pytest.mark.parametrize("factory", [Select, Autocomplete])
     @pytest.mark.parametrize("y,expect", [(120, "bottom"), (345, "top")])
     def test_select_like_prefers_below_and_flips_only_when_needed(self, qtbot, factory, y, expect):
+        """选择列表优先向下展开，必要时才翻转。
+
+        Args:
+            qtbot: Qt 测试夹具。
+            factory: 创建下拉选择器的组件类。
+            y: 触发器的纵坐标。
+            expect: 预期展开方向。
+        """
         host = _host(qtbot)
         w = factory(items=ITEMS)
         _put(host, w, 150, y)
@@ -274,6 +431,13 @@ class TestFlipInsideWindow:
 
     @pytest.mark.parametrize("y,expect", [(100, "bottom"), (345, "top"), (380, "top")])
     def test_dropdown_flips_and_stays_complete(self, qtbot, y, expect):
+        """菜单在屏幕边缘调整方向，避开触发按钮。
+
+        Args:
+            qtbot: Qt 测试夹具。
+            y: 触发器的纵坐标。
+            expect: 预期展开方向。
+        """
         host = _host(qtbot)
         items = ITEMS if y != 380 else [("a", "Item A"), ("b", "Item B"), ("c", "Item C")]
         dd = Dropdown(trigger=Button("menu"), items=[{"key": k, "label": v} for k, v in items])
@@ -288,7 +452,12 @@ class TestFlipInsideWindow:
         assert not body.intersects(trigger)
         dd.close()
 
-    def test_tooltip_flips_down_near_the_window_top(self, qtbot):
+    def test_tooltip_flips_down_near_the_screen_top(self, qtbot):
+        """提示靠近屏幕上边缘时向下展开。
+
+        Args:
+            qtbot: Qt 测试夹具。
+        """
         host = _host(qtbot)
         btn = _put(host, Button("tip"), 200, 4)
         tt = Tooltip(content="tooltip text here", placement="top")
@@ -375,7 +544,7 @@ class TestOutsideClick:
 
 
 class TestScreenClipsAvailableSpace:
-    """回归：窗口超出屏幕可用区时，菜单高度上限要按"窗口 ∩ 屏幕"算（macOS 菜单栏下的窗口）。"""
+    """回归：窗口跨出屏幕时，菜单高度仍服从屏幕可用区。"""
 
     def test_menu_stays_inside_the_screen_when_the_window_top_is_off_screen(
         self, qtbot, monkeypatch
@@ -410,7 +579,7 @@ class TestScreenClipsAvailableSpace:
         area = bounds.popup_area(btn)
         top = btn.mapToGlobal(QPoint(0, 0)).y()
         assert bounds.space_above(btn) == top - area.top()
-        assert bounds.space_below(btn) == area.bottom() - (top + btn.height())
+        assert bounds.space_below(btn) == area.bottom() + 1 - (top + btn.height())
 
 
 class TestPopupOutlivesItsOwner:

@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..._shared.overlays.bounds import clip_to_host, popup_area, register_host
+from ..._shared.overlays.bounds import popup_area, register_host
 from ..._shared.overlays.hit_test import HitThroughMixin
 from ..._shared.overlays.native_frame import suppress_native_frame
 from ...animation import FadeScaleAnimation, PixmapScaleProxy
@@ -242,6 +242,8 @@ class Tooltip(
 
     def set_content(self, content: str | QWidget):
         """替换内容。如果 tooltip 正在显示，自动刷新尺寸和位置。"""
+        if self._scale_proxy.is_active():
+            self._scale_proxy.end()
         if self._content is not None:
             self._outer.removeWidget(self._content)
             from ...utils import safe_delete
@@ -253,6 +255,7 @@ class Tooltip(
             self._set_widget_content(content)
         # 如果正在显示，延迟到下一帧刷新（等 trigger 布局更新完）
         if self._is_open and self._trigger is not None:
+            self._content.show()
             timer = getattr(self, "_geometry_timer", None)
             if timer is None:
                 timer = QTimer(self)
@@ -325,7 +328,6 @@ class Tooltip(
         self.resize(self.sizeHint())
         pos = self._calc_position(self._trigger)
         self.move(pos)
-        self._update_clip()
 
         # trigger 视觉反馈
         if self._trigger_scale and self._trigger is not None:
@@ -395,22 +397,12 @@ class Tooltip(
     # 缩放动画辅助
     # ============================================================
     def _content_is_text_only(self) -> bool:
-        """判断内容是否仅含文本标签，供缩放代理决定是否启用。"""
-        if self._content is None:
-            return True
-        layout = self._content.layout()
-        if layout is None:
-            return True
-        for i in range(layout.count()):
-            item = layout.itemAt(i)
-            if item is None:
-                continue
-            w = item.widget()
-            if w is None:
-                continue
-            if not isinstance(w, QLabel):
-                return False
-        return True
+        """判断当前内容是否可用静态快照播放缩放。
+
+        Returns:
+            仅包含静态文字时为 True。
+        """
+        return PixmapScaleProxy.text_only(self._content)
 
     def _on_anim_in_done(self):
         """入场动画结束回调：结束缩放代理。"""
@@ -420,22 +412,6 @@ class Tooltip(
         """可见主体（不含阴影与箭头留白）在窗口内的矩形。"""
         ml, mt, mr, mb = self._frame_margins()
         return self.rect().adjusted(ml, mt, -mr, -mb)
-
-    def _update_clip(self):
-        """顶层模式下按宿主窗口客户区裁掉超出的部分。"""
-        trigger = getattr(self, "_trigger", None)
-        if not self._embedded and trigger is not None:
-            clip_to_host(self, trigger)
-
-    def moveEvent(self, event):
-        """位置变化后重算裁剪区域。"""
-        super().moveEvent(event)
-        self._update_clip()
-
-    def resizeEvent(self, event):
-        """尺寸变化后重算裁剪区域。"""
-        super().resizeEvent(event)
-        self._update_clip()
 
     def showEvent(self, event):
         """在 Qt 原生样式处理后保留顶层提示的透明边缘。
@@ -627,6 +603,7 @@ class Tooltip(
         # 主题切换后:内容里 QLabel 的文字色是创建时写死的 hex,不会自动跟随主题,
         # 必须显式重刷,否则 dark 模式下 default tooltip 仍显示亮模式的暗色文字。
         self._apply_content_text_color()
+        self._scale_proxy.refresh()
         self.update()
 
     def _apply_provider_theme(self, theme: str):
@@ -636,6 +613,7 @@ class Tooltip(
         self._theme = theme
         # 同 set_theme:必须刷新 QLabel 文字色以匹配新主题。
         self._apply_content_text_color()
+        self._scale_proxy.refresh()
         self.update()
 
     @staticmethod

@@ -1,6 +1,5 @@
-"""Window 无边框窗口：自绘标题栏（左 / 中 / 右三个槽 + 窗口控制按钮）。
+"""带自绘标题栏、内容插槽和窗口控制按钮的无边框窗口。
 
-桌面端专属组件（HeroUI v2 无对应项），API 见 docs/window.md。
 主窗口、子窗口、模态窗口都用它；配置默认继承最近的 Window 祖先。
 配置继承在 _config、尺寸限制在 _sizing、最大化与命中测试在 _platform。
 """
@@ -40,7 +39,7 @@ _SLOT_NAMES = ("left", "center", "right", "menu")
 
 
 class Window(_ConfigMixin, _SizeMixin, _PlatformMixin, QWidget):
-    """无边框窗口。API/示例见 ``docs/window.md``。"""
+    """无边框窗口。"""
 
     # 最大化状态变化（含系统层面的最大化）
     maximized_changed = Signal(bool)

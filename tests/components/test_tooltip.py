@@ -16,9 +16,11 @@ Tooltip = Popover 的 hover-only 简化版。测试关注：
 from __future__ import annotations
 
 import pytest
+from PySide6.QtCore import QPoint, QRect
 from PySide6.QtWidgets import QLabel, QPushButton, QWidget
 
 from hero_side_ui import ThemeProvider, Tooltip
+from hero_side_ui._shared.overlays import bounds
 
 
 @pytest.fixture(autouse=True)
@@ -277,6 +279,65 @@ class TestTooltipScheduling:
 # open / close API
 # ============================================================
 class TestTooltipOpenClose:
+    @pytest.mark.parametrize("embedded", [False, True])
+    def test_only_embedded_tooltip_flips_at_host_edge(self, qtbot, monkeypatch, embedded):
+        """只有嵌入提示按宿主边缘避让。
+
+        Args:
+            qtbot: Qt 测试夹具。
+            monkeypatch: 固定屏幕可用区域与平台策略。
+            embedded: 是否以子控件方式显示提示。
+        """
+        host = QWidget()
+        qtbot.addWidget(host)
+        host.setGeometry(180, 180, 280, 150)
+        trigger = QWidget(host)
+        trigger.setGeometry(110, 5, 60, 30)
+        host.show()
+        window = QRect(host.mapToGlobal(QPoint()), host.size())
+        screen = window.adjusted(-150, -150, 150, 150)
+        monkeypatch.setattr(bounds, "screen_rect", lambda widget: screen)
+        tip = Tooltip("value", embedded=embedded, show_arrow=True, disable_animation=True)
+        qtbot.addWidget(tip)
+        tip.attach(trigger)
+        tip.open()
+        assert tip.mask().isEmpty()
+        assert screen.contains(tip._body_global())
+        if embedded:
+            assert tip.parentWidget() is host
+            assert tip._actual_placement == "bottom"
+            assert window.contains(tip._body_global())
+        else:
+            assert tip.isWindow()
+            assert tip._actual_placement == "top"
+            assert tip._body_global().bottom() < window.top()
+        tip.close()
+
+    def test_top_level_tooltip_fits_screen_corner(self, qtbot, monkeypatch):
+        """顶层提示在屏幕角落完整显示。
+
+        Args:
+            qtbot: Qt 测试夹具。
+            monkeypatch: 固定屏幕可用区域与平台策略。
+        """
+        trigger = QWidget()
+        qtbot.addWidget(trigger)
+        trigger.setGeometry(180, 180, 40, 30)
+        trigger.show()
+        origin = trigger.mapToGlobal(QPoint())
+        screen = QRect(origin.x() - 2, origin.y() - 2, 350, 250)
+        monkeypatch.setattr(bounds, "screen_rect", lambda widget: screen)
+        monkeypatch.setattr(bounds, "system_confines_windows", lambda: True)
+        tip = Tooltip("screen corner", show_arrow=True, disable_animation=True)
+        qtbot.addWidget(tip)
+        tip.attach(trigger)
+        tip.open()
+        assert tip._actual_placement == "bottom"
+        assert screen.contains(tip.geometry())
+        assert tip._arrow_shift.x() < 0
+        assert tip.mask().isEmpty()
+        tip.close()
+
     def test_open_sets_state(self, qtbot):
         tt = Tooltip(content="x", disable_animation=True)
         qtbot.addWidget(tt)

@@ -1,4 +1,4 @@
-"""浮层与宿主窗口：把弹层超出宿主窗口客户区的部分裁掉，并提供窗口内可用空间。"""
+"""以触发位置所在屏幕的可用区域定位顶层浮层，保留宿主关系供事件分发使用。"""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import weakref
 
 import shiboken6
 from PySide6.QtCore import QPoint, QRect
-from PySide6.QtGui import QGuiApplication, QRegion
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QWidget
 
 # 沿 _hs_host_window 回溯的最大层数
@@ -90,20 +90,15 @@ def popup_area_at(
 
     Args:
         pos: 弹出点的全局坐标。
-        host: 限制浮层范围的宿主窗口。
+        host: 未提供来源控件时用于选择回退屏幕的宿主。
         fallback: 选择屏幕时的备用来源控件。
         margins: 左、上、右、下的外框留白。
 
     Returns:
-        屏幕与有效宿主客户区的交集；交集无效时使用屏幕区域。
+        弹出点所在屏幕可容纳浮层主体的区域。
     """
-    screen = screen_rect_at(pos, fallback)
-    if system_confines_windows():
-        ml, mt, mr, mb = margins
-        screen = screen.adjusted(ml, mt, -mr, -mb)
-    win = host_rect(host) if host is not None and shiboken6.isValid(host) else None
-    area = win.intersected(screen) if win is not None else screen
-    return area if area.width() > 0 and area.height() > 0 else screen
+    source = fallback if fallback is not None and shiboken6.isValid(fallback) else host
+    return _body_area(screen_rect_at(pos, source), margins)
 
 
 def host_window(widget: QWidget) -> QWidget | None:
@@ -131,10 +126,11 @@ def screen_rect(widget: QWidget) -> QRect:
     Args:
         widget: 任意控件。
     """
-    handle = widget.window().windowHandle()
-    screen = handle.screen() if handle is not None else None
+    # 跨屏窗口的触发器可能与窗口主体位于不同的显示器。
+    screen = QGuiApplication.screenAt(widget.mapToGlobal(widget.rect().center()))
     if screen is None:
-        screen = QGuiApplication.screenAt(widget.mapToGlobal(QPoint(0, 0)))
+        handle = widget.window().windowHandle()
+        screen = handle.screen() if handle is not None else None
     screen = screen or QGuiApplication.primaryScreen()
     return screen.availableGeometry() if screen is not None else QRect(0, 0, 1920, 1080)
 
@@ -156,29 +152,33 @@ def system_confines_windows() -> bool:
     return QGuiApplication.platformName() == "cocoa"
 
 
-def popup_area(widget: QWidget, margins: tuple = (0, 0, 0, 0)) -> QRect:
-    """弹层可见主体应当落在的全局矩形：宿主窗口客户区与所在屏幕可用区的交集。
+def _body_area(screen: QRect, margins: tuple) -> QRect:
+    """仅在系统强制整窗可见时为阴影与箭头预留空间。
 
     Args:
-        widget: 触发浮层的控件。
-        margins: 弹层窗口四周的透明边距 (左, 上, 右, 下)，用于阴影与箭头。
+        screen: 显示器的可用区域。
+        margins: 浮层窗口四周的透明边距。
 
     Returns:
-        窗口未显示或与屏幕不相交时退回屏幕可用区。
-
-    Note:
-        仅在系统会夹窗口的平台上，屏幕一侧才按边距收缩：整个弹层窗口
-        （主体 + 透明边距）必须落在可用区内，否则会被整体挪走。
+        浮层主体可以使用的全局矩形。
     """
-    screen = screen_rect(widget)
-    if system_confines_windows():
-        ml, mt, mr, mb = margins
-        screen = screen.adjusted(ml, mt, -mr, -mb)
-    win = host_rect(widget)
-    if win is None:
+    if not system_confines_windows():
         return screen
-    area = win.intersected(screen)
-    return area if area.width() > 0 and area.height() > 0 else screen
+    left, top, right, bottom = margins
+    return screen.adjusted(left, top, -right, -bottom)
+
+
+def popup_area(widget: QWidget, margins: tuple = (0, 0, 0, 0)) -> QRect:
+    """获取触发器所在屏幕可容纳浮层主体的区域。
+
+    Args:
+        widget: 浮层的触发控件。
+        margins: 左、上、右、下的阴影和箭头留白。
+
+    Returns:
+        屏幕可用区域扣除系统要求的外框留白，不受宿主客户区限制。
+    """
+    return _body_area(screen_rect(widget), margins)
 
 
 def overflow(body: QRect, area: QRect) -> int:
@@ -196,45 +196,33 @@ def overflow(body: QRect, area: QRect) -> int:
     )
 
 
-def clip_to_host(popup: QWidget, anchor: QWidget | None) -> None:
-    """用 mask 去掉 popup 超出宿主窗口客户区的部分（窗口不可用时不裁）。
-
-    Args:
-        popup: 浮层（顶层窗口）。
-        anchor: 触发浮层的控件。
-    """
-    rect = host_rect(anchor) if anchor is not None and shiboken6.isValid(anchor) else None
-    if rect is None or rect.contains(QRect(popup.mapToGlobal(QPoint()), popup.size())):
-        if not popup.mask().isEmpty():
-            popup.clearMask()
-        return
-    local = QRect(popup.mapFromGlobal(rect.topLeft()), rect.size()).intersected(popup.rect())
-    mask = QRegion(local)
-    if popup.mask() != mask:
-        popup.setMask(mask)
-
-
 def space_below(widget: QWidget, margins: tuple = (0, 0, 0, 0)) -> int:
-    """控件下沿到允许区域底部的可用高度（允许区域 = 宿主窗口 ∩ 所在屏幕可用区）。
+    """控件下沿到屏幕可用区域底部的距离。
 
     Args:
         widget: 触发浮层的控件。
         margins: 弹层窗口四周的透明边距，见 popup_area。
+
+    Returns:
+        到可用区域边缘的逻辑像素数，越界时为负。
 
     Note:
         必须和浮层最终落位用同一个区域（popup_area）：窗口超出屏幕可用区时（如 macOS 菜单栏下），
         只量到窗口边缘会把菜单上限算大，翻转后被夹到屏幕边缘，压在触发器上。
     """
     area = popup_area(widget, margins)
-    return area.bottom() - (widget.mapToGlobal(QPoint(0, 0)).y() + widget.height())
+    return area.bottom() + 1 - (widget.mapToGlobal(QPoint()).y() + widget.height())
 
 
 def space_above(widget: QWidget, margins: tuple = (0, 0, 0, 0)) -> int:
-    """控件上沿到允许区域顶部的可用高度（允许区域 = 宿主窗口 ∩ 所在屏幕可用区）。
+    """控件上沿到屏幕可用区域顶部的距离。
 
     Args:
         widget: 触发浮层的控件。
         margins: 弹层窗口四周的透明边距，见 popup_area。
+
+    Returns:
+        到可用区域边缘的逻辑像素数，越界时为负。
 
     Note:
         同 space_below：与 popup_area 保持同一个区域。
@@ -244,7 +232,6 @@ def space_above(widget: QWidget, margins: tuple = (0, 0, 0, 0)) -> int:
 
 
 __all__ = [
-    "clip_to_host",
     "host_rect",
     "host_window",
     "overflow",

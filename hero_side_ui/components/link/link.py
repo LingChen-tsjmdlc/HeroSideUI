@@ -113,7 +113,7 @@ class _LinkIconLabel(_SvgIconLabel):
 
 
 class Link(QFrame):
-    """HeroUI v2 风格链接组件，完整 API 见 docs/link.md。
+    """HeroUI v2 风格链接组件。
 
     Signals:
         clicked: 释放在 widget 内或键盘触发。

@@ -1,7 +1,7 @@
-"""CodeEditor 可编辑代码编辑器：QPlainTextEdit + pygments 实时高亮。
+"""基于 QPlainTextEdit 的代码编辑器，支持实时语法高亮。
 
-等宽字体（内置 Maple Mono）+ 行号栏 + Tab 转空格 + 回车保持缩进；
-主题切换只换配色不重建编辑区。API 见 docs/code_editor.md。
+内置 Maple Mono 等宽字体和行号栏，支持 Tab 转空格和回车保持缩进。
+切换主题时只更新 Pygments 配色，保留原编辑区。
 """
 
 from __future__ import annotations

@@ -1,14 +1,17 @@
 """Slider 组件测试"""
 
 import pytest
+from PySide6.QtCore import QPoint, QRect
 
 from hero_side_ui import Slider
+from hero_side_ui._shared.overlays import bounds
 from hero_side_ui.components.slider._geometry import (
     ratio_of,
     resolve_thumb_radius,
     value_at_ratio,
 )
 from hero_side_ui.components.slider._palette import filler_color, thumb_color
+from hero_side_ui.core.shadow_paint import tier_margin
 
 
 # ============================================================
@@ -145,6 +148,51 @@ class TestSliderFlags:
         s = Slider(show_steps=True, step=10)
         qtbot.addWidget(s)
         assert s._show_steps is True
+
+
+class TestSliderTooltip:
+    """滑块数值提示的独立窗口定位。"""
+
+    @pytest.mark.parametrize("confined", [False, True])
+    def test_tip_only_flips_and_shifts_at_screen_edges(self, qtbot, monkeypatch, confined):
+        """仅在接近屏幕边界时平移或翻转提示。
+
+        Args:
+            qtbot: Qt 测试夹具。
+            monkeypatch: 固定屏幕可用区域与平台策略。
+            confined: 系统是否限制整个工具窗口的位置。
+        """
+        slider = Slider(
+            value=50,
+            hide_value=True,
+            show_tooltip=True,
+            tooltip_props={"disable_animation": True},
+        )
+        qtbot.addWidget(slider)
+        slider.setGeometry(180, 180, 260, 44)
+        slider.show()
+        tip = slider._tooltips[0]
+        qtbot.addWidget(tip)
+        point = slider._canvas.mapToGlobal(slider._thumb_top_center(0).toPoint())
+        screen = QRect(point.x() - 150, point.y() - 120, 300, 300)
+        monkeypatch.setattr(bounds, "screen_rect_at", lambda pos, fallback: screen)
+        monkeypatch.setattr(bounds, "system_confines_windows", lambda: confined)
+
+        slider._tooltip_show(0)
+        assert tip.isVisible()
+        assert tip.mask().isEmpty()
+        assert tip.geometry().top() < slider.mapToGlobal(QPoint()).y()
+        assert screen.contains(tip.geometry())
+
+        screen.moveTopLeft(point - QPoint(2, 2))
+        slider._tooltip_update(0)
+        margin = tier_margin("sm")
+        visible = tip.geometry().adjusted(margin, margin, -margin, -margin)
+        assert screen.contains(tip.geometry() if confined else visible)
+        assert visible.top() > point.y() + slider._cfg()["thumb"]
+        assert tip._arrow_shift < 0
+        assert tip.mask().isEmpty()
+        slider._tooltip_hide()
 
 
 # ============================================================

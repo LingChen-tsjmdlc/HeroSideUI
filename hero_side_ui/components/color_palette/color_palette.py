@@ -647,7 +647,11 @@ class ColorPalette(QWidget):
         self._scroll.ensureWidgetVisible(target, 0, 0)
 
     def _fit_palette(self, anchor: QWidget) -> None:
-        """按当前屏幕与宿主的可用空间限制色板视口。"""
+        """按触发器所在屏幕的可用空间限制色板视口。
+
+        Args:
+            anchor: 触发色板弹层的控件。
+        """
         bounds = popup_area(anchor, self._popover.frame_margins())
         hint = self._scroll.content().sizeHint()
         scrollbar_width = (

@@ -502,7 +502,8 @@ def test_settings_is_a_replaceable_popover(player, qtbot):
     player.set_settings_content(custom)
     assert player.settings_content() is custom
     player.set_control_visible("settings", True)
-    player.resize(760, 420)
+    # 避开离屏平台的默认指针，防止弹层收起后额外的 Enter 抵消模拟的 Leave。
+    player.setGeometry(40, 40, 760, 420)
     player.show()
     view = player._presentation
     QCoreApplication.sendEvent(view, QEnterEvent(QPointF(30, 30), QPointF(30, 30), QPointF(30, 30)))

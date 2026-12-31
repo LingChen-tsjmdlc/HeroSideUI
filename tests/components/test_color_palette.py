@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 from PySide6.QtCore import QPoint, QPointF, QRect, Qt
-from PySide6.QtGui import QColor, QRegion, QWheelEvent
+from PySide6.QtGui import QColor, QWheelEvent
 from PySide6.QtWidgets import QApplication, QWidget
 
 from hero_side_ui import (
@@ -13,6 +13,7 @@ from hero_side_ui import (
     Popover,
     Window,
 )
+from hero_side_ui._shared.overlays import bounds as overlay_bounds
 from hero_side_ui._shared.overlays.bounds import popup_area
 from hero_side_ui.themes import HEROUI_COLORS
 from hero_side_ui.themes.theme_values import get_foreground
@@ -444,10 +445,20 @@ def test_palette_rejects_out_of_range_configuration(qapp, options):
         ColorPalette(**options)
 
 
-def test_palette_accepts_maximum_group_and_color_counts(qtbot):
+def test_palette_accepts_maximum_group_and_color_counts(qtbot, monkeypatch):
+    """最大规模的色板可超出窗口，达到屏幕高度时内部滚动。
+
+    Args:
+        qtbot: Qt 交互夹具。
+        monkeypatch: 替换可用屏幕范围。
+    """
     anchor = Button("色板")
     host = _host(qtbot, anchor)
-    host.resize(540, 320)
+    host.resize(320, 160)
+    host.move(host.screen().availableGeometry().topLeft() + QPoint(48, 48))
+    screen = QRect(0, 0, 540, 320)
+    screen.moveTopLeft(host.mapToGlobal(QPoint()))
+    monkeypatch.setattr(overlay_bounds, "screen_rect", lambda _widget: screen)
     palette = ColorPalette(
         theme_colors=(("#006FEE",) * 13, *(("#006FEE",),) * 127),
         standard_colors=("#006FEE",) * 256,
@@ -459,7 +470,10 @@ def test_palette_accepts_maximum_group_and_color_counts(qtbot):
     assert [len(row) for row in palette._rows] == [128, *[1] * 12, 256]
     palette.open(near=anchor)
     bounds = popup_area(anchor, palette._popover.frame_margins())
-    assert bounds.contains(palette._popover._body_global())
+    body = palette._popover._body_global()
+    assert bounds.contains(body)
+    assert body.height() == bounds.height()
+    assert body.bottom() > host.geometry().bottom()
     assert palette._scroll.verticalScrollBar().maximum() > 0
 
 
@@ -570,19 +584,27 @@ def test_palette_can_reopen_from_closed_callback_after_color_change(qtbot, disab
     qtbot.waitUntil(lambda: not palette.is_open())
 
 
-def test_palette_refreshes_stale_clip_mask_on_same_position_reopen(qtbot):
+def test_palette_stays_unclipped_outside_window_on_same_position_reopen(qtbot):
+    """小窗口中原位重开的色板仍应完整显示在屏幕内。
+
+    Args:
+        qtbot: Qt 交互夹具。
+    """
     palette = ColorPalette(disable_animation=True)
-    _host(qtbot, palette)
+    host = _host(qtbot, palette)
+    host.resize(260, 160)
+    host.move(host.screen().availableGeometry().topLeft() + QPoint(48, 48))
     palette.open()
     popup = palette._popover
     original = QRect(popup.geometry())
+    assert popup._body_global().bottom() > host.geometry().bottom()
+    assert popup.mask().isEmpty()
     palette._rows[0][3].click()
     assert not palette.is_open()
-    popup.setMask(QRegion(QRect(0, 0, 80, popup.height())))
     palette.open()
     assert popup.geometry() == original
-    mask = popup.mask()
-    assert mask.isEmpty() or QRegion(popup._body_local()).subtracted(mask).isEmpty()
+    assert host.screen().availableGeometry().contains(popup._body_global())
+    assert popup.mask().isEmpty()
 
 
 @pytest.mark.parametrize(

@@ -1,4 +1,4 @@
-"""Checkbox 尺寸：box 16/20/24，radius 按 RADIUS.md 比例 0.5/0.6/0.7 运行时算。"""
+"""复选框的尺寸、图标和圆角比例预设。"""
 
 CHECKBOX_SIZES = {
     "sm": {
@@ -8,7 +8,7 @@ CHECKBOX_SIZES = {
         "label_font_size": 13,  # text-small
         "gap": 8,  # wrapper 与 label 的间距 (me-2 = 8px)
         "border_width": 2,
-        "box_radius_ratio": 0.5,  # box 圆角 = RADIUS.md * 0.5
+        "box_radius_ratio": 0.5,
     },
     "md": {
         "box": 20,

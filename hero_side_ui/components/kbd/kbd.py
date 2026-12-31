@@ -95,7 +95,7 @@ class _KbdIconLabel(_SvgIconLabel):
 
 
 class Kbd(QFrame):
-    """HeroUI v2 风格的键盘按键组件。完整 API/示例见 ``docs/kbd.md``。"""
+    """HeroUI v2 风格的键盘按键组件。"""
 
     def __init__(
         self,

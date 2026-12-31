@@ -49,12 +49,17 @@ class _SliderTooltipMixin:
     # 显隐控制
     # ------------------------------------------------------------
     def _tooltip_show(self, idx: int) -> None:
-        """显示指定 thumb 的 tooltip 并写入文字与位置。"""
+        """在指定滑块旁显示当前数值。
+
+        Args:
+            idx: 当前滑块的索引。
+        """
         if not self._tooltips or idx < 0 or idx >= len(self._tooltips):
             return
         tip = self._tooltips[idx]
         tip.set_text(self._tooltip_text_for(idx))
-        tip.show_at(self._thumb_top_center(idx))
+        height = self._cfg()["thumb"]  # type: ignore[attr-defined]
+        tip.show_at(self._thumb_top_center(idx), thumb_height=height)
 
     def _tooltip_hide(self, idx: int | None = None) -> None:
         """隐藏指定 thumb 的 tooltip；idx 为 None 时隐藏全部。"""
@@ -67,18 +72,25 @@ class _SliderTooltipMixin:
             self._tooltips[idx].fade_out()
 
     def _tooltip_update(self, idx: int) -> None:
-        """drag 期间值改变 → 更新文字 + 重新定位。"""
-        if not self._tooltips or idx < 0 or idx >= len(self._tooltips):
-            return
-        tip = self._tooltips[idx]
-        tip.set_text(self._tooltip_text_for(idx))
-        tip.show_at(self._thumb_top_center(idx))
+        """拖动期间同步提示文字和位置。
+
+        Args:
+            idx: 当前滑块的索引。
+        """
+        self._tooltip_show(idx)
 
     # ------------------------------------------------------------
     # 几何 / 文字
     # ------------------------------------------------------------
     def _thumb_top_center(self, idx: int) -> QPointF:
-        """thumb 顶部中心（canvas 坐标系），tip 底部箭头尖端对齐到这里上方。"""
+        """计算滑块的顶部中心。
+
+        Args:
+            idx: 当前滑块的索引。
+
+        Returns:
+            画布坐标系下的顶部中心，索引越界时返回原点。
+        """
         from ._geometry import track_geom
 
         cfg = self._cfg()  # type: ignore[attr-defined]

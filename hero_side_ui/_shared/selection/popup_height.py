@@ -19,12 +19,15 @@ _MIN_HEIGHT = 80
 
 
 def available_height_below(anchor: QWidget, popover: Popover, fallback: int) -> int:
-    """触发控件在宿主窗口内可容纳的滚动区高度。
+    """计算触发控件所在屏幕可容纳的滚动区高度。
 
     Args:
         anchor: 触发控件。
         popover: 承载列表的浮层，提供窗口四周的透明边距。
-        fallback: 拿不到窗口信息时返回的高度。
+        fallback: 无法取得可用区域时返回的高度。
+
+    Returns:
+        扣除与触发器间距后可用于列表的高度。
 
     Note:
         优先向下：下方够放最小列表就按下方空间算（内容多时由列表滚动承接）；
@@ -55,7 +58,7 @@ def fit_popup_height(
         scroll: 包裹列表的滚动区。
         listbox: 列表，提供可见内容高度。
         token_max: 当前尺寸档位的高度上限。
-        available: 触发控件下方可用高度；None 表示不受窗口限制。
+        available: 触发控件下方可用高度；None 表示仅使用尺寸档位的高度上限。
     """
     cap = token_max if available is None else min(token_max, available)
     cap = min(token_max, max(_MIN_HEIGHT, int(cap)))

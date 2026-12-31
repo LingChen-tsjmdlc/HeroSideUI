@@ -44,15 +44,45 @@ def test_offscreen_point_falls_back_to_source_then_primary(qtbot, monkeypatch):
     assert bounds.screen_rect_at(QPoint(-5000, 0)) == primary.rect
 
 
-def test_point_area_intersects_visible_host_and_falls_back_when_disjoint(qtbot, monkeypatch):
+def test_point_area_allows_host_overflow_and_respects_screen_margins(qtbot, monkeypatch):
+    """点位菜单可跨出宿主窗口，并按平台保留外框空间。
+
+    Args:
+        qtbot: Qt 交互夹具。
+        monkeypatch: 模拟屏幕与平台约束。
+    """
     host = QWidget()
     qtbot.addWidget(host)
-    monkeypatch.setattr(bounds, "screen_rect_at", lambda *args: QRect(0, 0, 1000, 700))
+    host.setGeometry(100, 50, 400, 300)
+    host.show()
+    screen = QRect(0, 0, 1000, 700)
+    point = QPoint(200, 90)
+    monkeypatch.setattr(bounds, "screen_rect_at", lambda *args: screen)
     monkeypatch.setattr(bounds, "system_confines_windows", lambda: False)
-    monkeypatch.setattr(bounds, "host_rect", lambda widget: QRect(100, 50, 400, 300))
-    assert bounds.popup_area_at(QPoint(), host) == QRect(100, 50, 400, 300)
-    monkeypatch.setattr(bounds, "host_rect", lambda widget: QRect(1200, 0, 400, 300))
-    assert bounds.popup_area_at(QPoint(), host) == QRect(0, 0, 1000, 700)
+    margins = (10, 20, 30, 40)
+    assert bounds.popup_area_at(point, host, margins=margins) == screen
+    monkeypatch.setattr(bounds, "system_confines_windows", lambda: True)
+    assert bounds.popup_area_at(point, host, margins=margins) == QRect(10, 20, 960, 640)
+
+
+def test_trigger_screen_has_priority_over_window_screen(qtbot, monkeypatch):
+    """跨屏窗口按触发器中心所在的显示器展开浮层。
+
+    Args:
+        qtbot: Qt 交互夹具。
+        monkeypatch: 模拟触发器所在的相邻显示器。
+    """
+    host = QWidget()
+    qtbot.addWidget(host)
+    host.show()
+    field = QWidget(host)
+    field.setGeometry(20, 10, 120, 40)
+    center = field.mapToGlobal(field.rect().center())
+    other = Screen(QRect(-1440, 24, 1440, 876))
+    monkeypatch.setattr(
+        bounds.QGuiApplication, "screenAt", lambda pt: other if pt == center else None
+    )
+    assert bounds.popup_area(field) == other.rect
 
 
 def test_overlay_origin_is_borrowed_while_host_resolution_stays_unchanged(qtbot):

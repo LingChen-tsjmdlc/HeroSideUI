@@ -22,7 +22,7 @@ class TestSelectInit:
         assert sel.selected_keys() == set()
         assert sel.selected_key() is None
         assert sel.is_open() is False
-        # Select 与 Autocomplete 一样：优先向下，窗口内下方放不下最小列表时才翻到上方
+        # Select 与 Autocomplete 一样：优先向下，屏幕下方放不下最小列表时才翻到上方
         assert sel._popover._allow_flip is True
         # trigger 内 line_edit 永远 readOnly
         assert sel._input.line_edit.isReadOnly() is True

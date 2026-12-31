@@ -1,4 +1,4 @@
-"""FontProvider 全局字体管理器；设计见 docs/font_provider.md。
+"""FontProvider 全局字体管理器。
 
 只走 setStyleName 选 VF 原生 6 档；int weight 按区间兜底；幽灵 family
 过滤；ensure_loaded 幂等（app 缺失不标 loaded）。

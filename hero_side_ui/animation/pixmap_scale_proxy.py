@@ -4,7 +4,7 @@ from collections.abc import Callable
 
 from PySide6.QtCore import QRect
 from PySide6.QtGui import QPainter, QPixmap
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QLabel, QWidget
 
 from .._shared.pixmaps import transparent_pixmap
 
@@ -48,8 +48,41 @@ class PixmapScaleProxy:
         """
         return self._pixmap
 
+    @staticmethod
+    def text_only(content: QWidget | None) -> bool:
+        """检查浮层能否使用静态文字快照。
+
+        Args:
+            content: 浮层的实际内容控件。
+
+        Returns:
+            内容为空、静态标签或只含静态标签的布局时为 True。
+        """
+        if content is None:
+            return True
+        if isinstance(content, QLabel):
+            return content.movie() is None and not content.findChildren(QWidget)
+        if content.layout() is None:
+            return False
+        # 嵌套布局中的控件仍属于同一父控件，不能跳过没有 widget 的布局项。
+        children = content.children()
+        return all(
+            isinstance(child, QLabel) and child.movie() is None and not child.findChildren(QWidget)
+            for child in children
+            if isinstance(child, QWidget)
+        )
+
+    def refresh(self) -> None:
+        """在主题等外观改变后重新采样活动快照，保持原动画进度。"""
+        if self.is_active():
+            self.end()
+            self.begin()
+
     def begin(self):
         """条件满足且宿主尺寸有效时截图并隐藏真实内容。"""
+        # 入场尚未结束就退场时，真实内容仍隐藏，重复截图会丢失文字。
+        if self.is_active():
+            return
         if self._enable_predicate is not None and not self._enable_predicate():
             return
 
@@ -58,15 +91,15 @@ class PixmapScaleProxy:
             return
 
         pm = transparent_pixmap(self._owner.size(), self._owner.devicePixelRatioF())
-        # render 前确保 _pixmap=None，让 owner.paintEvent 走常规绘制
-        self._pixmap = None
         effect = self._owner.graphicsEffect()
         effect_was_enabled = effect is not None and effect.isEnabled()
         if effect_was_enabled:
             effect.setEnabled(False)
-        self._owner.render(pm)
-        if effect_was_enabled:
-            effect.setEnabled(True)
+        try:
+            self._owner.render(pm)
+        finally:
+            if effect_was_enabled:
+                effect.setEnabled(True)
 
         self._pixmap = pm
         content = self._get_content()

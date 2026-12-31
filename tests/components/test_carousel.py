@@ -461,6 +461,9 @@ class TestOverlays:
         _host = _show(qtbot, carousel)
         button = carousel._play_button
         _hover(carousel, False)
+        # 初次显示时 Qt 可能已派发进入事件，离开后需等淡出完成才隐藏。
+        if carousel._play_visibility is not None:
+            carousel._play_visibility.setCurrentTime(300)
         assert button.isHidden()
         carousel.play()
         assert button.isHidden()

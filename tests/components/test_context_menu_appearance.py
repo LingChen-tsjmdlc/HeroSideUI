@@ -4,6 +4,7 @@ import pytest
 from PySide6.QtCore import QPoint, QRect, QSize, Qt
 
 from hero_side_ui import ContextMenu, Text, ThemeProvider
+from hero_side_ui._shared.overlays import bounds
 from hero_side_ui.components.context_menu._geometry import child_rect, root_rect
 from tests._waits import flush
 from tests.components._context_menu_fixtures import host as host
@@ -129,14 +130,20 @@ class TestAppearanceAndGeometry:
         assert side == "right" and area.contains(rect)
         assert rect.intersects(QRect(250, 100, 100, 30))
 
-    def test_width_and_height_clipped_to_host(self, make_menu, host, qtbot):
-        """验证大菜单的尺寸受宿主区域限制。"""
+    def test_oversized_menu_uses_full_available_screen(self, make_menu, host, qtbot, monkeypatch):
+        """大菜单可以宽于、高于宿主，超出屏幕可用区域的内容仍能滚动。"""
+        host.resize(260, 160)
+        screen = QRect(host.mapToGlobal(QPoint(-40, -40)), QSize(640, 400))
+        monkeypatch.setattr(bounds, "screen_rect_at", lambda pos, fallback: screen)
         menu = make_menu(
-            items=[dict(key=str(i), content="Long label " * 30) for i in range(30)], min_width=5000
+            items=[dict(key=str(i), content="Long label " * 30) for i in range(30)],
+            min_width=5000,
+            shadow="none",
         )
-        window = show_menu(menu, host, QPoint(880, 630))
+        window = show_menu(menu, host, QPoint(240, 140))
         flush(qtbot)
-        assert menu._chain.area.contains(window._body_global())
+        assert window._body_global() == screen
+        assert window.mask().isEmpty()
         assert window.scroll.verticalScrollBar().maximum() > 0
         assert menu.item_by_key("0").horizontal_maximum() > 0
         assert not window.scroll.horizontalScrollBar().isVisible()

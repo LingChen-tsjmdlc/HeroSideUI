@@ -390,16 +390,30 @@ def test_picker_window_shows_only_the_host_and_picker(qapp, qtbot):
         qapp.removeEventFilter(recorder)
 
 
-def test_picker_fits_short_window_and_uses_real_hex_dropdown(qtbot):
+def test_picker_fits_short_screen_and_uses_real_hex_dropdown(qtbot, monkeypatch):
+    """小屏幕限制编辑器高度，弹层越过宿主后仍可操作嵌套菜单。
+
+    Args:
+        qtbot: Qt 交互夹具。
+        monkeypatch: 替换可用屏幕范围。
+    """
     picker = ColorPicker(
         presentation="popover", show_alpha=True, professional=True, disable_animation=True
     )
     host = _host(qtbot, picker)
-    host.resize(560, 460)
+    host.resize(380, 260)
+    host.move(host.screen().availableGeometry().topLeft() + QPoint(48, 48))
+    screen = QRect(0, 0, 560, 460)
+    screen.moveTopLeft(host.mapToGlobal(QPoint()))
+    monkeypatch.setattr(overlay_bounds, "screen_rect", lambda _widget: screen)
     picker.open()
     editor = picker._editor
     popup = picker._container
-    assert popup_area(picker.trigger_widget(), popup.frame_margins()).contains(popup._body_global())
+    body = popup._body_global()
+    assert screen.contains(body)
+    assert popup_area(picker.trigger_widget(), popup.frame_margins()).contains(body)
+    assert body.bottom() > host.geometry().bottom()
+    assert popup.mask().isEmpty()
     bar = editor.scroll.verticalScrollBar()
     qtbot.waitUntil(lambda: bar.maximum() > 0)
     _choose(qtbot, editor, editor._formats, "rgba")

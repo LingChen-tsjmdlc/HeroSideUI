@@ -36,10 +36,27 @@ from hero_side_ui import (
     Text,
     ThemeProvider,
 )
+from hero_side_ui._shared.overlays import bounds
 from tests._waits import flush, until
 from tests.components._context_menu_fixtures import host as host
 from tests.components._context_menu_fixtures import make_menu as make_menu
 from tests.components._context_menu_fixtures import show_menu
+
+
+@pytest.fixture
+def menu_screen(host, monkeypatch):
+    """固定屏幕边缘，确保各分辨率下菜单都能触发折返。
+
+    Args:
+        host: 菜单宿主。
+        monkeypatch: 用于替换屏幕查询的夹具。
+
+    Returns:
+        模拟屏幕的全局可用区域。
+    """
+    screen = QRect(host.mapToGlobal(QPoint(-40, -40)), QSize(860, 500))
+    monkeypatch.setattr(bounds, "screen_rect_at", lambda pos, fallback: screen)
+    return screen
 
 
 class TestDataAndOwnership:
@@ -200,10 +217,11 @@ class TestDataAndOwnership:
         assert body.width() <= popup.width() - 2 * margin
         assert body.height() <= popup.height() - 2 * margin
 
-    def test_hover_preview_lifecycle(self, make_menu, host, qtbot):
-        """悬停带预览的行弹出浮层，移开或收起菜单时关闭。"""
+    def test_hover_preview_lifecycle(self, make_menu, host, qtbot, menu_screen):
+        """悬停预览可在宿主外显示，移开或收起菜单时关闭。"""
         from hero_side_ui.components.context_menu._preview import PreviewPopup
 
+        host.resize(360, 260)
         menu = make_menu(
             items=[
                 dict(key="a", content="带预览", preview="文字预览"),
@@ -220,6 +238,8 @@ class TestDataAndOwnership:
         until(qtbot, lambda: chain._preview_ref is not None)
         popup = chain._preview_ref
         assert isinstance(popup, PreviewPopup) and popup.isVisible()
+        assert popup._body_global().left() > host.mapToGlobal(host.rect().topRight()).x()
+        assert menu_screen.contains(popup._body_global())
         # 悬停到普通行：预览立即关闭
         plain = menu.item_by_key("普通项")
         plain._hover = True
@@ -781,7 +801,10 @@ class TestSubmenusAndControls:
 
     @pytest.mark.parametrize("side", ("left", "right"))
     @pytest.mark.parametrize("keyboard", (False, True))
-    def test_deep_chain_refolds_at_both_edges(self, make_menu, host, qtbot, side, keyboard):
+    def test_deep_chain_refolds_at_both_edges(
+        self, make_menu, host, qtbot, side, keyboard, menu_screen
+    ):
+        """连续展开多层子菜单时，在屏幕两侧折返并保持父菜单位置。"""
         data = [dict(key="leaf", content="Leaf")]
         for depth in reversed(range(12)):
             data = [dict(key=f"level-{depth}", content=f"Level {depth}", children=data)]
@@ -807,7 +830,7 @@ class TestSubmenusAndControls:
             sides.append(child.side)
         assert len(menu._chain.stack) == 13
         assert sum(before != after for before, after in pairwise(sides)) >= 2, sides
-        assert all(menu._chain.area.contains(window._body_global()) for window in menu._chain.stack)
+        assert all(menu_screen.contains(window._body_global()) for window in menu._chain.stack)
         if keyboard:
             current = menu._chain.stack[-1]
             qtbot.keyClick(
@@ -819,9 +842,11 @@ class TestSubmenusAndControls:
         menu._chain.open_child(menu.item_by_key("level-0"))
         assert menu._chain.stack[-1].side == side
 
-    def test_flipped_entry_key_matches_arrow(self, make_menu, host, qtbot):
+    def test_flipped_entry_key_matches_arrow(self, make_menu, host, qtbot, menu_screen):
+        """屏幕右侧空间不足时，键盘展开方向与折返箭头一致。"""
         menu = make_menu(items=[dict(content="More", children=["Child"])])
-        root = show_menu(menu, host, QPoint(800, 100))
+        pos = menu_screen.topRight() + QPoint(-20, 140)
+        root = show_menu(menu, host, host.mapFromGlobal(pos))
         item = menu.item_by_key("More")
         assert item._submenu_side == "left"
         qtbot.keyClick(root.view, Qt.Key.Key_Left)

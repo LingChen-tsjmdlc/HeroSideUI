@@ -3,7 +3,6 @@
 from ..colors import HEROUI_COLORS
 
 # Tailwind CSS v3.4.17 官方 sRGB 色阶，按 50 到 950 排列。
-# https://v3.tailwindcss.com/docs/customizing-colors
 _TAILWIND_STEPS = (50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950)
 _STANDARD_SHADE = 500
 _TAILWIND_STANDARD_INDEX = _TAILWIND_STEPS.index(_STANDARD_SHADE)

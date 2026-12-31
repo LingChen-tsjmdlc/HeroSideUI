@@ -275,8 +275,7 @@ class MenuChain(MenuEvents, MenuNavigation, QObject):
         MenuChain._serial += 1
         serial = MenuChain._serial
         focus, active_window = QApplication.focusWidget(), QApplication.activeWindow()
-        # 置顶的托盘会话锚在系统托盘上，不受任何应用窗口的范围约束，
-        # 也不挂到当前激活窗口名下；否则菜单会被夹进主窗口的边界里。
+        # 托盘会话独立于当前激活窗口，避免随该窗口移动或隐藏而关闭。
         host = (
             None
             if topmost

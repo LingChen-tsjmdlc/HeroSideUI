@@ -10,15 +10,16 @@ from PySide6.QtCore import QEvent, QRect, QSize, Qt, QTimer
 from PySide6.QtGui import QPixmapCache
 from PySide6.QtWidgets import (
     QAbstractScrollArea,
-    QGraphicsEffect,
     QLayout,
     QLayoutItem,
     QWidget,
     QWidgetItem,
 )
 
+from ..animation.paint_cache import StaticPaintCache
 
-class _FlowPaintCache(QGraphicsEffect):
+
+class _FlowPaintCache(StaticPaintCache):
     """按 Qt 的源失效通知复用长流式区域中的静止子项。"""
 
     def __init__(self, widget, layout):

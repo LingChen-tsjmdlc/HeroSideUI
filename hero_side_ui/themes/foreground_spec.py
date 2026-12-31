@@ -1,7 +1,7 @@
 """字色配置的名单与"哪些组件读哪些键"表。
 
 color_foreground 的写法：颜色 -> 主题(light/dark) -> 变体 -> 状态 -> 位置，每一层可以直接写
-#RRGGBB，也可以写成对象继续细分。详细规则见 docs/foreground-variants-proposal.md。
+#RRGGBB，也可以写成对象继续细分。
 """
 
 from __future__ import annotations

@@ -1,6 +1,7 @@
 """家族共享能力的公开接口，以及它们的真实消费者。"""
 
 import pytest
+from PySide6.QtCore import QRect
 from PySide6.QtWidgets import QScrollArea, QWidget
 
 from hero_side_ui import (
@@ -18,7 +19,7 @@ from hero_side_ui import (
     parse_date,
 )
 from hero_side_ui._shared.dates import DateFieldState, DateTimeValue
-from hero_side_ui._shared.overlays import Backdrop
+from hero_side_ui._shared.overlays import Backdrop, bounds
 from hero_side_ui._shared.selection import available_height_below, fit_popup_height
 
 
@@ -183,20 +184,36 @@ class TestPopupHeight:
         anchor.show()
         return host, anchor
 
-    def test_available_height_is_measured_to_the_host_window_bottom(self, qtbot):
+    def test_available_height_is_measured_to_the_screen_bottom(self, qtbot, monkeypatch):
+        """列表高度可超过宿主窗口的高度。
+
+        Args:
+            qtbot: Qt 测试夹具。
+            monkeypatch: 固定屏幕可用区域与平台策略。
+        """
         from hero_side_ui._shared.overlays.bounds import space_below
 
         host, anchor = self._anchor_in_window(qtbot, 60)
+        monkeypatch.setattr(bounds, "screen_rect", lambda widget: QRect(0, 0, 1200, 900))
         p = Popover()
         qtbot.addWidget(p)
         value = available_height_below(anchor, p, fallback=0)
         assert value == space_below(anchor, p.frame_margins()) - 6
-        assert 0 < value < host.height()  # 量到窗口底，而不是屏幕底
+        assert value > host.height()
 
-    def test_available_height_uses_the_larger_side_when_below_is_too_small(self, qtbot):
+    def test_available_height_uses_the_larger_side_when_below_is_too_small(
+        self, qtbot, monkeypatch
+    ):
+        """下方空间过小时按可用空间较大的一侧计算。
+
+        Args:
+            qtbot: Qt 测试夹具。
+            monkeypatch: 固定屏幕可用区域与平台策略。
+        """
         from hero_side_ui._shared.overlays.bounds import space_above, space_below
 
         _host, anchor = self._anchor_in_window(qtbot, 350)
+        monkeypatch.setattr(bounds, "screen_rect", lambda widget: QRect(0, 0, 1200, 465))
         p = Popover()
         qtbot.addWidget(p)
         below = space_below(anchor, p.frame_margins()) - 6

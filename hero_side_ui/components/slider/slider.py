@@ -37,7 +37,7 @@ from ._marks import format_value, parse_marks
 from ._paint import _SliderCanvas
 from ._tooltip import _SliderTooltipMixin
 
-# 类型别名（对外语义，docs/tests 引用）
+# 滑块值与刻度标记的公开类型别名。
 NumPair = tuple[float, float]
 ValueT = float | NumPair
 MarkT = float | tuple[float, str] | dict

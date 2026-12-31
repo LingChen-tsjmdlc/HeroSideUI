@@ -6,6 +6,8 @@ from PySide6.QtCore import QPoint, QPointF, Qt, QTimer
 from PySide6.QtGui import QWheelEvent
 from PySide6.QtWidgets import QAbstractScrollArea, QApplication, QWidget
 
+from ..._shared.overlays.bounds import popup_area
+
 if TYPE_CHECKING:  # 仅类型提示，运行期不导入避免循环
     pass
 
@@ -149,11 +151,10 @@ class _PopoverScrollMixin:
         QTimer.singleShot(0, self, self._do_scroll_reposition)
 
     def _do_scroll_reposition(self):
-        """按 _scroll_anchor_offset 相对 trigger 纯平移 popover。
+        """跟随触发器平移，接近屏幕边缘时重新避让。
 
         Note:
-            不走 _calc_position，避免 auto-flip 换边与 fade-out 期间
-            sizeHint 退化造成的几何错位。
+            淡出或缩放代理生效期间保持原偏移，避免用临时尺寸重排。
         """
         self._scroll_reposition_pending = False
         anchor = self._near or self._trigger
@@ -167,7 +168,13 @@ class _PopoverScrollMixin:
         offset = getattr(self, "_scroll_anchor_offset", None)
         if offset is None:
             return
-        self.move(tr_global + offset)
+        pos = tr_global + offset
+        if self._allow_flip and not self._closing and not self._scale_proxy.is_active():
+            area = popup_area(anchor, self._frame_margins())
+            if self._actual_placement != self._placement or not area.contains(self._body_at(pos)):
+                pos = self._calc_position(anchor)
+                self._scroll_anchor_offset = pos - tr_global
+        self.move(pos)
         # backdrop 是 host window 的子 widget，几何随 host 自动跟随，无需 move。
         # 但 blur 模式下 backdrop 显示的是 prepare_blur_snapshot 时的**静止**截图——
         # 滚动后 host 内容已位移，模糊像素还停在旧位置 → 透过 30% 黑半透明叠加，

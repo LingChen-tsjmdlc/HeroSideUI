@@ -1,11 +1,12 @@
 """验证菜单栏的布局、键盘导航和原生数据投影。"""
 
 import pytest
-from PySide6.QtCore import QEvent, QRect, Qt
+from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt
 from PySide6.QtGui import QIcon, QKeyEvent, QPixmap
 from PySide6.QtWidgets import QApplication, QLineEdit, QMenu, QVBoxLayout, QWidget
 
 from hero_side_ui import Button, MenuBar, MenuBarGroup, Window
+from hero_side_ui._shared.overlays import bounds
 from hero_side_ui.components.menu_bar import menu_bar as menu_bar_module
 from hero_side_ui.components.menu_bar._native import NativeMenuBar
 
@@ -93,6 +94,26 @@ def test_switch_submenu_and_emit_leaf_key(qtbot, mounted):
     menu._activate("bold")
     assert actions == [("edit", "bold")]
     assert states == ["file", "edit", None]
+
+
+def test_menu_and_submenu_can_extend_past_the_window(mounted, monkeypatch):
+    """小窗口中的分类菜单仍对齐入口，子菜单在窗口外按首选方向展开。"""
+    window, bar, _ = mounted
+    window.resize(240, 140)
+    screen = QRect(window.mapToGlobal(QPoint(-40, -40)), QSize(860, 500))
+    monkeypatch.setattr(bounds, "screen_rect_at", lambda pos, fallback: screen)
+    menu = bar.menu("edit")
+    menu.set_min_width(260)
+    assert bar.open_menu("edit")
+    menu._activate("format")
+    root, child = menu._chain.stack
+    anchor = bar._strip.anchor("edit")
+    assert root._body_global().left() == anchor.mapToGlobal(QPoint()).x()
+    assert child.side == "right"
+    assert child._body_global().left() > window.mapToGlobal(window.rect().topRight()).x()
+    for layer in (root, child):
+        assert screen.contains(layer._body_global())
+        assert layer.mask().isEmpty()
 
 
 def test_clicking_current_category_closes_and_restores_focus(qtbot, mounted):

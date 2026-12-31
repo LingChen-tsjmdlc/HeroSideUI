@@ -8,6 +8,8 @@ from time import perf_counter
 from PySide6.QtCore import QCoreApplication, QObject, Qt, QTimer
 from shiboken6 import isValid
 
+from .paint_cache import StaticPaintCache
+
 
 class AnimationClock(QObject):
     """每个应用共享一个精确定时器，空闲时立即停止。"""
@@ -47,6 +49,7 @@ class AnimationClock(QObject):
             driver: 可按单调时间推进的循环驱动。
         """
         self._active[id(driver)] = driver
+        StaticPaintCache.animation_started(driver)
         if not self._timer.isActive():
             self._timer.start()
 
@@ -57,6 +60,7 @@ class AnimationClock(QObject):
             driver: 要移除的循环驱动。
         """
         self._active.pop(id(driver), None)
+        StaticPaintCache.animation_stopped(driver)
         if not self._active:
             self._timer.stop()
 
@@ -72,7 +76,7 @@ class AnimationClock(QObject):
                     if owner is not None:
                         owners[id(owner)] = owner
                 else:
-                    self._active.pop(id(driver), None)
+                    self.discard(driver)
         finally:
             self.updating = False
         for owner in owners.values():

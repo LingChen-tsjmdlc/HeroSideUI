@@ -69,7 +69,10 @@ class _DropdownStylingMixin:
         return None
 
     def _room_for_menu(self) -> int | None:
-        """按弹出方向取窗口内可用高度；左右弹出时不限。
+        """按弹出方向取屏幕可用高度。
+
+        Returns:
+            可用高度，左右弹出或无法测量时返回 None。
 
         Note:
             优先指定方向：该侧够放最小菜单（80px）就按该侧算；
@@ -92,7 +95,7 @@ class _DropdownStylingMixin:
         """菜单高度上限。
 
         Args:
-            prefer_below: True 时按窗口内可用高度截断并留 80px 下限。
+            prefer_below: True 时按屏幕可用高度截断并留 80px 下限。
 
         Returns:
             0 表示不限制（完全贴内容）；否则为所有上限中的最小值。

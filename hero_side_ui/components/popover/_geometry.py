@@ -1,4 +1,4 @@
-"""Popover 定位 mixin：12 placement 几何 + 窗口内翻转 + frame margins。"""
+"""计算弹层方位、屏幕边缘避让与外框留白。"""
 
 from PySide6.QtCore import QPoint, QRect
 from PySide6.QtWidgets import QWidget
@@ -114,11 +114,13 @@ class _PopoverGeometryMixin:
         Args:
             trigger: 作为定位锚点的控件。
 
+        Returns:
+            包含阴影留白的浮层窗口左上角全局坐标。
+
         Note:
-            可用区域为宿主客户区与屏幕的交集。优先保留指定方位，
+            按触发器所在屏幕的可用区避让。优先保留指定方位，
             允许翻转时再尝试相反方向与起始、结束、居中对齐。
             候选均放不下时选择越界最少的位置，再将主体移入可用区域。
-            主体本身大于可用区域时，剩余部分仍由宿主裁剪。
         """
         register_host(self, trigger)
         self.ensurePolished()

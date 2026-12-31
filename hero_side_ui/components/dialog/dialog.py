@@ -1,6 +1,5 @@
 """Dialog 对话框：带结果码的模态子 Window。
 
-桌面端专属组件（HeroUI v2 无对应项），API 见 docs/dialog.md。
 外壳（标题栏、圆角、阴影、风格）全部来自 Window；Dialog 只加结果码、
 默认模态与固定宽度、自动高度、九宫格定位、按钮区和对父窗口的遮罩。
 """
@@ -66,7 +65,7 @@ def _offset(value) -> tuple[int, int]:
 
 
 class Dialog(_QuickMixin, _ResultMixin, _GeometryMixin, Window):
-    """模态对话框。API/示例见 ``docs/dialog.md``。
+    """模态对话框。
 
     Attributes:
         finished: 每次关闭都发，参数是结果码。

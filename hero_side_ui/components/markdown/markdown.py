@@ -1,6 +1,6 @@
 """解析 Markdown 并以块级控件和行内富文本显示。
 
-主题切换复用默认文本块。API 见 docs/markdown.md。
+主题切换复用默认文本块。
 """
 
 from __future__ import annotations

@@ -2,7 +2,9 @@
 
 from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtGui import QPainter
-from PySide6.QtWidgets import QGraphicsEffect, QGraphicsOpacityEffect, QWidget
+from PySide6.QtWidgets import QGraphicsOpacityEffect, QWidget
+
+from ...animation.paint_cache import StaticPaintCache
 
 
 class ScrollTriggerPaintMixin:
@@ -39,7 +41,7 @@ class ScrollTriggerPaintMixin:
                 field.setGraphicsEffect(None)
 
 
-class _TriggerPaintCache(QGraphicsEffect):
+class _TriggerPaintCache(StaticPaintCache):
     """由 Qt 缓存静止字段的绘制结果。"""
 
     def __init__(self, field: QWidget) -> None:

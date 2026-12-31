@@ -526,7 +526,6 @@ class TestDropdownGeometry:
 
     def test_max_height_kept_on_reopen(self, qtbot):
         # 传了 max_height 后，每次打开都要生效（不能只有首开受限）
-        # 菜单限制在宿主窗口内：Dropdown 自己当顶层窗口只有触发器那么高，必须放进足够大的宿主
         host = QWidget()
         host.resize(500, 500)
         dd = Dropdown(
