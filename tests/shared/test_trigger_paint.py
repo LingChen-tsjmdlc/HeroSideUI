@@ -23,10 +23,12 @@ def test_rotation_draws_live_field_and_restores_cache(qtbot, factory):
     panel.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
     panel.show()
     panel.setFocus()
-    qtbot.waitUntil(field.isVisible)
+    qtbot.waitExposed(panel)
+    assert field.isVisible()
     effect = field._input.graphicsEffect()
     button = field._end.selector_btn
-    assert effect.isEnabled()
+    # 首次显示时的悬浮或焦点过渡也会暂停缓存，等它恢复后再单独验证箭头旋转。
+    qtbot.waitUntil(effect.isEnabled)
     button.set_angle(180, animated=True, duration=150)
     assert not effect.isEnabled()
     canvas = QImage(480, 250, QImage.Format.Format_ARGB32_Premultiplied)
