@@ -242,15 +242,29 @@ def _inside(anchor: QWidget, pop) -> bool:
 class TestFlipInsideScreen:
     """验证靠近屏幕边缘时的方向选择与位置调整。"""
 
-    @pytest.fixture(autouse=True)
-    def _screen(self, monkeypatch):
-        """模拟窗口占满可用屏幕，逐一验证各边缘的避让方向。
+    @pytest.fixture
+    def host(self, qtbot, monkeypatch):
+        """在真实可用区中央模拟一块与宿主客户区等大的屏幕。
 
         Args:
+            qtbot: Qt 测试夹具。
             monkeypatch: 固定可用屏幕和窗口边距策略。
+
+        Returns:
+            已显示并与模拟屏幕对齐的宿主窗口。
         """
-        monkeypatch.setattr(bounds, "screen_rect", lambda widget: QRect(60, 40, 520, 420))
+        window = QWidget()
+        qtbot.addWidget(window)
+        # 模拟允许阴影越界的平台，真实桌面仍需容纳整扇浮层窗口。
+        screen = QRect(0, 0, 520, 420)
+        screen.moveCenter(window.screen().availableGeometry().center())
+        window.setGeometry(screen)
+        window.show()
+        qtbot.waitExposed(window)
+        screen.moveTopLeft(window.mapToGlobal(QPoint()))
+        monkeypatch.setattr(bounds, "screen_rect", lambda widget: QRect(screen))
         monkeypatch.setattr(bounds, "system_confines_windows", lambda: False)
+        return window
 
     def _open_popover(self, qtbot, host, btn, content, **kw):
         """打开浮层并等待主体可交互。
@@ -280,13 +294,13 @@ class TestFlipInsideScreen:
         assert bounds.overflow(QRect(-5, -3, 20, 20), area) == 8
         assert bounds.overflow(QRect(90, 90, 20, 20), area) == 20
 
-    def test_popover_flips_up_near_the_screen_bottom(self, qtbot):
+    def test_popover_flips_up_near_the_screen_bottom(self, qtbot, host):
         """屏幕下方空间不足时改为上弹。
 
         Args:
             qtbot: Qt 测试夹具。
+            host: 位于模拟屏幕内的宿主窗口。
         """
-        host = _host(qtbot)
         btn = _put(host, Button("a"), 200, 350)
         pop = self._open_popover(
             qtbot, host, btn, QLabel("x\n" * 6 + "content"), placement="bottom"
@@ -295,38 +309,39 @@ class TestFlipInsideScreen:
         assert _inside(btn, pop)
         pop.close()
 
-    def test_popover_does_not_flip_when_it_fits(self, qtbot):
+    def test_popover_does_not_flip_when_it_fits(self, qtbot, host):
         """下方有空间时保留首选方向。
 
         Args:
             qtbot: Qt 测试夹具。
+            host: 位于模拟屏幕内的宿主窗口。
         """
-        host = _host(qtbot)
         btn = _put(host, Button("a"), 200, 60)
         pop = self._open_popover(qtbot, host, btn, QLabel("hello"), placement="bottom")
         assert pop._actual_placement == "bottom"
         pop.close()
 
-    def test_top_placement_flips_down_near_the_screen_top(self, qtbot):
+    def test_top_placement_flips_down_near_the_screen_top(self, qtbot, host):
         """屏幕上方空间不足时改为下弹。
 
         Args:
             qtbot: Qt 测试夹具。
+            host: 位于模拟屏幕内的宿主窗口。
         """
-        host = _host(qtbot)
         btn = _put(host, Button("a"), 200, 4)
         pop = self._open_popover(qtbot, host, btn, QLabel("x\n" * 3 + "c"), placement="top")
         assert pop._actual_placement.startswith("bottom")
         assert _inside(btn, pop)
         pop.close()
 
-    def test_tall_popup_shifts_into_the_screen_without_a_host_mask(self, qtbot):
+    def test_tall_popup_shifts_into_the_screen_without_a_host_mask(self, qtbot, host):
         """上下都放不下时允许浮层平移跨出小窗口，并保留完整主体。
 
         Args:
             qtbot: Qt 交互夹具。
+            host: 位于模拟屏幕内的宿主窗口。
         """
-        host = _host(qtbot, w=420, h=160)
+        host.resize(420, 160)
         btn = _put(host, Button("s"), 150, 60)
         content = QWidget()
         content.setFixedSize(180, 370)
@@ -336,13 +351,13 @@ class TestFlipInsideScreen:
         assert pop.mask().isEmpty()
         pop.close()
 
-    def test_flip_disabled_keeps_the_placement(self, qtbot):
+    def test_flip_disabled_keeps_the_placement(self, qtbot, host):
         """显式禁止翻转时保留首选位置。
 
         Args:
             qtbot: Qt 测试夹具。
+            host: 位于模拟屏幕内的宿主窗口。
         """
-        host = _host(qtbot)
         btn = _put(host, Button("a"), 200, 350)
         pop = self._open_popover(
             qtbot, host, btn, QLabel("x\n" * 6), placement="bottom", allow_flip=False
@@ -361,9 +376,8 @@ class TestFlipInsideScreen:
             ("bottom", 440, 120, "bottom-end"),
         ],
     )
-    def test_flip_also_avoids_cross_axis_overflow(self, qtbot, placement, x, y, expected):
+    def test_flip_also_avoids_cross_axis_overflow(self, qtbot, host, placement, x, y, expected):
         """屏幕角落应同时避让展开方向和对齐方向的越界。"""
-        host = _host(qtbot)
         button = _put(host, Button("锚点"), x, y)
         content = QWidget()
         content.setFixedSize(200, 100)
@@ -375,9 +389,8 @@ class TestFlipInsideScreen:
         assert not pop._body_global().intersects(QRect(button.mapToGlobal(QPoint()), button.size()))
         pop.close()
 
-    def test_alignment_can_fall_back_to_center_when_both_edges_overflow(self, qtbot):
+    def test_alignment_can_fall_back_to_center_when_both_edges_overflow(self, qtbot, host):
         """起止对齐都放不下时应尝试能完整容纳内容的居中对齐。"""
-        host = _host(qtbot)
         button = _put(host, Button("锚点"), 230, 120)
         content = QWidget()
         content.setFixedSize(480, 100)
@@ -388,9 +401,8 @@ class TestFlipInsideScreen:
         assert _inside(button, pop)
         pop.close()
 
-    def test_disabling_flip_preserves_explicit_cross_axis_alignment(self, qtbot):
+    def test_disabling_flip_preserves_explicit_cross_axis_alignment(self, qtbot, host):
         """关闭自动翻转时应保留指定对齐方式。"""
-        host = _host(qtbot)
         button = _put(host, Button("锚点"), 4, 120)
         content = QWidget()
         content.setFixedSize(200, 100)
@@ -408,16 +420,18 @@ class TestFlipInsideScreen:
 
     @pytest.mark.parametrize("factory", [Select, Autocomplete])
     @pytest.mark.parametrize("y,expect", [(120, "bottom"), (345, "top")])
-    def test_select_like_prefers_below_and_flips_only_when_needed(self, qtbot, factory, y, expect):
+    def test_select_like_prefers_below_and_flips_only_when_needed(
+        self, qtbot, host, factory, y, expect
+    ):
         """选择列表优先向下展开，必要时才翻转。
 
         Args:
             qtbot: Qt 测试夹具。
+            host: 位于模拟屏幕内的宿主窗口。
             factory: 创建下拉选择器的组件类。
             y: 触发器的纵坐标。
             expect: 预期展开方向。
         """
-        host = _host(qtbot)
         w = factory(items=ITEMS)
         _put(host, w, 150, y)
         w.open()
@@ -430,15 +444,15 @@ class TestFlipInsideScreen:
         w.close()
 
     @pytest.mark.parametrize("y,expect", [(100, "bottom"), (345, "top"), (380, "top")])
-    def test_dropdown_flips_and_stays_complete(self, qtbot, y, expect):
+    def test_dropdown_flips_and_stays_complete(self, qtbot, host, y, expect):
         """菜单在屏幕边缘调整方向，避开触发按钮。
 
         Args:
             qtbot: Qt 测试夹具。
+            host: 位于模拟屏幕内的宿主窗口。
             y: 触发器的纵坐标。
             expect: 预期展开方向。
         """
-        host = _host(qtbot)
         items = ITEMS if y != 380 else [("a", "Item A"), ("b", "Item B"), ("c", "Item C")]
         dd = Dropdown(trigger=Button("menu"), items=[{"key": k, "label": v} for k, v in items])
         _put(host, dd, 150, y)
@@ -452,13 +466,13 @@ class TestFlipInsideScreen:
         assert not body.intersects(trigger)
         dd.close()
 
-    def test_tooltip_flips_down_near_the_screen_top(self, qtbot):
+    def test_tooltip_flips_down_near_the_screen_top(self, qtbot, host):
         """提示靠近屏幕上边缘时向下展开。
 
         Args:
             qtbot: Qt 测试夹具。
+            host: 位于模拟屏幕内的宿主窗口。
         """
-        host = _host(qtbot)
         btn = _put(host, Button("tip"), 200, 4)
         tt = Tooltip(content="tooltip text here", placement="top")
         qtbot.addWidget(tt)

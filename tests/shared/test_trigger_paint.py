@@ -17,7 +17,9 @@ def test_rotation_draws_live_field_and_restores_cache(qtbot, factory):
     """
     panel = ScrollShadow()
     qtbot.addWidget(panel)
-    field = factory(label="Assignee", label_placement="outside-top", theme="dark")
+    # 窗口激活时可能先聚焦输入框，避免自动展开提前把箭头转到终点。
+    options = {"menu_trigger": "manual"} if factory is Autocomplete else {}
+    field = factory(label="Assignee", label_placement="outside-top", theme="dark", **options)
     panel.add_widget(field)
     panel.resize(320, 130)
     panel.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -29,6 +31,8 @@ def test_rotation_draws_live_field_and_restores_cache(qtbot, factory):
     button = field._end.selector_btn
     # 首次显示时的悬浮或焦点过渡也会暂停缓存，等它恢复后再单独验证箭头旋转。
     qtbot.waitUntil(effect.isEnabled)
+    assert not field.is_open()
+    assert button.angle() == 0
     button.set_angle(180, animated=True, duration=150)
     assert not effect.isEnabled()
     canvas = QImage(480, 250, QImage.Format.Format_ARGB32_Premultiplied)
@@ -58,16 +62,19 @@ def test_background_and_rotation_finish_independently(qtbot, factory):
 
     panel = ScrollShadow()
     qtbot.addWidget(panel)
-    field = factory(label="Assignee", theme="dark")
+    options = {"menu_trigger": "manual"} if factory is Autocomplete else {}
+    field = factory(label="Assignee", theme="dark", **options)
     panel.add_widget(field)
     panel.resize(320, 130)
     panel.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
     panel.show()
     panel.setFocus()
+    qtbot.waitExposed(panel)
     effect = field._input.graphicsEffect()
     qtbot.waitUntil(effect.isEnabled)
     wrapper = field._input._wrapper
     button = field._end.selector_btn
+    assert button.angle() == 0
     wrapper.set_bg_color(QColor("#4580b5"))
     anim = wrapper._bg_anim
     assert not effect.isEnabled()

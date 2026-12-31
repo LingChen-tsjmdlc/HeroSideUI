@@ -133,7 +133,10 @@ class TestAppearanceAndGeometry:
     def test_oversized_menu_uses_full_available_screen(self, make_menu, host, qtbot, monkeypatch):
         """大菜单可以宽于、高于宿主，超出屏幕可用区域的内容仍能滚动。"""
         host.resize(260, 160)
-        screen = QRect(host.mapToGlobal(QPoint(-40, -40)), QSize(640, 400))
+        # 模拟区域须落在真实可用区内，否则系统菜单栏会把顶层菜单向下推。
+        available = host.screen().availableGeometry()
+        screen = QRect(available.topLeft(), QSize(640, 400).boundedTo(available.size()))
+        host.move(screen.topLeft() + QPoint(40, 40))
         monkeypatch.setattr(bounds, "screen_rect_at", lambda pos, fallback: screen)
         menu = make_menu(
             items=[dict(key=str(i), content="Long label " * 30) for i in range(30)],

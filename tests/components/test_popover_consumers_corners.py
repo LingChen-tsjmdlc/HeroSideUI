@@ -39,6 +39,9 @@ def _make_host(qtbot, host_kind, corner=None):
     screen = host.screen().availableGeometry()
     frame = host.frameGeometry()
     frame.moveTopLeft(screen.topLeft())
+    if corner is None:
+        # 小窗口仅验证越过宿主下沿，左右留足阴影空间，避免触发横向避让。
+        frame.moveLeft(screen.left() + (screen.width() - frame.width()) // 2)
     if corner and corner.endswith("right"):
         frame.moveRight(screen.right())
     if corner and corner.startswith("bottom"):
