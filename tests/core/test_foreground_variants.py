@@ -1,7 +1,4 @@
-"""color_foreground 的变体 / 状态 / 位置写法：取色规则、校验、提示、组件接入。
-
-规则见 docs/foreground-variants-proposal.md。
-"""
+"""验证不同变体、状态和位置的前景色解析、校验提示及组件接入。"""
 
 from __future__ import annotations
 

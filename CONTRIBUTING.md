@@ -90,11 +90,9 @@ uv run --locked python -m pytest -q tests/shared/test_import_boundaries.py tests
 | `hero_side_ui/themes/`          | 设计 Token：颜色、圆角、字体常量、各组件的尺寸预设                                     |
 | `hero_side_ui/animation/`       | 通用动画                                                                               |
 | `hero_side_ui/icons/`、`utils/` | 图标资源接口、工具函数                                                                 |
-| `docs/`                         | [组件文档](docs/README.md)与[性能测试](docs/performance/README.md) |
+| `docs/`                         | [组件文档](docs/components/)与[主题文档](docs/theme/)及[性能测试](docs/performance/README.md) |
 | `examples/`                     | 示例，路径为 `examples/<组件>/demo.py`                                                 |
 | `tests/`                        | `components/` 测组件，`core/`、`animation/`、`utils/` 测基础设施，`shared/` 测架构规则 |
-
-[主题定制实现记录](docs/history/theme-customization-design.md)保留历史测量与排查过程。
 
 ## 架构规则
 

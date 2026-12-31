@@ -12,6 +12,6 @@
 | `test_ownership.py`           | 组件登记簿、`teardown()` 撤销应用级设施、传入控件的销毁与归还规则                                                |
 | `test_family_capabilities.py` | 遮罩、列表、浮层、日期模型等共享能力的公开接口与真实消费者                                                       |
 | `test_menus.py`               | 菜单公共尺寸计算与 Dropdown 的真实高度消费者                                                                     |
-| `test_overlay_bounds.py`      | 按全局点选择屏幕、宿主交集和借用式浮层来源关系                                                                   |
+| `test_overlay_bounds.py`      | 按锚点选择屏幕、浮层越窗和借用式浮层来源关系                                                                   |
 
 新增跨组件共享能力时，同步补充消费者的断言，而不只测试共享模块本身。

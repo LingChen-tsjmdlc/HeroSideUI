@@ -62,6 +62,13 @@ repos:
       - id: check-added-large-files
         name: Large Files | 大文件检查
         args: ["--maxkb=500"]
+        exclude: '^docs/readme/assets/workspace-(?:light|dark)\.webp$'
+      # 仅工作区演示动图允许达到 2 MiB，更新已有动图时也检查。
+      - id: check-added-large-files
+        alias: check-workspace-animations
+        name: README | 工作区动图大小检查
+        files: '^docs/readme/assets/workspace-(?:light|dark)\.webp$'
+        args: ["--maxkb=2048", "--enforce-all"]
       # 合并冲突标记检查
       - id: check-merge-conflict
         name: Merge Conflict | 合并冲突检查

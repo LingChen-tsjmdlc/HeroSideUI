@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="HeroSideUI">
+  <defs>
+    <linearGradient id="tile" x1="0.15" y1="0" x2="0.84" y2="1">
+      <stop stop-color="#30B6FF"/>
+      <stop offset=".48" stop-color="#0075F7"/>
+      <stop offset="1" stop-color="#2449E5"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="0" y1="0.4" x2="1" y2="0.6">
+      <stop stop-color="#B6ECFF"/>
+      <stop offset=".52" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#BAE7FF"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#tile)" d="M64 1C91 1 104 1 115.5 12.5S127 37 127 64 127 104 115.5 115.5 91 127 64 127 24 127 12.5 115.5 1 91 1 64 1 24 12.5 12.5 37 1 64 1Z"/>
+  <g transform="translate(6.7 0) skewX(-6)">
+    <path fill="url(#fold)" d="M28 37V31.094A2.5 2.5 0 0 1 30.236 28.608L45.236 27.014Q45.368 27 45.5 27A2.5 2.5 0 0 1 48 29.5V37v41H28ZM100 91V96.906A2.5 2.5 0 0 1 97.764 99.392L82.764 100.986Q82.632 101 82.5 101A2.5 2.5 0 0 1 80 98.5V91V50H100Z"/>
+    <path fill="#FFF" d="M80 51V37a10 10 0 0 1 20 0V63C97 56 90 52 80 51ZM28 91V65C31 72 38 76 48 77V91a10 10 0 0 1-20 0Z"/>
+    <path fill="#FFF" d="M28 37V31.094A2.5 2.5 0 0 1 30.236 28.608L45.236 27.014Q45.368 27 45.5 27A2.5 2.5 0 0 1 48 29.5V37V44C48 57 64 55 80 57C93 59 100 65 100 76V91V96.906A2.5 2.5 0 0 1 97.764 99.392L82.764 100.986Q82.632 101 82.5 101A2.5 2.5 0 0 1 80 98.5V91V84C80 71 64 73 48 71C35 69 28 63 28 52V37Z"/>
+  </g>
+</svg>

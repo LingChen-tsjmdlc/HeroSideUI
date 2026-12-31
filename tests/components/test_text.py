@@ -258,9 +258,9 @@ class TestTextWeight:
         assert int(t.font().weight()) == 700
 
     def test_weight_int_bucketed_to_native_instance(self, qtbot):
-        """任意 int weight 按 FontProvider._WEIGHT_BUCKETS 兜底到 VF 6 档之一。
+        """整数形式的字重按区间映射到可变字体的六个档位之一。
 
-        550 落在 (450, 600] → Medium=500。这是项目铁律，见 docs/font_provider.md。
+        550 落在 (450, 600] → Medium=500。
         """
         t = Text("Hi", weight=550)
         qtbot.addWidget(t)
